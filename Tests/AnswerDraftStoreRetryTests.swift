@@ -1,7 +1,41 @@
 import FirebaseFunctions
 import Foundation
 import Testing
+import UIKit
 @testable import TTB
+
+/// Holds the store inside its retry wait, so a test can act at exactly that moment.
+///
+/// The store's wait is replaced by ``pause()``: it reports that the store is waiting and does not
+/// return until the test calls ``release()``. It returns normally even when the task was cancelled,
+/// which is what lets a test pin the check the store makes after the wait.
+private actor RetryWaitGate {
+    private(set) var wasEntered = false
+    private var isReleased = false
+    private var enteredWaiters: [CheckedContinuation<Void, Never>] = []
+    private var releaseWaiters: [CheckedContinuation<Void, Never>] = []
+
+    /// Called by the store, in place of its sleep.
+    func pause() async {
+        wasEntered = true
+        for waiter in enteredWaiters { waiter.resume() }
+        enteredWaiters = []
+
+        if isReleased { return }
+        await withCheckedContinuation { releaseWaiters.append($0) }
+    }
+
+    func waitUntilPaused() async {
+        if wasEntered { return }
+        await withCheckedContinuation { enteredWaiters.append($0) }
+    }
+
+    func release() {
+        isReleased = true
+        for waiter in releaseWaiters { waiter.resume() }
+        releaseWaiters = []
+    }
+}
 
 /// The answer save retries once when the first attempt failed before the function body could run
 /// (#228: Cloud Run answered 500 "no available instance" to a fresh guest's first save).
@@ -14,31 +48,46 @@ struct AnswerDraftStoreRetryTests {
     }
 
     // `FunctionsErrorCode` is not `Sendable`, so parameterized tests pass its raw values.
-    private nonisolated static let retryableCodes = [FunctionsErrorCode.unavailable, .internal].map(\.rawValue)
+    private nonisolated static let retryableCodes = [
+        FunctionsErrorCode.unavailable, .internal, .resourceExhausted,
+    ].map(\.rawValue)
     private nonisolated static let otherCodes = [
         FunctionsErrorCode.deadlineExceeded, .invalidArgument, .permissionDenied,
-        .unauthenticated, .resourceExhausted, .notFound,
+        .unauthenticated, .notFound,
     ].map(\.rawValue)
 
-    private func store(persister: FakeAnswerPersister) -> AnswerDraftStore {
-        AnswerDraftStore(
-            persister: persister,
-            images: FakeAnswerImageStore(),
-            retryPolicy: AnswerSaveRetryPolicy(delay: .zero)
-        )
+    private func store(
+        persister: FakeAnswerPersister,
+        images: FakeAnswerImageStore = FakeAnswerImageStore(),
+        policy: AnswerSaveRetryPolicy = AnswerSaveRetryPolicy(delay: .zero)
+    ) -> AnswerDraftStore {
+        AnswerDraftStore(persister: persister, images: images, retryPolicy: policy)
+    }
+
+    private func gatedPolicy(_ gate: RetryWaitGate) -> AnswerSaveRetryPolicy {
+        AnswerSaveRetryPolicy(delay: .zero, sleep: { _ in await gate.pause() })
     }
 
     private func plan(
         _ subject: AnswerDraftStore,
         in host: FakeAnswerHost,
+        draft: AnswerDraft = .fixture(["One", "", ""]),
         baseline: NormalizedAnswer = .empty
     ) throws -> AnswerSavePlan {
         let plan = try #require(
-            subject.plan(for: .fixture(["One", "", ""]), baseline: baseline, questionId: questionId, in: host)
+            subject.plan(for: draft, baseline: baseline, questionId: questionId, in: host)
         )
         subject.applyOptimistically(plan, in: host)
         return plan
     }
+
+    private let newerAnswer = NormalizedAnswer(
+        texts: ["Newer", "", ""],
+        urls: [nil, nil, nil],
+        attributions: [nil, nil, nil]
+    )
+
+    // MARK: - What is retried
 
     @Test(arguments: retryableCodes)
     func retryableFailureThenSuccessKeepsTheAnswerAndReportsNothing(rawCode: Int) async throws {
@@ -111,10 +160,113 @@ struct AnswerDraftStoreRetryTests {
     }
 
     @Test
-    func aCancelledSaveDoesNotRetry() async throws {
-        let persister = FakeAnswerPersister(failingCalls: [1], failure: Self.functionsError(.unavailable))
+    func theImageURLSaveIsRetriedToo() async throws {
+        let persister = FakeAnswerPersister(failingCalls: [2], failure: Self.functionsError(.unavailable))
+        let images = FakeAnswerImageStore(urls: [0: "https://example.com/zero.jpg"])
         let host = FakeAnswerHost()
-        let subject = store(persister: persister)
+        let subject = store(persister: persister, images: images)
+        let plan = try plan(
+            subject,
+            in: host,
+            draft: .fixture(["One", "", ""], images: [0: .pendingLocal(UIImage())])
+        )
+
+        await subject.finish(plan, in: host)
+
+        #expect(await persister.saveCount == 3, "text, the failed URL save, then its retry")
+        #expect(await persister.saved.last?.urls == ["https://example.com/zero.jpg", nil, nil])
+        #expect(host.reported.isEmpty)
+        #expect(host.normalized(questionId)?.urls == ["https://example.com/zero.jpg", nil, nil])
+        #expect(await images.deletedSlots.isEmpty, "the upload is kept: its URL did get stored")
+    }
+
+    // MARK: - What stops the retry
+
+    @Test(.timeLimit(.minutes(1)))
+    func aCacheReplacementThatIsNotANewerSaveDoesNotStopTheRetry() async throws {
+        let persister = FakeAnswerPersister(failingCalls: [1], failure: Self.functionsError(.internal))
+        let gate = RetryWaitGate()
+        let host = FakeAnswerHost()
+        let subject = store(persister: persister, policy: gatedPolicy(gate))
+        let plan = try plan(subject, in: host)
+
+        let task = Task { await subject.finish(plan, in: host) }
+        await gate.waitUntilPaused()
+        // What the user-answers listener does when another question's save commits: it replaces the
+        // cache with what the server holds. No newer save of this question has started.
+        host.cache(newerAnswer, for: questionId)
+        await gate.release()
+        await task.value
+
+        #expect(await persister.saveCount == 2)
+        #expect(host.reported.isEmpty)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aNewerSaveOfTheSameQuestionStopsTheRetry() async throws {
+        let persister = FakeAnswerPersister(failingCalls: [1], failure: Self.functionsError(.internal))
+        let gate = RetryWaitGate()
+        let host = FakeAnswerHost()
+        let subject = store(persister: persister, policy: gatedPolicy(gate))
+        let plan = try plan(subject, in: host)
+
+        let task = Task { await subject.finish(plan, in: host) }
+        await gate.waitUntilPaused()
+        _ = try self.plan(subject, in: host, draft: .fixture(["Newer", "", ""]))
+        await gate.release()
+        await task.value
+
+        #expect(await persister.saveCount == 1, "resending the older answer could overwrite the newer one")
+        #expect(host.stored[questionId]?.answers == ["Newer", "", ""])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aSaveOfAnotherQuestionDoesNotStopTheRetry() async throws {
+        let persister = FakeAnswerPersister(failingCalls: [1], failure: Self.functionsError(.internal))
+        let gate = RetryWaitGate()
+        let host = FakeAnswerHost()
+        let subject = store(persister: persister, policy: gatedPolicy(gate))
+        let plan = try plan(subject, in: host)
+
+        let task = Task { await subject.finish(plan, in: host) }
+        await gate.waitUntilPaused()
+        let other = try #require(
+            subject.plan(for: .fixture(["Two", "", ""]), baseline: .empty, questionId: "q-2", in: host)
+        )
+        subject.applyOptimistically(other, in: host)
+        await gate.release()
+        await task.value
+
+        #expect(await persister.saveCount == 2)
+        #expect(host.reported.isEmpty)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func cancellationDuringTheWaitStopsTheRetry() async throws {
+        let persister = FakeAnswerPersister(failingCalls: [1], failure: Self.functionsError(.unavailable))
+        let gate = RetryWaitGate()
+        let host = FakeAnswerHost()
+        let subject = store(persister: persister, policy: gatedPolicy(gate))
+        let plan = try plan(subject, in: host)
+
+        let task = Task { await subject.finish(plan, in: host) }
+        await gate.waitUntilPaused()
+        task.cancel()
+        // The wait returns normally, so only the store's own check after it can stop the retry.
+        await gate.release()
+        await task.value
+
+        #expect(await persister.saveCount == 1)
+        #expect(host.reported == [.textSaveFailed])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aSaveCancelledBeforeItFailsDoesNotEvenWait() async throws {
+        let persister = FakeAnswerPersister(failingCalls: [1], failure: Self.functionsError(.unavailable))
+        let gate = RetryWaitGate()
+        await gate.release()
+        let host = FakeAnswerHost()
+        let subject = store(persister: persister, policy: gatedPolicy(gate))
         let plan = try plan(subject, in: host)
 
         let task = Task { await subject.finish(plan, in: host) }
@@ -122,30 +274,7 @@ struct AnswerDraftStoreRetryTests {
         await task.value
 
         #expect(await persister.saveCount == 1)
+        #expect(await gate.wasEntered == false)
         #expect(host.reported == [.textSaveFailed])
-    }
-
-    @Test
-    func aNewerEditDuringTheRetryDelaySkipsTheRetry() async throws {
-        let persister = FakeAnswerPersister(failingCalls: [1], failure: Self.functionsError(.unavailable))
-        let host = FakeAnswerHost()
-        let subject = AnswerDraftStore(
-            persister: persister,
-            images: FakeAnswerImageStore(),
-            retryPolicy: AnswerSaveRetryPolicy(delay: .milliseconds(200))
-        )
-        let plan = try plan(subject, in: host)
-
-        let task = Task { await subject.finish(plan, in: host) }
-        // The first attempt fails, then the store waits. The newer edit lands in that wait.
-        while await persister.saveCount == 0 { await Task.yield() }
-        host.cache(
-            NormalizedAnswer(texts: ["Newer", "", ""], urls: [nil, nil, nil], attributions: [nil, nil, nil]),
-            for: questionId
-        )
-        await task.value
-
-        #expect(await persister.saveCount == 1, "resending the old answer could overwrite the newer one")
-        #expect(host.stored[questionId]?.answers == ["Newer", "", ""])
     }
 }
