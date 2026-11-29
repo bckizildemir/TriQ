@@ -220,14 +220,12 @@ Last session:
 
 ## Waits for the owner
 
-- Merge PR #235 (fix #234: answer picture links are no longer lost when a server update lands mid-save; a save in
-  flight stops at sign-out or an account switch). CI green, 3 review rounds (all findings fixed), simulator PASS
-  on edeb77b: guest photo + relaunch, guest → account upgrade, sign out → new guest (run
-  `~/verify-evidence/triq/2026-11-29-233600-1ff9`). Limits: the race is proven at the store seam with fakes, not
-  live (#237); the Firebase current-user read has no unit test (#238); another device's edit during an upload loses
-  on purpose (the photo is kept). Gaps filed: #236 (suggestQuickAnswers returns 401 several times per session),
-  #237 (answer picture save race proven only with test fakes), #238 (current signed-in user read has no unit test).
-  Owner yes to merge once CI is green, 2026-11-29.
+- Merge PR #239 (answer-save retry waits 3 s instead of 1.5 s, matching the ~2.5 s server start-up). Owner yes
+  2026-11-30. Limits: the slowest ~5% of start-ups (3.0-3.3 s) can still miss the retry, filed as #240; no
+  separate review (one constant); not simulator-checked (the retry can't be triggered live).
+- Open from PR #235 (merged 2026-11-30, fixed #234): #236 (suggestQuickAnswers returns 401 several times per
+  session), #237 (answer picture save race proven only with test fakes), #238 (current signed-in user read has no
+  unit test).
 - #139 (server copies before launch), owner decisions 2026-11-29: (1) wait for a release date, then raise the copy
   cap on the 2-3 busy functions only (free when idle; needs a deploy and the owner's yes); (2) no warm copy for now
   (~$8.21/month per function): first see whether the app retry is enough with build 13 testers; ask again with the
