@@ -220,18 +220,20 @@ Last session:
 
 ## Waits for the owner
 
-- Merge PR #214 (Dependabot: minor and patch only, Swift only Firebase and Nuke).
-- Merge PR #233 (fix #228: the app retries a failed answer save once; CI green, simulator PASS on the normal save
-  path, run `~/verify-evidence/triq/2026-11-29-201602-3675`). Limits: the retry path is proven by unit tests only
-  (the live server can't be made to fail on demand); one retry after 1.5 s may not cover a long cold start (server
-  side stays with #139); commit 06eead4 not re-reviewed; signed-in account not driven. Gap filed: #234 (answer image
-  URLs can be lost when a listener snapshot lands before the URL save).
+- Merge PR #235 (fix #234: answer picture links are no longer lost when a server update lands mid-save; a save in
+  flight stops at sign-out or an account switch). CI green, 3 review rounds (all findings fixed), simulator PASS
+  on edeb77b: guest photo + relaunch, guest → account upgrade, sign out → new guest (run
+  `~/verify-evidence/triq/2026-11-29-233600-1ff9`). Limits: the race is proven at the store seam with fakes, not
+  live; the Firebase current-user read has no unit test. Gap filed: #236 (suggestQuickAnswers returns 401 several
+  times per session).
+- #139 (server copies before launch): decision round 1 asked 2026-11-29 (release date and launch users; monthly
+  spend for a warm copy, ~$8.21/month per function). Facts: ~7 requests/day, peak ~2 at once, answer-save wake-up
+  ~2.5 s vs the app's 1.5 s retry wait.
+
 - Dependabot majors on hold (owner, 2026-11-29; start trigger: the owner picks the firebase-admin 13 → 14
   upgrade from Next step 3): PR #221 (functions: firebase-admin 14, firebase, rules-unit-testing; CI red, the
   account-delete and users-rules emulator tests fail) and PR #219 (firebase-admin 14 in `Scripts/seed_questions`;
   green, but CI skips that path).
 
-- #188 (the four image viewer limits): a keep-or-fix answer per limit, asked when focus item 2 reaches it.
-- #139 (before release, check that 1 copy per function is enough for launch traffic): `ready-for-human`.
 - #21, #22 (Swift 6 stages 5a/5b, investigate then decide) and #44 (keyboard stays up under the image menu, flaky UI test): `ready-for-human`.
 - #68 (run the UI tests in CI): needs a grilling round.
