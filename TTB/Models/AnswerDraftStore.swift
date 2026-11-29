@@ -34,6 +34,15 @@ struct AnswerSavePlan {
     /// The host's session when the save was planned. When the host's session has changed by the time
     /// a step runs, the user this save was for is gone and the step must not write.
     let session: Int
+
+    /// The signed-in user when the save was planned. Firebase switches the current user a moment
+    /// before the host's session changes, so the session alone leaves that gap open.
+    let userID: String?
+}
+
+/// Why a save stopped before it wrote anything.
+private enum AnswerSaveSkipped: Error {
+    case sessionEnded
 }
 
 /// Saves an answer draft: one entry point, one order, one place the choreography lives.
@@ -138,7 +147,8 @@ final class AnswerDraftStore {
             uploads: uploads,
             previews: Self.previews(for: uploads, suggestionImages: previewImages),
             sequence: plannedSaves,
-            session: host.answerSessionEpoch
+            session: host.answerSessionEpoch,
+            userID: host.currentUserID
         )
     }
 
@@ -203,7 +213,7 @@ final class AnswerDraftStore {
         guard !hasEnded(plan, in: host) else { return }
 
         guard !plan.uploads.isEmpty else {
-            await deleteRemovedImages(plan, finalURLs: plan.optimistic.urls)
+            await deleteRemovedImages(plan, finalURLs: plan.optimistic.urls, in: host)
             return
         }
 
@@ -249,7 +259,7 @@ final class AnswerDraftStore {
             // before this attempt, so leaving them in Storage would orphan them permanently.
             host.cache(plan.optimistic, for: plan.questionId)
             host.setPendingImages([:], for: plan.questionId)
-            await deleteUploaded(outcomes, for: plan.questionId)
+            await deleteUploaded(outcomes, plan, in: host)
             host.report(.imageURLSaveFailed)
             return
         }
@@ -283,7 +293,7 @@ final class AnswerDraftStore {
             )
         }
 
-        await deleteRemovedImages(plan, finalURLs: settled.urls)
+        await deleteRemovedImages(plan, finalURLs: settled.urls, in: host)
     }
 
     // MARK: - Phases
@@ -305,6 +315,10 @@ final class AnswerDraftStore {
         in host: any AnswerDraftHost
     ) async throws {
         guard let persister else { return }
+
+        // The user can change between planning and here, and the persister writes for whoever is
+        // signed in now. `finish` treats this throw as an ended session: no rollback, no report.
+        guard !hasEnded(plan, in: host) else { throw AnswerSaveSkipped.sessionEnded }
 
         do {
             try await persister.save(answer, for: plan.questionId)
@@ -332,7 +346,7 @@ final class AnswerDraftStore {
 
     /// Whether the session `plan` started in has ended since: a sign-out, or a switch of account.
     private func hasEnded(_ plan: AnswerSavePlan, in host: any AnswerDraftHost) -> Bool {
-        host.answerSessionEpoch != plan.session
+        host.answerSessionEpoch != plan.session || host.currentUserID != plan.userID
     }
 
     /// Whether the cache already shows every URL this save uploaded, which is what a snapshot of the
@@ -372,11 +386,19 @@ final class AnswerDraftStore {
 
     /// Removes images the answer no longer refers to. Best effort — a leftover file is not worth
     /// failing a save that otherwise succeeded.
-    private func deleteRemovedImages(_ plan: AnswerSavePlan, finalURLs: [String?]) async {
+    ///
+    /// Checks the session before each delete, not once: the loop awaits, and a delete acts for
+    /// whoever is signed in when it runs.
+    private func deleteRemovedImages(
+        _ plan: AnswerSavePlan,
+        finalURLs: [String?],
+        in host: any AnswerDraftHost
+    ) async {
         let images = images
 
         for index in 0 ..< AnswerDraft.slotCount
             where plan.baseline.urls[index] != nil && finalURLs[index] == nil {
+            guard !hasEnded(plan, in: host) else { return }
             try? await images.deleteAnswerImage(questionId: plan.questionId, slotIndex: index)
         }
     }
@@ -384,11 +406,17 @@ final class AnswerDraftStore {
     /// Deletes every slot this attempt uploaded. Called only when the follow-up URL save fails:
     /// the cache has already rolled back to a state with no URL for these slots, so nothing will
     /// ever reference the file again. Best effort, for the same reason as `deleteRemovedImages`.
-    private func deleteUploaded(_ outcomes: [AnswerImageUploadOutcome], for questionId: String) async {
+    /// Checks the session before each delete, for the reason `deleteRemovedImages` does.
+    private func deleteUploaded(
+        _ outcomes: [AnswerImageUploadOutcome],
+        _ plan: AnswerSavePlan,
+        in host: any AnswerDraftHost
+    ) async {
         let images = images
 
         for case let .uploaded(slotIndex, _, _) in outcomes {
-            try? await images.deleteAnswerImage(questionId: questionId, slotIndex: slotIndex)
+            guard !hasEnded(plan, in: host) else { return }
+            try? await images.deleteAnswerImage(questionId: plan.questionId, slotIndex: slotIndex)
         }
     }
 

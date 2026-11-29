@@ -126,20 +126,31 @@ class QuestionModel: ObservableObject {
     private func setupAuthListener() {
         authStateHandle = Auth.auth().addStateDidChangeListener { [weak self] _, user in
             guard let self = self else { return }
+            let uid = user?.uid
             Task { @MainActor in
-                if let user {
-                    // A direct switch to another account fires no sign-out first.
-                    if let previous = self.signedInUserID, previous != user.uid {
-                        self.endAnswerSession()
-                    }
-                    self.signedInUserID = user.uid
-                    await self.startRemoteSession()
-                } else {
-                    self.signedInUserID = nil
-                    self.clearRemoteState()
-                }
+                await self.authUserChanged(uid: uid)
             }
         }
+    }
+
+    /// What the auth listener does with each event: `nil` is a sign-out, a uid is a sign-in.
+    ///
+    /// A direct switch to another account (a guest signs in to an existing account) fires no sign-out
+    /// first, so a uid that differs from the last one clears the previous user's state the way a
+    /// sign-out does. That ends the answer session and drops what the old user's cache and held
+    /// images showed. The same uid again (a guest upgrade keeps it) changes nothing.
+    func authUserChanged(uid: String?) async {
+        guard let uid else {
+            signedInUserID = nil
+            clearRemoteState()
+            return
+        }
+
+        if let previous = signedInUserID, previous != uid {
+            clearRemoteState()
+        }
+        signedInUserID = uid
+        await startRemoteSession()
     }
 
     /// Sets up every listener for a signed-in user. Stops before the next step when a sign-out ran
@@ -509,6 +520,14 @@ class QuestionModel: ObservableObject {
 extension QuestionModel: AnswerCaching {
     func currentAnswer(for questionId: String) -> UserAnswer? {
         currentUserAnswers[questionId]
+    }
+
+    /// Read from Firebase at call time, not from `signedInUserID`: Firebase switches `currentUser`
+    /// before the auth listener's event reaches the main actor, and a write in that gap goes out as
+    /// the new user. Local mode has no auth.
+    var currentUserID: String? {
+        guard questionService != nil else { return nil }
+        return Auth.auth().currentUser?.uid
     }
 
     func cache(_ answer: NormalizedAnswer, for questionId: String) {

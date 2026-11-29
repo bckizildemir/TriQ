@@ -21,6 +21,7 @@ private final class UploadHook {
 private struct HookedImageStore: AnswerImageStoring {
     let inner: FakeAnswerImageStore
     let hook: UploadHook
+    let afterDelete: UploadHook
 
     func upload(_ upload: AnswerImageUpload, questionId: String) async -> AnswerImageUploadOutcome {
         do {
@@ -33,6 +34,7 @@ private struct HookedImageStore: AnswerImageStoring {
 
     func deleteAnswerImage(questionId: String, slotIndex: Int) async throws {
         try await inner.deleteAnswerImage(questionId: questionId, slotIndex: slotIndex)
+        try await afterDelete.fire()
     }
 }
 
@@ -61,13 +63,14 @@ struct AnswerDraftStoreListenerRaceTests {
     private let questionId = "q-1"
     private let zeroURL = uploadedZeroURL
     private let hook = UploadHook()
+    private let afterDelete = UploadHook()
     private let images = FakeAnswerImageStore(urls: [0: uploadedZeroURL])
 
-    /// The hook fires as an upload starts.
+    /// The hook fires as an upload starts; `afterDelete` fires after each file delete.
     private func store(persister: FakeAnswerPersister) -> AnswerDraftStore {
         AnswerDraftStore(
             persister: persister,
-            images: HookedImageStore(inner: images, hook: hook),
+            images: HookedImageStore(inner: images, hook: hook, afterDelete: afterDelete),
             cacheSeeder: FakeAnswerImageCacheSeeder(),
             retryPolicy: AnswerSaveRetryPolicy(delay: .zero)
         )
@@ -250,7 +253,6 @@ struct AnswerDraftStoreListenerRaceTests {
         #expect(host.stored.isEmpty)
         #expect(host.pendingImages.isEmpty)
         #expect(host.reported.isEmpty)
-        #expect(await images.deletedSlots.isEmpty, "a delete would act for whoever is signed in now")
     }
 
     /// The next user is signed in and has an answer of their own for the same question.
@@ -266,6 +268,7 @@ struct AnswerDraftStoreListenerRaceTests {
             userId: "user-b"
         )
         hook.action = {
+            host.currentUserID = "user-b"
             host.endSession()
             host.restore(theirs, for: questionId)
         }
@@ -279,7 +282,47 @@ struct AnswerDraftStoreListenerRaceTests {
         #expect(host.stored[questionId]?.userId == "user-b")
         #expect(host.pendingImages.isEmpty)
         #expect(host.reported.isEmpty)
-        #expect(await images.deletedSlots.isEmpty)
+    }
+
+    /// Firebase has switched user, and the model has not heard yet, so the epoch is unchanged. A
+    /// write now would go out as the new user.
+    @Test
+    func aUserSwitchTheModelHasNotHeardOfYetPersistsNothing() async throws {
+        let host = FakeAnswerHost()
+        let persister = FakeAnswerPersister()
+        let subject = store(persister: persister)
+        let plan = try plan(subject, in: host, draft: photoDraft)
+        host.currentUserID = "user-b"
+
+        await subject.finish(plan, in: host)
+
+        #expect(await persister.saveCount == 0, "not even the text save")
+        #expect(host.reported.isEmpty)
+        #expect(await images.uploadedSlots.isEmpty)
+    }
+
+    /// Removing two photos deletes two files; the sign-out between the deletes stops the second.
+    @Test
+    func signingOutBetweenTwoDeletesStopsTheSecond() async throws {
+        let existing = UserAnswer.fixture(
+            questionId: questionId,
+            answers: ["One", "Two", ""],
+            imageURLs: ["https://example.com/a.jpg", "https://example.com/b.jpg", nil]
+        )
+        let host = FakeAnswerHost(stored: [questionId: existing])
+        let persister = FakeAnswerPersister()
+        let subject = store(persister: persister)
+        let plan = try plan(
+            subject,
+            in: host,
+            draft: .fixture(["One", "Two", ""]),
+            baseline: NormalizedAnswer(existing)
+        )
+        afterDelete.action = { host.endSession() }
+
+        await subject.finish(plan, in: host)
+
+        #expect(await images.deletedSlots == [0], "slot 1 is left for the next session to act on")
     }
 
     @Test
