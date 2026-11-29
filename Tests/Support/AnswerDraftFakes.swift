@@ -101,6 +101,15 @@ final class FakeAnswerHost: AnswerCaching, AnswerSaveErrorReporting {
     var stored: [String: UserAnswer] = [:]
     private(set) var reported: [AnswerSaveError] = []
     private(set) var cacheWrites = 0
+    private(set) var answerSessionEpoch = 0
+
+    /// What `QuestionModel` does when the user signs out or switches account: a new session, and a
+    /// cache that holds nothing of the old one.
+    func endSession() {
+        answerSessionEpoch += 1
+        stored = [:]
+        pendingImages = [:]
+    }
 
     init(stored: [String: UserAnswer] = [:]) {
         self.stored = stored

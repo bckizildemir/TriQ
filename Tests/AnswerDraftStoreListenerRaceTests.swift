@@ -3,24 +3,31 @@ import Testing
 import UIKit
 @testable import TTB
 
+/// What the fake image store returns for slot 0.
+private let uploadedZeroURL = "https://example.com/zero.jpg"
+
 /// Runs a test's action at the moment an upload is in flight: after the text save committed, before
 /// the image-URL save. That is where the user-answers listener can land a snapshot.
 @MainActor
 private final class UploadHook {
-    var action: () -> Void = {}
+    var action: () throws -> Void = {}
 
-    func fire() {
-        action()
+    func fire() throws {
+        try action()
     }
 }
 
 /// Wraps ``FakeAnswerImageStore`` and fires the hook as each upload starts.
 private struct HookedImageStore: AnswerImageStoring {
-    let inner = FakeAnswerImageStore(urls: [0: "https://example.com/zero.jpg"])
+    let inner: FakeAnswerImageStore
     let hook: UploadHook
 
     func upload(_ upload: AnswerImageUpload, questionId: String) async -> AnswerImageUploadOutcome {
-        await hook.fire()
+        do {
+            try await hook.fire()
+        } catch {
+            Issue.record(error, "the hook failed")
+        }
         return await inner.upload(upload, questionId: questionId)
     }
 
@@ -29,16 +36,21 @@ private struct HookedImageStore: AnswerImageStoring {
     }
 }
 
-/// Wraps ``FakeAnswerPersister`` and fires the hook after the save that carries image URLs.
+/// Wraps ``FakeAnswerPersister`` and fires the hook after the save that carries image URLs, whether
+/// that save succeeded or threw.
 private struct HookedPersister: AnswerPersisting {
     let inner: FakeAnswerPersister
     let hook: UploadHook
 
     func save(_ answer: NormalizedAnswer, for questionId: String) async throws {
-        try await inner.save(answer, for: questionId)
-        if answer.urls.contains(where: { $0 != nil }) {
-            await hook.fire()
+        let carriesURLs = answer.urls.contains { $0 != nil }
+        do {
+            try await inner.save(answer, for: questionId)
+        } catch {
+            if carriesURLs { try await hook.fire() }
+            throw error
         }
+        if carriesURLs { try await hook.fire() }
     }
 }
 
@@ -47,13 +59,25 @@ private struct HookedPersister: AnswerPersisting {
 @MainActor
 struct AnswerDraftStoreListenerRaceTests {
     private let questionId = "q-1"
-    private let zeroURL = "https://example.com/zero.jpg"
+    private let zeroURL = uploadedZeroURL
     private let hook = UploadHook()
+    private let images = FakeAnswerImageStore(urls: [0: uploadedZeroURL])
 
+    /// The hook fires as an upload starts.
     private func store(persister: FakeAnswerPersister) -> AnswerDraftStore {
         AnswerDraftStore(
             persister: persister,
-            images: HookedImageStore(hook: hook),
+            images: HookedImageStore(inner: images, hook: hook),
+            cacheSeeder: FakeAnswerImageCacheSeeder(),
+            retryPolicy: AnswerSaveRetryPolicy(delay: .zero)
+        )
+    }
+
+    /// The hook fires after the save that carries the image URLs.
+    private func storeHookedAfterTheURLSave(persister: FakeAnswerPersister) -> AnswerDraftStore {
+        AnswerDraftStore(
+            persister: HookedPersister(inner: persister, hook: hook),
+            images: images,
             cacheSeeder: FakeAnswerImageCacheSeeder(),
             retryPolicy: AnswerSaveRetryPolicy(delay: .zero)
         )
@@ -129,12 +153,7 @@ struct AnswerDraftStoreListenerRaceTests {
     func aStaleSnapshotDuringTheURLSaveStillReleasesTheHeldImageAndKeepsThePhoto() async throws {
         let host = FakeAnswerHost()
         let persister = FakeAnswerPersister()
-        let subject = AnswerDraftStore(
-            persister: HookedPersister(inner: persister, hook: hook),
-            images: FakeAnswerImageStore(urls: [0: zeroURL]),
-            cacheSeeder: FakeAnswerImageCacheSeeder(),
-            retryPolicy: AnswerSaveRetryPolicy(delay: .zero)
-        )
+        let subject = storeHookedAfterTheURLSave(persister: persister)
         let plan = try plan(subject, in: host, draft: photoDraft)
         hook.action = { host.restore(nil, for: questionId) }
 
@@ -143,6 +162,27 @@ struct AnswerDraftStoreListenerRaceTests {
         #expect(await persister.saveCount == 2)
         #expect(host.pendingSlots(questionId).isEmpty, "the held image is not leaked")
         #expect(host.normalized(questionId)?.urls == [zeroURL, nil, nil], "the card keeps the photo")
+    }
+
+    /// The snapshot of the URL save's own commit: the server's result, here with the text trimmed the
+    /// way `capAnswerLength` does. It already holds the URLs, so it is what the card keeps.
+    @Test
+    func aSnapshotThatAlreadyHoldsTheURLsIsNotOverwrittenByTheSettledAnswer() async throws {
+        let host = FakeAnswerHost()
+        let persister = FakeAnswerPersister()
+        let subject = storeHookedAfterTheURLSave(persister: persister)
+        let plan = try plan(subject, in: host, draft: photoDraft)
+        let serverResult = NormalizedAnswer(
+            texts: ["On", "", ""],
+            urls: [zeroURL, nil, nil],
+            attributions: [nil, nil, nil]
+        )
+        hook.action = { host.cache(serverResult, for: questionId) }
+
+        await subject.finish(plan, in: host)
+
+        #expect(host.normalized(questionId) == serverResult, "the server's result wins")
+        #expect(host.pendingSlots(questionId).isEmpty)
     }
 
     // MARK: - A newer save is
@@ -156,7 +196,7 @@ struct AnswerDraftStoreListenerRaceTests {
         let newerImage = UIImage()
         hook.action = {
             // The user saves again with a new photo in the same slot, which lives at the same Storage path.
-            _ = try? self.plan(
+            _ = try self.plan(
                 subject,
                 in: host,
                 draft: .fixture(["Newer", "", ""], images: [0: .pendingLocal(newerImage)])
@@ -188,5 +228,113 @@ struct AnswerDraftStoreListenerRaceTests {
         #expect(host.pendingSlots(questionId).isEmpty)
         #expect(host.reported == [.textSaveFailed])
         #expect(host.normalized(questionId) == nil, "the snapshot's state is not overwritten by a stale restore")
+    }
+
+    // MARK: - A save does not outlive its session
+
+    /// Sign-out clears the cache. The upload then finishes, and nothing of the signed-out user's
+    /// answer may be written: not to the server (it would go to whoever signs in next), not to the cache.
+    @Test
+    func signingOutDuringTheUploadWritesNothingMore() async throws {
+        let host = FakeAnswerHost()
+        let persister = FakeAnswerPersister()
+        let subject = store(persister: persister)
+        let plan = try plan(subject, in: host, draft: photoDraft)
+        hook.action = { host.endSession() }
+        let cacheWritesAtSignOut = host.cacheWrites
+
+        await subject.finish(plan, in: host)
+
+        #expect(await persister.saveCount == 1, "the text save only; no URL save after the sign-out")
+        #expect(host.cacheWrites == cacheWritesAtSignOut)
+        #expect(host.stored.isEmpty)
+        #expect(host.pendingImages.isEmpty)
+        #expect(host.reported.isEmpty)
+        #expect(await images.deletedSlots.isEmpty, "a delete would act for whoever is signed in now")
+    }
+
+    /// The next user is signed in and has an answer of their own for the same question.
+    @Test
+    func switchingAccountDuringTheUploadLeavesTheNextUsersAnswerAlone() async throws {
+        let host = FakeAnswerHost()
+        let persister = FakeAnswerPersister()
+        let subject = store(persister: persister)
+        let plan = try plan(subject, in: host, draft: photoDraft)
+        let theirs = UserAnswer.fixture(
+            questionId: questionId,
+            answers: ["Theirs", "", ""],
+            userId: "user-b"
+        )
+        hook.action = {
+            host.endSession()
+            host.restore(theirs, for: questionId)
+        }
+        let cacheWritesAtSwitch = host.cacheWrites
+
+        await subject.finish(plan, in: host)
+
+        #expect(await persister.saveCount == 1, "nothing is persisted after the switch")
+        #expect(host.cacheWrites == cacheWritesAtSwitch)
+        #expect(host.stored[questionId]?.answers == ["Theirs", "", ""])
+        #expect(host.stored[questionId]?.userId == "user-b")
+        #expect(host.pendingImages.isEmpty)
+        #expect(host.reported.isEmpty)
+        #expect(await images.deletedSlots.isEmpty)
+    }
+
+    @Test
+    func signingOutDuringTheURLSaveThatFailsReportsAndDeletesNothing() async throws {
+        let host = FakeAnswerHost()
+        let persister = FakeAnswerPersister(failingCalls: [2])
+        let subject = storeHookedAfterTheURLSave(persister: persister)
+        let plan = try plan(subject, in: host, draft: photoDraft)
+        var cacheWritesAtSignOut = 0
+        hook.action = {
+            host.endSession()
+            cacheWritesAtSignOut = host.cacheWrites
+        }
+
+        await subject.finish(plan, in: host)
+
+        #expect(host.cacheWrites == cacheWritesAtSignOut)
+        #expect(host.stored.isEmpty)
+        #expect(host.reported.isEmpty, "an error for a signed-out user's save")
+        #expect(await images.deletedSlots.isEmpty)
+    }
+
+    @Test
+    func signingOutDuringTheURLSaveThatSucceedsCachesAndReportsNothing() async throws {
+        let host = FakeAnswerHost()
+        let persister = FakeAnswerPersister()
+        let subject = storeHookedAfterTheURLSave(persister: persister)
+        let plan = try plan(subject, in: host, draft: photoDraft)
+        var cacheWritesAtSignOut = 0
+        hook.action = {
+            host.endSession()
+            cacheWritesAtSignOut = host.cacheWrites
+        }
+
+        await subject.finish(plan, in: host)
+
+        #expect(host.cacheWrites == cacheWritesAtSignOut, "the settled answer is not put back")
+        #expect(host.stored.isEmpty)
+        #expect(host.reported.isEmpty)
+    }
+
+    /// A text save that fails after the sign-out must not restore the signed-out user's previous
+    /// answer into the cleared cache, nor report to the next user.
+    @Test
+    func aTextSaveFailingAfterSignOutRestoresAndReportsNothing() async throws {
+        let existing = UserAnswer.fixture(questionId: questionId, answers: ["Old", "", ""])
+        let host = FakeAnswerHost(stored: [questionId: existing])
+        let persister = FakeAnswerPersister(failingCalls: [1])
+        let subject = store(persister: persister)
+        let plan = try plan(subject, in: host, draft: .fixture(["New", "", ""]), baseline: NormalizedAnswer(existing))
+        host.endSession()
+
+        await subject.finish(plan, in: host)
+
+        #expect(host.stored.isEmpty)
+        #expect(host.reported.isEmpty)
     }
 }

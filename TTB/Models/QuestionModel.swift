@@ -57,6 +57,12 @@ class QuestionModel: ObservableObject {
     /// Bumped by `clearRemoteState()`. `startRemoteSession()` stops before each next setup step when
     /// it changed, so a sign-out during setup leaves no listener for the signed-out session (TriQ#52).
     private var remoteSessionGeneration: UInt = 0
+    /// Which signed-in user's answers the cache holds. Bumped when that user ends (sign-out, or a
+    /// switch to another account), so an answer save that started for the earlier user can tell and
+    /// write nothing more (see `AnswerCaching.answerSessionEpoch`). Not published: nothing renders it.
+    private(set) var answerSessionEpoch = 0
+    /// The uid the auth listener saw last, to tell an account switch from a repeated sign-in event.
+    private var signedInUserID: String?
     private var seededQuestions: [Question] = []
     private var featuredHomeQuestions: [Question] = []
     /// `id` -> index into `questions`, so per-card lookups don't scan the whole corpus. Maintained by
@@ -121,9 +127,15 @@ class QuestionModel: ObservableObject {
         authStateHandle = Auth.auth().addStateDidChangeListener { [weak self] _, user in
             guard let self = self else { return }
             Task { @MainActor in
-                if user != nil {
+                if let user {
+                    // A direct switch to another account fires no sign-out first.
+                    if let previous = self.signedInUserID, previous != user.uid {
+                        self.endAnswerSession()
+                    }
+                    self.signedInUserID = user.uid
                     await self.startRemoteSession()
                 } else {
+                    self.signedInUserID = nil
                     self.clearRemoteState()
                 }
             }
@@ -142,7 +154,13 @@ class QuestionModel: ObservableObject {
         await setupUserAnswersListener()
     }
 
+    /// Ends the answer session: saves that started before now stop writing to the cache and server.
+    func endAnswerSession() {
+        answerSessionEpoch &+= 1
+    }
+
     func clearRemoteState() {
+        endAnswerSession()
         // Handles a setup call is still awaiting are not stored yet. Bumping the generations makes
         // that call cancel its handle on resume and makes a queued delivery drop itself.
         remoteSessionGeneration &+= 1
