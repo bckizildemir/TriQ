@@ -221,6 +221,11 @@ Last session:
 ## Waits for the owner
 
 - Merge PR #214 (Dependabot: minor and patch only, Swift only Firebase and Nuke).
+- Merge PR #233 (fix #228: the app retries a failed answer save once; CI green, simulator PASS on the normal save
+  path, run `~/verify-evidence/triq/2026-11-29-201602-3675`). Limits: the retry path is proven by unit tests only
+  (the live server can't be made to fail on demand); one retry after 1.5 s may not cover a long cold start (server
+  side stays with #139); commit 06eead4 not re-reviewed; signed-in account not driven. Gap filed: #234 (answer image
+  URLs can be lost when a listener snapshot lands before the URL save).
 - Dependabot majors on hold (owner, 2026-11-29; start trigger: the owner picks the firebase-admin 13 → 14
   upgrade from Next step 3): PR #221 (functions: firebase-admin 14, firebase, rules-unit-testing; CI red, the
   account-delete and users-rules emulator tests fail) and PR #219 (firebase-admin 14 in `Scripts/seed_questions`;
