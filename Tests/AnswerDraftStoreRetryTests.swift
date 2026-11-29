@@ -87,6 +87,13 @@ struct AnswerDraftStoreRetryTests {
         attributions: [nil, nil, nil]
     )
 
+    // MARK: - The wait
+
+    @Test
+    func standardPolicyWaitsThreeSeconds() {
+        #expect(AnswerSaveRetryPolicy.standard.delay == .seconds(3))
+    }
+
     // MARK: - What is retried
 
     @Test(arguments: retryableCodes)

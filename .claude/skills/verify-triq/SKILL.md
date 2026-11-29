@@ -248,7 +248,10 @@ Proof standards:
 - Side effects on the server: you cannot read live Firestore from the run. Prove a write from a
   second screen that reads it back, and say which server effects you did not see.
 - The photo pickers (`ImagePicker.swift` PHPicker, `EditProfileView` PhotosPicker) run out of
-  process; axe sees none of their cells. Never claim a photo pick.
+  process; axe sees none of their cells. Pick by coordinate instead: `xcrun simctl addmedia <UDID>
+  <file>`, open the picker, take a shot, tap the first cell (about x 63, y 351 on iPhone 12) with
+  `axe tap -x <x> -y <y> --tap-style physical --udid <UDID>`. The first cell is the first photo added.
+  Prove the pick from the field or card shot, then from a relaunch.
 - Add a `feature=… entry=… result=…` line to `run.txt` for each feature you drove, and a
   `live=…` line that names what the run wrote to the server.
 - In the PR: attach the key screenshots, name the evidence folder and the feature files you followed.

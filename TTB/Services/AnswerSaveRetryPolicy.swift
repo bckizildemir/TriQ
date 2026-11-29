@@ -22,7 +22,11 @@ struct AnswerSaveRetryPolicy: Sendable {
         self.sleep = sleep
     }
 
-    static let standard = AnswerSaveRetryPolicy(delay: .seconds(1.5))
+    /// The `saveQuestionAnswers` container starts in about 2.5 s at the median and 3.0 to 3.3 s at
+    /// p95 (Cloud Monitoring `container/startup_latencies`, 30 days, #139). A shorter wait often
+    /// lands before the instance is ready. 3 s covers most cold starts, and the optimistic answer
+    /// stays on screen meanwhile.
+    static let standard = AnswerSaveRetryPolicy(delay: .seconds(3))
 
     /// Waits out `delay`. Throws `CancellationError` when the task is cancelled meanwhile.
     func wait() async throws {
