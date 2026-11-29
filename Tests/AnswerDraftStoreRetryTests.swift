@@ -218,6 +218,61 @@ struct AnswerDraftStoreRetryTests {
 
         #expect(await persister.saveCount == 1, "resending the older answer could overwrite the newer one")
         #expect(host.stored[questionId]?.answers == ["Newer", "", ""])
+        #expect(host.reported.isEmpty, "the newer save reports its own outcome")
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func theNewerSaveSucceedsWhileTheOlderOnesRetryIsSkipped() async throws {
+        let persister = FakeAnswerPersister(failingCalls: [1], failure: Self.functionsError(.internal))
+        let gate = RetryWaitGate()
+        let host = FakeAnswerHost()
+        let subject = store(persister: persister, policy: gatedPolicy(gate))
+        let older = try plan(subject, in: host)
+
+        let olderTask = Task { await subject.finish(older, in: host) }
+        await gate.waitUntilPaused()
+        let newer = try plan(subject, in: host, draft: .fixture(["Newer", "", ""]))
+        await gate.release()
+        await olderTask.value
+        await subject.finish(newer, in: host)
+
+        #expect(await persister.saveCount == 2, "the older save's one failed call, the newer save's one call")
+        #expect(await persister.saved.map(\.texts) == [["Newer", "", ""]])
+        #expect(host.reported.isEmpty)
+        #expect(host.normalized(questionId)?.texts == ["Newer", "", ""])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aSupersededImageURLFailureLeavesTheNewerSavesCacheImagesAndFilesAlone() async throws {
+        // Call 1 stores the older save's text, call 2 is its URL save and fails.
+        let persister = FakeAnswerPersister(failingCalls: [2], failure: Self.functionsError(.internal))
+        let images = FakeAnswerImageStore(urls: [0: "https://example.com/zero.jpg"])
+        let gate = RetryWaitGate()
+        let host = FakeAnswerHost()
+        let subject = store(persister: persister, images: images, policy: gatedPolicy(gate))
+        let older = try plan(
+            subject,
+            in: host,
+            draft: .fixture(["One", "", ""], images: [0: .pendingLocal(UIImage())])
+        )
+
+        let olderTask = Task { await subject.finish(older, in: host) }
+        await gate.waitUntilPaused()
+        // The user saves again with a new photo in the same slot, which lives at the same Storage path.
+        _ = try plan(
+            subject,
+            in: host,
+            draft: .fixture(["Newer", "", ""], images: [0: .pendingLocal(UIImage())])
+        )
+        await gate.release()
+        await olderTask.value
+
+        #expect(await persister.saveCount == 2, "no retry for the superseded save")
+        #expect(await images.deletedSlots.isEmpty, "slot 0 now holds the newer save's file")
+        #expect(host.pendingSlots(questionId) == [0], "the newer save's held image stays")
+        #expect(host.normalized(questionId)?.texts == ["Newer", "", ""])
+        #expect(host.normalized(questionId)?.urls == [nil, nil, nil])
+        #expect(host.reported.isEmpty)
     }
 
     @Test(.timeLimit(.minutes(1)))

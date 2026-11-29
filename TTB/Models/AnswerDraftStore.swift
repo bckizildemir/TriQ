@@ -174,7 +174,11 @@ final class AnswerDraftStore {
             // with a pending image left the answer looking stored locally while the backend never
             // received it.
             rollBack(plan, in: host)
-            host.report(.textSaveFailed)
+            // A newer save of this question reports its own outcome; an error for this older one
+            // would be about an answer the user has already replaced.
+            if !isSuperseded(plan) {
+                host.report(.textSaveFailed)
+            }
             return
         }
 
@@ -208,6 +212,11 @@ final class AnswerDraftStore {
         do {
             try await persist(settled, plan, in: host)
         } catch {
+            // A newer save of this question owns the cache, the held images and the Storage paths by
+            // now (an answer image lives at a fixed path per slot, so deleting this save's upload
+            // would delete the newer save's file). It reports its own outcome.
+            guard !isSuperseded(plan) else { return }
+
             // The text is stored; only the URLs failed. Undo the cache — and the uploads
             // themselves: nothing will reference those files once the cache reads as it did
             // before this attempt, so leaving them in Storage would orphan them permanently.
