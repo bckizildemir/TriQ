@@ -190,9 +190,12 @@ final class AnswerDraftStore {
         let outcomes = await upload(plan)
         let settled = plan.optimistic.applying(outcomes)
 
-        // Compare and swap. A newer edit may own the cache by now, in which case these URLs describe
-        // an answer the user has already replaced and writing them would resurrect it.
-        guard cachedAnswer(for: plan, in: host) == plan.optimistic else { return }
+        // A newer save of this question may own the cache by now, in which case these URLs describe an
+        // answer the user has already replaced and writing them would resurrect it. A changed cache
+        // alone does not say that: the user-answers listener replaces it with what the server holds,
+        // which may be older than this save (another question's commit cut the snapshot before this
+        // text save landed), and bailing out then would drop the URLs for good.
+        guard !isSuperseded(plan) else { return }
 
         // A slot that failed has no Storage copy coming: stop showing its image, so the card reads as
         // the error says.
@@ -228,8 +231,14 @@ final class AnswerDraftStore {
         }
 
         // The URL is stored and the cache is primed, so the card no longer needs the held images.
-        // Only while this save still owns the cache: a newer save replaced the held set already.
-        if cachedAnswer(for: plan, in: host) == settled {
+        // Only while no newer save has started: it replaced the held set already.
+        if !isSuperseded(plan) {
+            // A snapshot may have landed during the URL save and replaced the settled answer with an
+            // older one. The server holds the URLs now, so the next snapshot carries them; until then
+            // put the settled answer back, so releasing the held image does not blank the photo.
+            if cachedAnswer(for: plan, in: host) != settled {
+                host.cache(settled, for: plan.questionId)
+            }
             for case let .uploaded(slotIndex, _, _) in outcomes {
                 host.releasePendingImage(slotIndex: slotIndex, for: plan.questionId)
             }
@@ -332,10 +341,17 @@ final class AnswerDraftStore {
         }
     }
 
-    /// Undoes the optimistic write, but only if it is still the thing in the cache.
+    /// Undoes the optimistic write.
+    ///
+    /// A newer save of the question owns the cache and the held images, so it leaves both alone. When
+    /// the listener replaced the cache in the meantime, the cache already shows what the server
+    /// holds, and putting `plan.previous` back would overwrite that with an older state; only the
+    /// images this save held still need to go.
     private func rollBack(_ plan: AnswerSavePlan, in host: any AnswerDraftHost) {
-        guard cachedAnswer(for: plan, in: host) == plan.optimistic else { return }
-        host.restore(plan.previous, for: plan.questionId)
+        guard !isSuperseded(plan) else { return }
+        if cachedAnswer(for: plan, in: host) == plan.optimistic {
+            host.restore(plan.previous, for: plan.questionId)
+        }
         host.setPendingImages([:], for: plan.questionId)
     }
 

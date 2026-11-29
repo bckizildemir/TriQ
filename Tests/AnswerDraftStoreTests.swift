@@ -218,7 +218,7 @@ final class AnswerDraftStoreTests: XCTestCase {
         XCTAssertTrue(host.reported.isEmpty)
     }
 
-    func testStaleCacheSkipsTheImageURLWrite() async throws {
+    func testNewerSaveSkipsTheImageURLWrite() async throws {
         let persister = FakeAnswerPersister()
         let host = FakeAnswerHost()
         let subject = store(persister: persister)
@@ -232,8 +232,12 @@ final class AnswerDraftStoreTests: XCTestCase {
         )
         subject.applyOptimistically(plan, in: host)
 
-        // A newer edit takes ownership of the cache while the upload is in flight.
-        host.cache(NormalizedAnswer(texts: ["Newer", "", ""], urls: [nil, nil, nil], attributions: [nil, nil, nil]), for: questionId)
+        // A newer save of the question takes ownership of the cache while the upload is in flight.
+        // (A listener snapshot replacing the cache does not: see AnswerDraftStoreListenerRaceTests.)
+        let newer = try XCTUnwrap(
+            subject.plan(for: .fixture(["Newer", "", ""]), baseline: .empty, questionId: questionId, in: host)
+        )
+        subject.applyOptimistically(newer, in: host)
 
         await subject.finish(plan, in: host)
 
