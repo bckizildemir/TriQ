@@ -43,6 +43,7 @@ final class AnswerDraftStore {
     private nonisolated let persister: AnswerPersisting?
     private nonisolated let images: AnswerImageStoring
     private nonisolated let cacheSeeder: any AnswerImageCacheSeeding
+    private nonisolated let retryPolicy: AnswerSaveRetryPolicy
 
     /// `persister` is optional to preserve the existing local mode: with no backend configured,
     /// saving updates the cache and nothing else, exactly as `persistAnswers` did when
@@ -50,11 +51,13 @@ final class AnswerDraftStore {
     nonisolated init(
         persister: AnswerPersisting?,
         images: AnswerImageStoring,
-        cacheSeeder: any AnswerImageCacheSeeding = NukeAnswerImageCacheSeeder()
+        cacheSeeder: any AnswerImageCacheSeeding = NukeAnswerImageCacheSeeder(),
+        retryPolicy: AnswerSaveRetryPolicy = .standard
     ) {
         self.persister = persister
         self.images = images
         self.cacheSeeder = cacheSeeder
+        self.retryPolicy = retryPolicy
     }
 
     /// Starts a save. Returns whether there was anything to do.
@@ -149,7 +152,7 @@ final class AnswerDraftStore {
     /// Persists the answer, uploads any images, then reconciles the URLs that arrived.
     func finish(_ plan: AnswerSavePlan, in host: any AnswerDraftHost) async {
         do {
-            try await persister?.save(plan.optimistic, for: plan.questionId)
+            try await persist(plan.optimistic, plan, in: host)
         } catch {
             // Both paths roll back here. Before AD-2 only the no-image path did, so a failed save
             // with a pending image left the answer looking stored locally while the backend never
@@ -187,7 +190,7 @@ final class AnswerDraftStore {
         host.cache(settled, for: plan.questionId)
 
         do {
-            try await persister?.save(settled, for: plan.questionId)
+            try await persist(settled, plan, in: host)
         } catch {
             // The text is stored; only the URLs failed. Undo the cache — and the uploads
             // themselves: nothing will reference those files once the cache reads as it did
@@ -220,6 +223,36 @@ final class AnswerDraftStore {
     }
 
     // MARK: - Phases
+
+    /// Sends `answer` to the backend, once more after a short wait if the first attempt failed in a
+    /// way ``AnswerSaveRetryPolicy`` calls transient. The cache keeps showing the optimistic answer
+    /// meanwhile; the caller rolls back only when this throws.
+    ///
+    /// No second attempt when the task is cancelled, or when the cache no longer holds `answer`:
+    /// a newer edit owns it by then and has its own save in flight, which a late resend of the
+    /// older answer could overwrite. The first error is thrown in both cases.
+    private func persist(
+        _ answer: NormalizedAnswer,
+        _ plan: AnswerSavePlan,
+        in host: any AnswerDraftHost
+    ) async throws {
+        guard let persister else { return }
+
+        do {
+            try await persister.save(answer, for: plan.questionId)
+        } catch {
+            guard retryPolicy.isRetryable(error), !Task.isCancelled else { throw error }
+
+            do {
+                try await Task.sleep(for: retryPolicy.delay)
+            } catch {
+                throw error
+            }
+
+            guard !Task.isCancelled, cachedAnswer(for: plan, in: host) == answer else { throw error }
+            try await persister.save(answer, for: plan.questionId)
+        }
+    }
 
     /// Uploads every pending slot concurrently.
     ///
