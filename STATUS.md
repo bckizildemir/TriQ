@@ -77,9 +77,11 @@ Previous focus, done 3/3: #151 (guest upgrade username) fixed in #161; #152 (old
 
 ## Last updated
 
-2026-11-18
+2026-11-29
 
 Last session:
+- 2026-11-29 (from the iOS lead): PR #220 (GitHub Actions major bump, CI only) merged on the owner's go. #219 and
+  #221 wait (see Waits for the owner).
 - 2026-11-18: Google Cloud billing for `ttbp-9d652` was found closed (every Cloud Function returned "billing is
   disabled"; live Find Image and AI suggestions were down); the owner reopened it. Gesture spike done (AXe 2.0.4,
   10/10 each). #210 merged (answer image viewer works like Photos: down-only close at 1×, pinch and pan together,
@@ -219,6 +221,10 @@ Last session:
 ## Waits for the owner
 
 - Merge PR #214 (Dependabot: minor and patch only, Swift only Firebase and Nuke).
+- Dependabot majors on hold (owner, 2026-11-29; start trigger: the owner picks the firebase-admin 13 → 14
+  upgrade from Next step 3): PR #221 (functions: firebase-admin 14, firebase, rules-unit-testing; CI red, the
+  account-delete and users-rules emulator tests fail) and PR #219 (firebase-admin 14 in `Scripts/seed_questions`;
+  green, but CI skips that path).
 
 - #188 (the four image viewer limits): a keep-or-fix answer per limit, asked when focus item 2 reaches it.
 - #139 (before release, check that 1 copy per function is enough for launch traffic): `ready-for-human`.
