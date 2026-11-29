@@ -25,6 +25,11 @@ struct AnswerSavePlan {
     /// shows these at once, until the Storage copy is ready. A suggestion slot appears here only when
     /// the editor had finished loading its preview.
     let previews: [Int: UIImage]
+
+    /// Which save this is, among all the saves the store has planned: later saves get higher numbers.
+    /// ``AnswerDraftStore`` compares it with the newest save applied for the same question to tell
+    /// whether a newer save has started since.
+    let sequence: Int
 }
 
 /// Saves an answer draft: one entry point, one order, one place the choreography lives.
@@ -43,6 +48,14 @@ final class AnswerDraftStore {
     private nonisolated let persister: AnswerPersisting?
     private nonisolated let images: AnswerImageStoring
     private nonisolated let cacheSeeder: any AnswerImageCacheSeeding
+    private nonisolated let retryPolicy: AnswerSaveRetryPolicy
+
+    /// Numbers the plans, so the newest save of a question can be told from an older one.
+    private var plannedSaves = 0
+
+    /// The sequence of the newest save applied for each question. A save whose own number is lower
+    /// has been superseded: its answer is no longer the one the user wants stored.
+    private var newestSave: [String: Int] = [:]
 
     /// `persister` is optional to preserve the existing local mode: with no backend configured,
     /// saving updates the cache and nothing else, exactly as `persistAnswers` did when
@@ -50,11 +63,13 @@ final class AnswerDraftStore {
     nonisolated init(
         persister: AnswerPersisting?,
         images: AnswerImageStoring,
-        cacheSeeder: any AnswerImageCacheSeeding = NukeAnswerImageCacheSeeder()
+        cacheSeeder: any AnswerImageCacheSeeding = NukeAnswerImageCacheSeeder(),
+        retryPolicy: AnswerSaveRetryPolicy = .standard
     ) {
         self.persister = persister
         self.images = images
         self.cacheSeeder = cacheSeeder
+        self.retryPolicy = retryPolicy
     }
 
     /// Starts a save. Returns whether there was anything to do.
@@ -109,13 +124,16 @@ final class AnswerDraftStore {
             return nil
         }
 
+        plannedSaves += 1
+
         return AnswerSavePlan(
             questionId: questionId,
             baseline: baseline,
             previous: previous,
             optimistic: optimistic,
             uploads: uploads,
-            previews: Self.previews(for: uploads, suggestionImages: previewImages)
+            previews: Self.previews(for: uploads, suggestionImages: previewImages),
+            sequence: plannedSaves
         )
     }
 
@@ -142,6 +160,7 @@ final class AnswerDraftStore {
     /// The pending images are replaced as a set: a slot this save does not upload to must not keep
     /// the image an earlier save left there.
     func applyOptimistically(_ plan: AnswerSavePlan, in host: any AnswerDraftHost) {
+        newestSave[plan.questionId] = plan.sequence
         host.cache(plan.optimistic, for: plan.questionId)
         host.setPendingImages(plan.previews, for: plan.questionId)
     }
@@ -149,13 +168,17 @@ final class AnswerDraftStore {
     /// Persists the answer, uploads any images, then reconciles the URLs that arrived.
     func finish(_ plan: AnswerSavePlan, in host: any AnswerDraftHost) async {
         do {
-            try await persister?.save(plan.optimistic, for: plan.questionId)
+            try await persist(plan.optimistic, plan, in: host)
         } catch {
             // Both paths roll back here. Before AD-2 only the no-image path did, so a failed save
             // with a pending image left the answer looking stored locally while the backend never
             // received it.
             rollBack(plan, in: host)
-            host.report(.textSaveFailed)
+            // A newer save of this question reports its own outcome; an error for this older one
+            // would be about an answer the user has already replaced.
+            if !isSuperseded(plan) {
+                host.report(.textSaveFailed)
+            }
             return
         }
 
@@ -187,8 +210,13 @@ final class AnswerDraftStore {
         host.cache(settled, for: plan.questionId)
 
         do {
-            try await persister?.save(settled, for: plan.questionId)
+            try await persist(settled, plan, in: host)
         } catch {
+            // A newer save of this question owns the cache, the held images and the Storage paths by
+            // now (an answer image lives at a fixed path per slot, so deleting this save's upload
+            // would delete the newer save's file). It reports its own outcome.
+            guard !isSuperseded(plan) else { return }
+
             // The text is stored; only the URLs failed. Undo the cache — and the uploads
             // themselves: nothing will reference those files once the cache reads as it did
             // before this attempt, so leaving them in Storage would orphan them permanently.
@@ -220,6 +248,46 @@ final class AnswerDraftStore {
     }
 
     // MARK: - Phases
+
+    /// Sends `answer` to the backend, once more after a short wait if the first attempt failed in a
+    /// way ``AnswerSaveRetryPolicy`` calls transient. The cache keeps showing the optimistic answer
+    /// meanwhile; the caller rolls back only when this throws.
+    ///
+    /// No second attempt when the task is cancelled, or when a newer save of the same question has
+    /// started during the wait: it has its own save in flight, which a late resend of this older
+    /// answer could overwrite. The first error is thrown in both cases.
+    ///
+    /// A newer *save* is what stops the retry, not a changed cache. The user-answers listener also
+    /// replaces the cache, with what the server holds, and the server does not hold this answer yet:
+    /// that is the very case the retry exists for (a fresh guest's Q1 fails cold while Q2 commits).
+    private func persist(
+        _ answer: NormalizedAnswer,
+        _ plan: AnswerSavePlan,
+        in host: any AnswerDraftHost
+    ) async throws {
+        guard let persister else { return }
+
+        do {
+            try await persister.save(answer, for: plan.questionId)
+        } catch let firstError {
+            guard retryPolicy.isRetryable(firstError), !Task.isCancelled else { throw firstError }
+
+            do {
+                try await retryPolicy.wait()
+            } catch {
+                throw firstError
+            }
+
+            guard !Task.isCancelled, !isSuperseded(plan) else { throw firstError }
+            try await persister.save(answer, for: plan.questionId)
+        }
+    }
+
+    /// Whether a save of the same question started after `plan`'s.
+    private func isSuperseded(_ plan: AnswerSavePlan) -> Bool {
+        guard let newest = newestSave[plan.questionId] else { return false }
+        return newest > plan.sequence
+    }
 
     /// Uploads every pending slot concurrently.
     ///

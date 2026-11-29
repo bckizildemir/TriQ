@@ -21,17 +21,20 @@ actor FakeAnswerPersister: AnswerPersisting {
     struct SaveFailure: Error {}
 
     private let failingCalls: Set<Int>
+    private let failure: any Error
     private var callCount = 0
     private(set) var saved: [NormalizedAnswer] = []
 
-    init(failingCalls: Set<Int> = []) {
+    /// `failure` is what a failing call throws. The default is a plain error the store must not retry.
+    init(failingCalls: Set<Int> = [], failure: any Error = SaveFailure()) {
         self.failingCalls = failingCalls
+        self.failure = failure
     }
 
     func save(_ answer: NormalizedAnswer, for questionId: String) async throws {
         callCount += 1
         if failingCalls.contains(callCount) {
-            throw SaveFailure()
+            throw failure
         }
         saved.append(answer)
     }
