@@ -224,11 +224,15 @@ Last session:
   flight stops at sign-out or an account switch). CI green, 3 review rounds (all findings fixed), simulator PASS
   on edeb77b: guest photo + relaunch, guest → account upgrade, sign out → new guest (run
   `~/verify-evidence/triq/2026-11-29-233600-1ff9`). Limits: the race is proven at the store seam with fakes, not
-  live; the Firebase current-user read has no unit test. Gap filed: #236 (suggestQuickAnswers returns 401 several
-  times per session).
-- #139 (server copies before launch): decision round 1 asked 2026-11-29 (release date and launch users; monthly
-  spend for a warm copy, ~$8.21/month per function). Facts: ~7 requests/day, peak ~2 at once, answer-save wake-up
-  ~2.5 s vs the app's 1.5 s retry wait.
+  live (#237); the Firebase current-user read has no unit test (#238); another device's edit during an upload loses
+  on purpose (the photo is kept). Gaps filed: #236 (suggestQuickAnswers returns 401 several times per session),
+  #237 (answer picture save race proven only with test fakes), #238 (current signed-in user read has no unit test).
+  Owner yes to merge once CI is green, 2026-11-29.
+- #139 (server copies before launch), owner decisions 2026-11-29: (1) wait for a release date, then raise the copy
+  cap on the 2-3 busy functions only (free when idle; needs a deploy and the owner's yes); (2) no warm copy for now
+  (~$8.21/month per function): first see whether the app retry is enough with build 13 testers; ask again with the
+  exact price if wake-up errors show in the logs; (3) app retry wait 1.5 s → 3 s (answer-save wake-up is ~2.5 s), app
+  only, no deploy. Facts: ~7 requests/day since 2026-11-10, peak ~2 at once, 20 vCPU regional quota.
 
 - Dependabot majors on hold (owner, 2026-11-29; start trigger: the owner picks the firebase-admin 13 → 14
   upgrade from Next step 3): PR #221 (functions: firebase-admin 14, firebase, rules-unit-testing; CI red, the
