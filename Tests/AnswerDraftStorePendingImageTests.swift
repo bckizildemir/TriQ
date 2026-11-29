@@ -157,11 +157,13 @@ struct AnswerDraftStorePendingImageTests {
 
         // A newer save takes the cache and holds its own image in the same slot.
         let newerImage = UIImage()
-        host.cache(
-            NormalizedAnswer(texts: ["Newer", "", ""], urls: [nil, nil, nil], attributions: [nil, nil, nil]),
-            for: questionId
-        )
-        host.setPendingImages([0: newerImage], for: questionId)
+        let newer = try #require(store.plan(
+            for: .fixture(["Newer", "", ""], images: [0: .pendingLocal(newerImage)]),
+            baseline: .empty,
+            questionId: questionId,
+            in: host
+        ))
+        store.applyOptimistically(newer, in: host)
 
         await store.finish(plan, in: host)
 

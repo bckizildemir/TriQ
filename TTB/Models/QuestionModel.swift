@@ -57,6 +57,12 @@ class QuestionModel: ObservableObject {
     /// Bumped by `clearRemoteState()`. `startRemoteSession()` stops before each next setup step when
     /// it changed, so a sign-out during setup leaves no listener for the signed-out session (TriQ#52).
     private var remoteSessionGeneration: UInt = 0
+    /// Which signed-in user's answers the cache holds. Bumped when that user ends (sign-out, or a
+    /// switch to another account), so an answer save that started for the earlier user can tell and
+    /// write nothing more (see `AnswerCaching.answerSessionEpoch`). Not published: nothing renders it.
+    private(set) var answerSessionEpoch = 0
+    /// The uid the auth listener saw last, to tell an account switch from a repeated sign-in event.
+    private var signedInUserID: String?
     private var seededQuestions: [Question] = []
     private var featuredHomeQuestions: [Question] = []
     /// `id` -> index into `questions`, so per-card lookups don't scan the whole corpus. Maintained by
@@ -120,14 +126,31 @@ class QuestionModel: ObservableObject {
     private func setupAuthListener() {
         authStateHandle = Auth.auth().addStateDidChangeListener { [weak self] _, user in
             guard let self = self else { return }
+            let uid = user?.uid
             Task { @MainActor in
-                if user != nil {
-                    await self.startRemoteSession()
-                } else {
-                    self.clearRemoteState()
-                }
+                await self.authUserChanged(uid: uid)
             }
         }
+    }
+
+    /// What the auth listener does with each event: `nil` is a sign-out, a uid is a sign-in.
+    ///
+    /// A direct switch to another account (a guest signs in to an existing account) fires no sign-out
+    /// first, so a uid that differs from the last one clears the previous user's state the way a
+    /// sign-out does. That ends the answer session and drops what the old user's cache and held
+    /// images showed. The same uid again (a guest upgrade keeps it) changes nothing.
+    func authUserChanged(uid: String?) async {
+        guard let uid else {
+            signedInUserID = nil
+            clearRemoteState()
+            return
+        }
+
+        if let previous = signedInUserID, previous != uid {
+            clearRemoteState()
+        }
+        signedInUserID = uid
+        await startRemoteSession()
     }
 
     /// Sets up every listener for a signed-in user. Stops before the next step when a sign-out ran
@@ -142,7 +165,13 @@ class QuestionModel: ObservableObject {
         await setupUserAnswersListener()
     }
 
+    /// Ends the answer session: saves that started before now stop writing to the cache and server.
+    func endAnswerSession() {
+        answerSessionEpoch &+= 1
+    }
+
     func clearRemoteState() {
+        endAnswerSession()
         // Handles a setup call is still awaiting are not stored yet. Bumping the generations makes
         // that call cancel its handle on resume and makes a queued delivery drop itself.
         remoteSessionGeneration &+= 1
@@ -491,6 +520,14 @@ class QuestionModel: ObservableObject {
 extension QuestionModel: AnswerCaching {
     func currentAnswer(for questionId: String) -> UserAnswer? {
         currentUserAnswers[questionId]
+    }
+
+    /// Read from Firebase at call time, not from `signedInUserID`: Firebase switches `currentUser`
+    /// before the auth listener's event reaches the main actor, and a write in that gap goes out as
+    /// the new user. Local mode has no auth.
+    var currentUserID: String? {
+        guard questionService != nil else { return nil }
+        return Auth.auth().currentUser?.uid
     }
 
     func cache(_ answer: NormalizedAnswer, for questionId: String) {
