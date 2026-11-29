@@ -101,6 +101,19 @@ final class FakeAnswerHost: AnswerCaching, AnswerSaveErrorReporting {
     var stored: [String: UserAnswer] = [:]
     private(set) var reported: [AnswerSaveError] = []
     private(set) var cacheWrites = 0
+    private(set) var answerSessionEpoch = 0
+
+    /// The signed-in user. A test changes it alone to stand for the gap in which Firebase has
+    /// switched user and the model has not heard yet.
+    var currentUserID: String? = "test-user"
+
+    /// What `QuestionModel.clearRemoteState()` does on a sign-out or an account switch: a new session,
+    /// and a cache and held images that show nothing of the old user.
+    func endSession() {
+        answerSessionEpoch += 1
+        stored = [:]
+        pendingImages = [:]
+    }
 
     init(stored: [String: UserAnswer] = [:]) {
         self.stored = stored

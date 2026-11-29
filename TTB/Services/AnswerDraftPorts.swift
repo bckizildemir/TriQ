@@ -43,6 +43,16 @@ protocol AnswerImageStoring: Sendable {
 /// rollback and compare-and-swap need *access* to that state, not ownership of it.
 @MainActor
 protocol AnswerCaching: AnyObject {
+    /// Changes whenever the cache stops belonging to the user a save started for: on sign-out, and on
+    /// a switch to another account. A save that finds it changed writes nothing more — no persist,
+    /// no cache write, no report — because those would land in the next user's answers.
+    var answerSessionEpoch: Int { get }
+
+    /// The signed-in user, read from the auth source at call time. The epoch changes only when the
+    /// model hears about a change; this closes the gap before that, in which a write already goes out
+    /// as the new user.
+    var currentUserID: String? { get }
+
     /// What is cached, in its stored form.
     ///
     /// Returns `UserAnswer` rather than a ``NormalizedAnswer`` so a rollback can put back exactly what
