@@ -77,9 +77,11 @@ Previous focus, done 3/3: #151 (guest upgrade username) fixed in #161; #152 (old
 
 ## Last updated
 
-2026-11-29
+2026-11-30
 
 Last session:
+- 2026-11-30: PR #241 (build number 13) merged, CI green. `AGENTS.md` is now the single rules file;
+  `CLAUDE.md` is `@AGENTS.md` plus the Claude Code only lines (this PR). Edit `AGENTS.md`, no copy step.
 - 2026-11-29 (from the iOS lead): PR #220 (GitHub Actions major bump, CI only) merged on the owner's go. #219 and
   #221 wait (see Waits for the owner).
 - 2026-11-18: Google Cloud billing for `ttbp-9d652` was found closed (every Cloud Function returned "billing is

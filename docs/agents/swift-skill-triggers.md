@@ -9,7 +9,7 @@
 > TTB-vs-CatCareCalendar hook differences, the update wins. Full record:
 > CatCareCalendar `docs/swift-skill-trigger-setup.md`.
 
-Two mechanisms make the mandatory Swift skills fire. `CLAUDE.md` and `.claude/rules/swift-skills.md`
+Two mechanisms make the mandatory Swift skills fire. `AGENTS.md` and `.claude/rules/swift-skills.md`
 state the rule up front, for the agent to follow before it edits. A `PostToolUse` hook re-states it
 after the edit, catching the turn where the agent skipped the rule.
 
@@ -28,13 +28,13 @@ Read the script there — this doc records the design, not the body.
 - **It advises, never blocks.** It returns `additionalContext` and always exits 0.
 
 `ios-memory-perf` has no trigger. Perf work is not detectable from the shape of a diff, so the
-`CLAUDE.md` table is its only route.
+`AGENTS.md` table is its only route.
 
 ### Where the hook does not fire
 
 `.claude/settings.local.json` is machine-local and gitignored, so it never arrives with the code. A
 fresh clone has no hook, and neither does a checkout that sits outside the repository — a sibling
-handoff directory has no parent `.claude/` to inherit from. There the routing table in `CLAUDE.md`
+handoff directory has no parent `.claude/` to inherit from. There the routing table in `AGENTS.md`
 and `.claude/rules/swift-skills.md` is the whole mechanism.
 
 A worktree under `.claude/worktrees/` is not such a case. It sits inside the repository, hook

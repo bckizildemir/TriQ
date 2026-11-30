@@ -60,7 +60,7 @@ Unit tests use Swift Testing; UI tests use XCTest. CI builds the app and all tes
 
 ## Contributing
 
-Issues and pull requests are welcome. Read [`CLAUDE.md`](CLAUDE.md) for code style, commit conventions, and PR expectations. Use Conventional Commit prefixes (`feat:`, `fix:`, `chore:`, `refactor:`), and call out any change to Firestore rules, indexes, or seeding in the PR description.
+Issues and pull requests are welcome. Read [`AGENTS.md`](AGENTS.md) for code style, commit conventions, and PR expectations. Use Conventional Commit prefixes (`feat:`, `fix:`, `chore:`, `refactor:`), and call out any change to Firestore rules, indexes, or seeding in the PR description.
 
 ## License
 
