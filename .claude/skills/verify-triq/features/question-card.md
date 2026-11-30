@@ -42,7 +42,8 @@ answers and saves them, or closes the card. All sub-features proved on 2026-10-2
   on iPhone 12). A filled field loses its wand. An AI call (`suggestAIAnswers`); the answer takes
   about 5 s and is long.
 - `add-image` "Add image" is a `PopUpButton` (a Menu) with two items: "Choose from Library"
-  (`photo`, the system picker: not drivable) and "Find Image" (`magnifyingglass`). On an empty field
+  (`photo`, the system picker: drive it by coordinate, see `../SKILL.md` "photo pickers"; passed in runs
+  `2026-11-19-015823-2940` and `2026-11-29-231049-4f26`) and "Find Image" (`magnifyingglass`). On an empty field
   Find Image shows "Write an answer first to find matching images."; on a typed answer it shows four
   `Button | Image suggestion by <photographer>` thumbnails and "Photos provided by Pexels". A tap on
   one shows the image on the field: `Change image` (PopUpButton), `Open image`, and an `xmark`
@@ -54,6 +55,8 @@ answers and saves them, or closes the card. All sub-features proved on 2026-10-2
   select(.AXLabel=="Full screen image") | .AXFrame] | first // "NONE"'`. Its frame is the zoom and pan readout: 1x
   is `{{0,233.7},{390,390}}`, a double tap gives 2.5x (975), the max is 4x (1560). Judge from the frame, never the
   exit code: `axe` exits 0 whether or not the gesture registered. Reset between runs by closing and reopening.
+  The frame readout and the gestures below come from before the viewer gesture rewrite (#210, 2026-11-18
+  09:17): re-prove them once before you claim a zoom or pan result.
   AXe 2.0.4 gestures register 10 of 10 (spike 2026-11-18, `~/verify-evidence/triq/2026-11-18-005411-711c`, scripts
   in that folder), with the image centre at (195,428):
   - double tap: `axe tap -x 195 -y 428 --count 2 --tap-style physical --udid U` or
@@ -110,8 +113,12 @@ standing yeses for the AI calls and the save (`../SKILL.md`, Live Firebase).
   "your final answer".
 - The fields capitalise the first letter, and `axe type` can drop a word (see `../SKILL.md`, Gotchas).
 - A failed save does not show on the card: the card closes before the server answers. The relaunch
-  is the proof.
-- An answer image goes through the system photo picker (out of process: never claim it) or Find
+  is the proof, but a failed save is retried once after 3 s (#233/#239, `AnswerSaveRetryPolicy.swift`): wait
+  about 7 s after Save before `vt revive`.
+- A picked image shows on the field at once; a failed image load shows a retry (#216, `AnswerRemoteImage`).
+- An answer image goes through the system photo picker (drivable by coordinate, see `add-image`) or Find
   Image (above, driven).
+- Quick answers and the wand call the AI provider through the server. A Groq 401 in the function log is
+  BLOCKED (server key), not FAIL (see `../SKILL.md`, Find Image gotcha; run `2026-11-30-110139-233f`).
 - `vt ui` lists the Home tree under the card cover: read the card's elements after the line
   `Button | Close | question-card-fullscreen-close` (`vt ui | awk '/question-card-fullscreen-close/{f=1} f'`).
