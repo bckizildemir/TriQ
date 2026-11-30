@@ -1,14 +1,14 @@
 # Question lists
 
-Profile → "Question Lists" holds an account's own lists of questions. A guest sees an "Account
-Required" note instead. An account creates a list, adds questions, renames it, deletes it and can
-open a share sheet for it. Proved on 2026-11-12 (run `2026-11-12-180550-18bb`, iOS 27.0, English,
-as the run's own account) except receiving a shared list.
+Profile → "Question Lists" holds an account's own lists of questions. A guest sees an "Account Required" note instead.
+An account creates a list, adds questions, renames it, deletes it and can open a share sheet for it. Proved on
+2026-11-12 (run `2026-11-12-180550-18bb`, iOS 27.0, English, as the run's own account) except `list-from-card`
+(unproved draft 2026-11-30) and receiving a shared list.
 
-**Live-data class: writes live.** The callables `createQuestionList`, `setQuestionInList`,
-`updateQuestionList`, `deleteQuestionList` (server log 2026-11-12: each 200 once). Covered by the
-standing yes for live writes (`../SKILL.md`). Record each list in a `live=` line. The share sheet
-creates a share link only when its toolbar share button is tapped; the recipe does not tap it.
+**Live-data class: writes live.** The callables `createQuestionList`, `setQuestionInList`, `updateQuestionList`,
+`deleteQuestionList` (server log 2026-11-12: each 200 once). Covered by the standing yes for live writes
+(`../SKILL.md`). Record each list in a `live=` line. The share sheet creates a share link only when its toolbar share
+button is tapped; this file does not tap it ([List share receive](./list-share-receive.md) does).
 
 ## Sub-features
 
@@ -37,15 +37,19 @@ creates a share link only when its toolbar share button is tapped; the recipe do
   `question-list-share-dismiss-button` ("Cancel", `xmark`), `question-list-share-toolbar-share-button`
   (the system share), a toggle "Include my text answers" (on by default) and the text "One link can be
   accepted by up to 25 permanent-account recipients. Empty lists can be shared and filled in later."
-- `list-from-card` on a Home card, "Add to question list" (`question-card-list-…`) opens a "Question
-  Lists" sheet with "Done" and "Create" (empty account) or the lists to tick; a guest gets
-  `guest-upgrade-sheet`.
-- `list-receive` **verified-unreachable**: receiving a shared list (the "Shared" tab, the link
-  `questionSharePage`, `sendQuestionListShareReply`, `markQuestionListShareReplySeen`) needs a second
-  permanent account that opens a link made by the first. Route tried: Profile → Question Lists → a list's
-  share sheet, up to (not including) the toolbar share button. The "Shared" tab was not opened. A run has one account and one device, so nothing receives the link.
-  Prerequisite: a second permanent account (a yes for it) and a way to open the first account's link
-  on it.
+- `list-from-card` on a Home card, "Add to question list" (`question-card-list-<sourceID>-<questionId>`,
+  `QuestionCard.swift:304`) opens a "Question Lists" sheet (`QuestionListSelectionSheet`,
+  `QuestionListsView.swift:765`): "Done", "Create" and, with no list, "No Question Lists" / "Create your first list,
+  then add this question to it."; a tap on "Create" shows a "List name" field and "Create and Add" (disabled for an
+  empty name), which creates the list and adds this question (`createQuestionList` then `setQuestionInList`) and
+  closes the sheet; each existing list is a row ("<name>", "<n> questions", a circle that turns
+  `checkmark.circle.fill`) that a tap toggles. A guest gets `guest-upgrade-sheet` instead
+  (`QuestionCard.swift:288-292`). Unproved draft 2026-11-30; the rows have no identifiers.
+- `list-receive` receiving a shared list (the "Shared" tab, the link, `previewQuestionListShare`,
+  `acceptQuestionListShare`, `sendQuestionListShareReply`, `markQuestionListShareReplySeen`) needs a second permanent
+  account that opens a link made by the first. It is reachable with two accounts on one device (sign out A, sign up
+  B): see [List share receive](./list-share-receive.md) (status: unproved draft 2026-11-30). This file stops at the
+  share sheet.
 
 ## How to get to it (user POV)
 
@@ -80,6 +84,13 @@ As the account:
 - Delete: swipe the row left again, `vt tap --label Delete --element-type Button` → the `Sheet` "Delete
   List?" → `vt tap --once --label Delete --element-type Button`. Expect "No Question Lists".
   `vt shot list-deleted`.
+- From a card (`list-from-card`, unproved): close Profile, `vt tap --id question-card-list-home.today-<qid>` (id from
+  `vt ui | grep question-card-list`). Expect the sheet "Question Lists" with the list(s). Tap the row of an existing
+  list by its label (the name) to toggle the question in (`setQuestionInList`; the circle becomes
+  `checkmark.circle.fill`), or `vt tap --label Create --element-type Button`, `axe type 'Cards' --udid <UDID>`, `vt
+  tap --once --label 'Create and Add' --element-type Button` (the sheet closes). `vt shot list-from-card`. Reopen
+  Profile → Question Lists: the list row shows `<n> questions` one higher. The card's bookmark icon is filled (label
+  "Manage question lists"). `vt tap --label Done` closes the sheet when it stays open.
 - Server check (read-only): the count query in `../SKILL.md` ("After a deploy or a merge", step 3)
   shows `createquestionlist`, `setquestioninlist`, `updatequestionlist`, `deletequestionlist` with 200.
 - Record: `feature=question-lists entry=profile-question-lists create+add+rename+delete result=pass` and a

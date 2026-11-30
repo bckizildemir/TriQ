@@ -41,7 +41,15 @@ the file was written from source and nobody has driven it yet.
 | [Question card](./question-card.md) | AI calls (open: `suggestQuickAnswers`, wand: `suggestAIAnswers`); live reads (`suggestAnswerImages`); writes live to save (`saveQuestionAnswers`, `saveSuggestedAnswerImage`) | proved 2026-10-21, save included; wand, Find Image, Save and Close 2026-11-12 |
 | [Profile and guest upgrade](./profile.md) | reads live; the upgrade and Delete Account write live | proved 2026-10-21; delete (guest and account) 2026-11-11 and 2026-11-12 |
 | [Trio question composer](./trio-composer.md) | AI call (ideas) and writes live (publish); a permanent account only | proved 2026-10-21; re-proved 2026-11-12 |
-| [Question lists](./question-lists.md) | writes live (`createQuestionList`, `setQuestionInList`, `updateQuestionList`, `deleteQuestionList`); an account only | proved 2026-11-12; receiving a shared list verified-unreachable |
+| [Question lists](./question-lists.md) | writes live (`createQuestionList`, `setQuestionInList`, `updateQuestionList`, `deleteQuestionList`); an account only | proved 2026-11-12; `list-from-card` unproved draft 2026-11-30; receiving: see List share receive |
+| [Deep links](./deep-links.md) | reads live (`questions/<id>`, `previewQuestionListShare`); a valid question cover is an AI call | unproved draft 2026-11-30 |
+| [Share question](./share-question.md) | reads live / local (share sheet, pasteboard); the opened link is an AI call | unproved draft 2026-11-30 |
+| [Answer edit](./answer-edit.md) | writes live (`saveQuestionAnswers`, `saveSuggestedAnswerImage`, Storage delete) and AI call (card open) | unproved draft 2026-11-30 |
+| [My Answers](./my-answers.md) | reads live (the card open is an AI call) | unproved draft 2026-11-30 |
+| [Notifications](./notifications.md) | writes live (`users/<uid>/notificationDevices`, only with an APNs token); reads live (`contentReleases`) | unproved draft 2026-11-30 |
+| [List share receive](./list-share-receive.md) | writes live (two accounts, one extra guest, `createQuestionListShare`, `acceptQuestionListShare`, `sendQuestionListShareReply`, …) | unproved draft 2026-11-30 |
+| [Account sign-in](./account-sign-in.md) | writes live (Auth sign-in, `resolveUsername`; a refused Sign Up makes and deletes an Auth user) | unproved draft 2026-11-30 |
+| [Profile edit](./profile-edit.md) | writes live (`claimUsername`, `users/<uid>`, `profiles/<uid>/profile.jpg`); statistics and badges read live | unproved draft 2026-11-30 |
 
 [Change map](./changes.md): which journeys a changed function, rules path or screen needs (the
 check loop in `../SKILL.md`).
@@ -50,6 +58,10 @@ Order for a full pass: guest onboarding, Home feed, guest favorites, question ca
 guest, then the upgrade of the run's guest to the run's own account (standing yes; see `../SKILL.md`;
 the favorites strip's "Keep them" is a good entry), the account part of Home (star, list button),
 Trio, question lists, and last Delete Account (account, then a second guest for the guest delete).
+The new drafts slot in like this: My Answers (its empty state before the first save); Share question, Deep links and
+Notifications (b) on Home as the guest (Notifications (a) needs its own fresh run); Answer edit after the question-card save; Profile edit and Account sign-in as the
+account (after the upgrade); List share receive after question lists, and before the last Delete Account (it deletes both
+accounts itself, so a pass that runs it skips the account half of Delete Account).
 
 ## Not reachable without a harness
 
@@ -57,8 +69,8 @@ These states need a `-ui-test-*` harness flag or live data that a fresh run does
 skill does not use the flags, so a run reports them as not verifiable:
 
 - the AI daily-limit state (`DAILY_LIMITS` in `functions/aiUsageLimit.js`); the seeded Trio draft;
-- a shared question list received from a link (needs a second account that shares one; see
-  [Question lists](./question-lists.md));
+- (no longer here) a shared question list received from a link: reachable with two accounts on one device (sign out A,
+  sign up B), see [List share receive](./list-share-receive.md); unproved draft 2026-11-30;
 - a published Trio question in the app: it stays `pending` and no screen shows it until a moderator
   approves it;
 - Best Of Today rankings on a fresh day: on 2026-10-21 and 2026-11-12 the Today tab started with "No
