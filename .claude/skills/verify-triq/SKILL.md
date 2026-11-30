@@ -301,6 +301,9 @@ deleted) by the next `start` of either project. `Scripts/slim-sim.sh slots` list
   --freshness=1h --limit 5` (read-only). "billing is disabled for this project" means the Google Cloud billing
   account is closed or lapsed (`gcloud billing accounts describe <id> --format="value(open)"` prints `False`): only
   the owner can fix it. Report BLOCKED (server billing), not FAIL. The AI quick answers fail the same way.
+  A 401 "Invalid API Key" from the AI provider (Groq) in the function log is the same kind: the server secret is
+  wrong, only the owner can fix it. Report BLOCKED (server key), not FAIL (run `2026-11-30-110139-233f`: quick
+  answers and the wand failed this way; the wand shows no error on the card).
   Separately, the downloaded photo itself loads from `images.pexels.com` on the device: if the field shows only a
   `photo.fill` icon and no "Open image", check `curl -sI https://images.pexels.com | head -1`.
 - **`/tmp/verify-triq.lock/evidence` holds only the evidence path.** Appending notes to it breaks `vt shot`; write
@@ -336,9 +339,10 @@ deleted) by the next `start` of either project. `Scripts/slim-sim.sh slots` list
   `--id`; make it visible first (`features/home-feed.md`).
 - **axe types and deletes.** `axe key 42` does nothing; use `axe key-sequence --keycodes 42,42,…`
   (Backspace, 100 a call). A button under the keyboard needs a coordinate tap on its visible part.
-- **axe has one finger and no velocity** (2026-11-16, #177). No pinch: zoom with a double tap where the screen
-  has one, and name pinch as not proved. A swipe carries no flick speed beyond its own path, so a "fast flick" is
-  `axe swipe ... --duration 0.25 --delta 5`; a slow interactive drag stays unproved.
+- **Gestures: `axe gesture pinch` works** (AXe 2.0.4 spike 2026-11-18, 10 of 10, recipes in
+  `features/question-card.md` `image-viewer`; this replaces the 2026-11-16 "no pinch" note). That spike predates
+  the viewer gesture rewrite (#210, 2026-11-18 09:17): re-prove pinch, double tap and pan on the viewer before you
+  claim them. A slow interactive drag stays unproved.
 - **A true double tap is two parallel `axe touch` processes.** Start two
   `axe touch -x X -y Y --down --up --udid <UDID> &` at the same instant, then `wait` on both PIDs. Two
   parallel `axe tap` calls and `axe batch` taps never register as a double tap (2026-11-16, PR #184: four
