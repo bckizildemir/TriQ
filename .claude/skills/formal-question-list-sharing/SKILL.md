@@ -38,7 +38,7 @@ None open. Two were found and fixed in #152 (both in `functions/questionListShar
 1. `ReplacedLinkAdmitsNoOne`: `acceptQuestionListShare` found the share by `shareCode` outside its
    transaction and never re-compared the code, so a recipient could join through a link the owner
    had just regenerated. The transaction now re-checks `shareCode`.
-2. `NoReplyAfterLeavingOrRevocation` (Documentation/QUESTION_LIST_SHARING_AUDIT.md finding 4):
+2. `NoReplyAfterLeavingOrRevocation` (finding 4 of the question-list-sharing audit; the audit moved to the owner's private notes):
    `sendQuestionListShareReply` checked share and recipient status with plain reads, then wrote
    later. The write now runs in a transaction that re-reads both and throws if the recipient left
    or the share was revoked.
