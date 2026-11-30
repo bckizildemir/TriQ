@@ -6,7 +6,7 @@ description: >-
   and Firebase CLI work. Use when listing Firestore databases, configuring
   security rules, designing data models, writing client SDK queries, or
   checking indexes. This skill does not replace the mandatory Swift skills in
-  CLAUDE.md; invoke those first for any Swift file.
+  AGENTS.md; invoke those first for any Swift file.
 compatibility: This skill is best used with the Firebase CLI, but does not require it. Firebase CLI can be accessed through `npx -y firebase-tools@latest`.
 ---
 
