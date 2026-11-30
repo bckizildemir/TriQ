@@ -41,6 +41,8 @@ class QuestionModel: ObservableObject {
     private let questionService: QuestionService?
     /// Where the listeners come from: the same `QuestionService` in the app, a fake in tests, nil in local mode.
     private let listenerService: (any QuestionFeedListening)?
+    /// Reads the signed-in user at call time. Nil in local mode, which has no auth.
+    private let userIDProvider: (any CurrentUserIDProviding)?
     private let todaysQuestionSelector: TodaysQuestionSelector
     private var seededQuestionsListener: FirestoreListenerHandle?
     private var featuredHomeQuestionsListener: FirestoreListenerHandle?
@@ -79,6 +81,7 @@ class QuestionModel: ObservableObject {
     ) {
         self.questionService = questionService
         listenerService = questionService
+        userIDProvider = FirebaseCurrentUserIDProvider()
         self.todaysQuestionSelector = todaysQuestionSelector
         logger.debug("QuestionModel initialized")
         setupAuthListener()
@@ -91,6 +94,7 @@ class QuestionModel: ObservableObject {
     ) {
         questionService = nil
         listenerService = nil
+        userIDProvider = nil
         self.todaysQuestionSelector = todaysQuestionSelector
         replaceQuestions(localQuestions)
         currentUserAnswers = localUserAnswers
@@ -99,13 +103,16 @@ class QuestionModel: ObservableObject {
 
     #if DEBUG
     /// Runs the listener setup against `listenerService` without `Auth.auth()`, so a test can drive it
-    /// with a fake. Like `QuestionListStore`'s `observesAuth: false`.
+    /// with a fake. Like `QuestionListStore`'s `observesAuth: false`. `userIDProvider` stands in for
+    /// remote mode's Firebase read; nil keeps the model's `currentUserID` nil, as in local mode.
     init(
         listenerService: any QuestionFeedListening,
+        userIDProvider: (any CurrentUserIDProviding)? = nil,
         todaysQuestionSelector: TodaysQuestionSelector = TodaysQuestionSelector()
     ) {
         questionService = nil
         self.listenerService = listenerService
+        self.userIDProvider = userIDProvider
         self.todaysQuestionSelector = todaysQuestionSelector
     }
     #endif
@@ -526,8 +533,7 @@ extension QuestionModel: AnswerCaching {
     /// before the auth listener's event reaches the main actor, and a write in that gap goes out as
     /// the new user. Local mode has no auth.
     var currentUserID: String? {
-        guard questionService != nil else { return nil }
-        return Auth.auth().currentUser?.uid
+        userIDProvider?.currentUserID
     }
 
     func cache(_ answer: NormalizedAnswer, for questionId: String) {
