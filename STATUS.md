@@ -226,8 +226,10 @@ Last session:
   2026-11-30. Limits: the slowest ~5% of start-ups (3.0-3.3 s) can still miss the retry, filed as #240; no
   separate review (one constant); not simulator-checked (the retry can't be triggered live).
 - Open from PR #235 (merged 2026-11-30, fixed #234): #236 (suggestQuickAnswers returns 401 several times per
-  session), #237 (answer picture save race proven only with test fakes), #238 (current signed-in user read has no
-  unit test).
+  session), #237 (answer picture save race proven only with test fakes).
+- Open from PR #243 (merged 2026-11-30, fixed #238, current-user read behind a seam): #244 (the live Firebase
+  current-user reader has no test), #245 (two checks in the user-switch save test always pass), #246 (a test that
+  forgets the user-ID provider silently acts signed out), #247 (`cache(_:for:)` still reads Firebase directly).
 - #139 (server copies before launch), owner decisions 2026-11-29: (1) wait for a release date, then raise the copy
   cap on the 2-3 busy functions only (free when idle; needs a deploy and the owner's yes); (2) no warm copy for now
   (~$8.21/month per function): first see whether the app retry is enough with build 13 testers; ask again with the
