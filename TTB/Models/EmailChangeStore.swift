@@ -1,0 +1,100 @@
+import Foundation
+import Observation
+
+/// Changes the account email without breaking sign-in (#262).
+///
+/// Username sign-in resolves the username to the email stored on the server and then signs in to
+/// Firebase Auth with it, so the stored email must always be the one Auth has. This store therefore
+/// never writes the new email to the profile when the user asks for it. It re-authenticates, asks
+/// Auth to mail a verification link (Auth switches only after the user opens it), and shows
+/// the pending email. The old email keeps working for both sign-in paths in the meantime. Once Auth reports
+/// the new email, `syncStoredEmailIfNeeded` writes it to the profile and the registry.
+@MainActor
+@Observable
+final class EmailChangeStore {
+    enum State: Equatable {
+        case idle
+        /// Re-authenticating and asking Auth to mail the link.
+        case sending
+        case failed(EmailChangeFailure)
+    }
+
+    private(set) var state: State = .idle
+
+    /// The email a verification link went to, while the user has not confirmed it. Auth still has
+    /// the old email. Kept apart from `state`, so a failed second request does not hide it.
+    private(set) var pendingEmail: String?
+
+    @ObservationIgnored private let changer: any ProfileEmailChanging
+
+    init(changer: any ProfileEmailChanging = LiveProfileEmailChanger()) {
+        self.changer = changer
+    }
+
+    var isSending: Bool { state == .sending }
+
+    /// Asks Auth to change the email to `newEmail` after the user confirms it from the inbox.
+    /// Writes nothing to Firestore.
+    func requestChange(to newEmail: String, password: String, currentEmail: String) async {
+        guard !isSending else { return }
+        let trimmedEmail = newEmail.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmedEmail.contains("@") else {
+            state = .failed(.invalidEmail)
+            return
+        }
+        guard trimmedEmail.caseInsensitiveCompare(currentEmail) != .orderedSame else {
+            state = .failed(.sameEmail)
+            return
+        }
+        guard changer.authEmail() != nil else {
+            state = .failed(.notAvailable)
+            return
+        }
+
+        state = .sending
+        do {
+            try await changer.reauthenticate(password: password)
+            try await changer.sendVerification(beforeUpdatingEmail: trimmedEmail)
+            pendingEmail = trimmedEmail
+            state = .idle
+        } catch {
+            state = .failed(EmailChangeFailure(error: error))
+        }
+    }
+
+    /// Brings the stored email in line with Auth. Run after the profile loads, which covers a
+    /// launch, a sign-in and each time Profile opens.
+    ///
+    /// - Returns: the email written, or `nil` when nothing changed or the write failed. A failed
+    ///   write is not shown: the next profile load tries again, and the old email still works.
+    func syncStoredEmailIfNeeded(storedEmail: String, username: String) async -> String? {
+        guard !isSending, !username.isEmpty else { return nil }
+        guard let authEmail = try? await changer.reloadedAuthEmail(),
+              !authEmail.isEmpty,
+              authEmail.caseInsensitiveCompare(storedEmail) != .orderedSame
+        else { return nil }
+
+        do {
+            try await changer.writeStoredEmail(username: username, email: authEmail)
+        } catch {
+            return nil
+        }
+        if let pendingEmail, pendingEmail.caseInsensitiveCompare(authEmail) == .orderedSame {
+            self.pendingEmail = nil
+        }
+        return authEmail
+    }
+
+    /// Clears the state when the signed-in user changes, so the next user sees no stale banner.
+    func reset() {
+        state = .idle
+        pendingEmail = nil
+    }
+
+    /// Clears an error the user has read; keeps the pending email.
+    func dismissFailure() {
+        if case .failed = state {
+            state = .idle
+        }
+    }
+}
