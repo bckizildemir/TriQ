@@ -48,6 +48,18 @@ answers and saves them, or closes the card. All sub-features proved on 2026-10-2
   `Button | Image suggestion by <photographer>` thumbnails and "Photos provided by Pexels". A tap on
   one shows the image on the field: `Change image` (PopUpButton), `Open image`, and an `xmark`
   Button that removes it. The image is saved with the answers (`saveSuggestedAnswerImage`).
+  Library picker, working steps (proved 2026-12-01):
+  - The picker is drivable. `xcrun simctl addmedia <UDID> <file>`, then open the picker.
+  - The add-image button needs two taps: with the keyboard up, the first tap only dismisses it. After the
+    keyboard opens the card scrolls, so "Add image" moves up (y 609 to 341 on iPhone 12): re-read the tree
+    before the second tap.
+  - The picker takes about 15 s to load ("Loading..."). Then tap the first cell by coordinate:
+    `axe tap -x 65 -y 351 --tap-style physical --udid <UDID>` (the tree does not show its cells).
+  - The text fields autocorrect typed words ("milk" saved as "Ok"): turn autocorrect off or type words the
+    keyboard will not change.
+  - A library pick on origin/main (with #227) stays after Save, reopen and relaunch (guest and signed-in);
+    proven 2026-12-01.
+  - Not drivable in this skill: breaking or slowing the network (issue #223 items 2 and 3).
 - `image-viewer` the answer image viewer. Open: tap the 160x160 `Open image` by coordinate (iPhone 12:
   `axe tap -x 160 -y 440`); `--label` is ambiguous (the remove xmark has the same label). Close: (356,80), id
   `xmark.circle.fill`. `vt ui` under the viewer prints the covered Home tree, and the image has no identifier: read
