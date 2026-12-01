@@ -89,6 +89,7 @@ struct MostAnsweredQuestionCard: View {
 
     @EnvironmentObject private var favoriteStore: FavoriteStore
     @Environment(\.toastCenter) private var toastCenter
+    @Environment(\.analytics) private var analytics
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isFavorite: Bool {
@@ -348,7 +349,7 @@ struct MostAnsweredQuestionCard: View {
         // On the tap, not on `isFavorite`: a server snapshot or a rollback stays silent.
         Haptics.playLightImpact(for: "favorite-tap")
         Task {
-            await toastCenter.toggleFavorite(item.question, using: favoriteStore)
+            await toastCenter.toggleFavorite(item.question, using: favoriteStore, analytics: analytics)
         }
     }
 
