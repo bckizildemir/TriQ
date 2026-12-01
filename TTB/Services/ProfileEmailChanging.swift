@@ -51,6 +51,9 @@ struct LiveProfileEmailChanger: ProfileEmailChanging {
     }
 
     func writeStoredEmail(username: String, email: String) async throws {
+        // The server takes the email from the ID token, which still carries the old one until it is
+        // refreshed after the change.
+        try await Auth.auth().currentUser?.forceRefreshIDToken()
         _ = try await UsernameService().claimUsername(username, email: email, isAnonymous: false)
     }
 }

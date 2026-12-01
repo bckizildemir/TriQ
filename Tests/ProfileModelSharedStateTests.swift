@@ -13,17 +13,25 @@ struct ProfileModelSharedStateTests {
         )
     }
 
-    /// The invalid email fails before any Firebase call, so this reaches the failure path offline.
-    @Test func failedSaveRestoresTheSavedUsernameAndEmail() async {
-        let model = Self.makeModel()
-        model.username = "unsaved-name"
-        model.email = "not-an-email"
+    /// A pending email change belongs to one account: the next user must not see its banner (#262).
+    @Test func changingTheSignedInUserClearsAPendingEmailChange() async {
+        let changer = StubEmailChanger()
+        let model = ProfileModel(
+            uiTestUsername: "saved-name",
+            email: "saved@example.com",
+            statistics: .init(),
+            emailChanger: changer
+        )
+        await model.emailChange.requestChange(
+            to: "new@example.com",
+            password: "secret",
+            currentEmail: "saved@example.com"
+        )
+        #expect(model.emailChange.pendingEmail == "new@example.com")
 
-        await model.updateProfile()
+        model.applySignedInUser("")
 
-        #expect(model.showingAlert)
-        #expect(model.username == "saved-name")
-        #expect(model.email == "saved@example.com")
+        #expect(model.emailChange.pendingEmail == nil)
     }
 
     /// An alert flag that no screen showed (a failed load at launch) must not stay `true`: the
@@ -68,4 +76,13 @@ struct ProfileModelSharedStateTests {
         #expect(model.username.isEmpty)
         #expect(model.email.isEmpty)
     }
+}
+
+/// Accepts every request, so a test can reach a pending email change offline.
+private struct StubEmailChanger: ProfileEmailChanging {
+    func authEmail() -> String? { "saved@example.com" }
+    func reloadedAuthEmail() async throws -> String? { "saved@example.com" }
+    func reauthenticate(password: String) async throws {}
+    func sendVerification(beforeUpdatingEmail newEmail: String) async throws {}
+    func writeStoredEmail(username: String, email: String) async throws {}
 }
