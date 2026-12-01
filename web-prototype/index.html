@@ -28,6 +28,8 @@
   :root {
     --ease-out: cubic-bezier(.23, 1, .32, 1);
     --ease-in-out: cubic-bezier(.77, 0, .175, 1);
+    --ease-soft: cubic-bezier(.25, .8, .25, 1);   /* calm ease-out for the card stack (plan 001) */
+    --stack-move: 720ms; --stack-fling: 640ms; --stack-fade: 480ms; --stack-stagger: 70ms;
     --blue: #0a84ff; --purple: #b02fd0; --orange: #f2a541;
     color-scheme: light;
   }
@@ -237,32 +239,82 @@
   .v3 .support { text-align: center; padding: 50px 0 0; color: var(--muted); } .v3 .support code { background: var(--field); border-radius: 8px; padding: 3px 9px; color: var(--ink); }
 
   /* ================= V4 · MERGED (variant 3 + variant 1 stack + dotted list). Reuses the .v3 rules via class "v3 v4". ================= */
+  /* Round 2 background: flat warm paper with a barely-there grain, one quiet accent (steel blue). No glow, no blobs, no gradient text. */
+  .v4 {
+    --ink: #232830; --muted: #5d6370; --line: rgba(35,40,48,.13); --page: #f6f3ec; --card: #fffdf8; --field: #f0ece3; --frame: #232830; --store-bg: #232830;
+    --blue: #2d6a8a; --purple: #2d6a8a; --orange: #2d6a8a; --on-accent: #fff; --dot: rgba(35,40,48,.2); --tint: #fff;
+    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .25 0 0 0 0 .2 0 0 0 0 .15 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background: var(--grain) 0 0 / 200px 200px repeat, var(--page);
+  }
+  :root[data-theme="dark"] .v4 {
+    --ink: #ebe8e0; --muted: #a5a29a; --line: rgba(235,232,224,.14); --page: #16181c; --card: #1f2227; --field: #282b31; --frame: #353941; --store-bg: #ebe8e0; --store-fg: #16181c;
+    --blue: #8dbad4; --purple: #8dbad4; --orange: #8dbad4; --on-accent: #12202a; --dot: rgba(235,232,224,.22);
+    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .035 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  .v4 .card { box-shadow: 0 1px 0 rgba(0,0,0,.03), 0 22px 40px -28px rgba(40,30,15,.4); }
+  :root[data-theme="dark"] .v4 .card { box-shadow: 0 1px 0 rgba(255,255,255,.04), 0 22px 40px -26px rgba(0,0,0,.7); }
+  .v4 .save, .v4 .fr.full .num, .v4 .tile.on { color: var(--on-accent); }
+  .v4 .tile.on small { color: inherit; opacity: .8; }
   .v4 .stk-wrap { padding-top: 112px; }                       /* room for the cards peeking out behind */
   .v4 .stk { display: grid; grid-template-columns: minmax(0, 1fr); }                                /* every card in one cell: the tallest sets the height */
+  /* CARD STACK MOTION (plan 001). Same values at every width. Only transform and opacity move. */
   .v4 .qc {
     grid-area: 1 / 1; display: flex; flex-direction: column; --y: 0px; --r: 0deg;
     transform: translateY(var(--y)) rotate(var(--r));
-    transition: transform .35s var(--ease-out), opacity .3s var(--ease-out), box-shadow .3s ease-out;
+    transition: transform var(--stack-move) var(--ease-soft), opacity var(--stack-fade) var(--ease-soft), box-shadow var(--stack-fade) ease-out;
   }
-  /* offsets and rotations from variant 1's stack: front -1.2deg, middle 3deg, back -4deg */
-  .v4 .qc[data-p="0"] { --y: 0px;    --r: -1.2deg; z-index: 3; }
-  .v4 .qc[data-p="1"] { --y: -52px;  --r: 3deg;    z-index: 2; }
-  .v4 .qc[data-p="2"] { --y: -104px; --r: -4deg;   z-index: 1; }
-  .v4 .qc[data-p="3"] { --y: -140px; --r: 5deg;    z-index: 0; opacity: 0; }   /* a new card waits behind, then slides in */
+  /* offsets and rotations from variant 1's stack: front -1.2deg, middle 3deg, back -4deg. The delay is read from the destination place: front leaves first, then each card follows 1 stagger step later. */
+  .v4 .qc[data-p="0"] { --y: 0px;    --r: -1.2deg; z-index: 3; transition-delay: calc(var(--stack-stagger) * 1); }
+  .v4 .qc[data-p="1"] { --y: -52px;  --r: 3deg;    z-index: 2; transition-delay: calc(var(--stack-stagger) * 2); }
+  .v4 .qc[data-p="2"] { --y: -104px; --r: -4deg;   z-index: 1; transition-delay: calc(var(--stack-stagger) * 3); }
+  .v4 .qc[data-p="3"] { --y: -140px; --r: 5deg;    z-index: 0; opacity: 0; transition-delay: 0ms; }   /* a new card waits behind, then drifts in */
   .v4 .qc:not([data-p="0"]) { pointer-events: none; user-select: none; }
   .v4 .qc:not([data-p="0"]) .tag button { visibility: hidden; }
-  .v4 .qc > * { transition: opacity .3s var(--ease-out); }
+  .v4 .qc > * { transition: opacity var(--stack-fade) var(--ease-soft); }
   .v4 .qc[data-p="2"] > *, .v4 .qc[data-p="3"] > * { opacity: 0; }   /* the back card stays a plain sheet: no clipped fragments of text */
   .v4 .qc.saved { transform: translateY(var(--y)) rotate(var(--r)) scale(.985); }
-  .v4 .qc.gone { transform: translate(var(--fx, -60%), -28px) rotate(var(--fr, -14deg)); opacity: 0; z-index: 4; pointer-events: none; transition: transform .28s var(--ease-out), opacity .24s ease-out; }
+  .v4 .qc.saved .tag button { visibility: hidden; }
+  .v4 .qc.gone { transform: translate(var(--fx, -45%), -36px) rotate(var(--fr, -9deg)); opacity: 0; z-index: 4; pointer-events: none; transition: transform var(--stack-fling) var(--ease-soft), opacity var(--stack-fade) ease-out; transition-delay: 0ms; }
   .v4 .qc .actions { margin-top: auto; padding-top: 12px; }
   .v4 .qc .demo-note { margin-top: 10px; }
   .v4 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* progress: three dots + a count */
+  .v4 .prog { display: flex; justify-content: center; align-items: center; gap: 12px; margin-top: 22px; font-size: 14px; font-weight: 700; color: var(--muted); }
+  .v4 .prog .dots { display: flex; gap: 8px; }
+  .v4 .prog i { width: 10px; height: 10px; border-radius: 50%; background: var(--dot); transition: background-color var(--stack-fade) var(--ease-soft), transform var(--stack-fade) var(--ease-soft); }
+  .v4 .prog i.on { background: var(--blue); transform: scale(1.2); }
   /* feature list: same dotted layout as variant 1 */
   .v4 dl { margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px 36px; text-align: left; }
   .v4 dt { font-weight: 900; font-size: 19px; margin-bottom: 4px; } .v4 dd { margin: 0; color: var(--muted); font-size: 16px; }
   .v4 dt::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--c, var(--blue)); margin-right: 9px; }
-  .v4 dl > div:nth-child(3n+2) { --c: var(--purple); } .v4 dl > div:nth-child(3n) { --c: var(--orange); }
+  /* question lists sharing */
+  .v4 .share { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); gap: 56px; align-items: center; }
+  .v4 .share .eyebrow { margin-bottom: 10px; }
+  .v4 .share h2.h { font-size: clamp(32px, 4.8vw, 46px); margin-bottom: 14px; }
+  .v4 .share .lead2 { color: var(--muted); margin: 0 0 8px; font-size: 19px; max-width: 32em; }
+  .v4 .share ol { list-style: none; margin: 24px 0 0; padding: 0; display: grid; gap: 16px; }
+  .v4 .share li { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 14px; align-items: start; }
+  .v4 .share li b { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--field); color: var(--blue); font-weight: 900; font-size: 15px; border: 1px solid var(--line); }
+  .v4 .share li h3 { margin: 4px 0 2px; font-size: 18px; font-weight: 900; line-height: 1.25; }
+  .v4 .share li p { margin: 0; color: var(--muted); font-size: 16px; line-height: 1.5; }
+  .v4 .share .note { margin: 26px 0 0; padding: 2px 0 2px 16px; border-left: 3px solid var(--blue); color: var(--muted); font-size: 15.5px; line-height: 1.5; }
+  .v4 .share .vis { justify-self: center; width: min(270px, 100%); }
+  .v4 .others { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 24px; padding: 24px 28px; }
+  .v4 .others h3 { margin: 0 0 4px; font-size: 22px; font-weight: 900; }
+  .v4 .others p { margin: 0; color: var(--muted); font-size: 16px; max-width: 40em; }
+  .v4 .seg { display: inline-flex; background: var(--field); border: 1px solid var(--line); border-radius: 999px; padding: 4px; font-weight: 800; font-size: 14px; }
+  .v4 .seg span { padding: 7px 16px; border-radius: 999px; color: var(--muted); } .v4 .seg span:first-child { background: var(--blue); color: var(--on-accent); }
+  /* screenshot slots: a CSS placeholder sits under the image; the image covers it when the file exists, onerror removes it when it does not */
+  .v4 .slot { position: relative; aspect-ratio: 585 / 1266; background: var(--card); }
+  .v4 .slot img { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; object-fit: cover; }
+  .v4 .mock { position: absolute; inset: 0; padding: 38px 14px 14px; display: flex; flex-direction: column; gap: 9px; color: var(--ink); font-size: 12px; line-height: 1.25; text-align: center; }
+  .v4 .mock::before { content: ""; position: absolute; top: 12px; left: 50%; width: 34%; height: 8px; border-radius: 6px; background: var(--dot); transform: translateX(-50%); }
+  .v4 .mock h4 { margin: 4px 0 4px; font-size: 15px; font-weight: 900; }
+  .v4 .mock .row { background: var(--field); border: 1px solid var(--line); border-radius: 12px; padding: 9px 10px; text-align: left; font-weight: 700; }
+  .v4 .mock .row small { display: block; font-weight: 600; color: var(--muted); font-size: 11px; margin-top: 2px; }
+  .v4 .mock .pill { margin-top: auto; align-self: center; background: var(--blue); color: var(--on-accent); border-radius: 999px; padding: 8px 18px; font-weight: 900; }
+  .v4 .mock .qa { text-align: left; display: flex; align-items: center; gap: 8px; background: var(--field); border-radius: 12px; padding: 8px 10px; font-weight: 700; }
+  .v4 .mock .qa b { flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--blue); color: var(--on-accent); display: grid; place-items: center; font-size: 11px; }
 
   /* ================= SMALL SCREENS ================= */
   @media (max-width: 860px) {
@@ -276,6 +328,8 @@
     .v3 .steps, .v3 .feat, .v3 .priv { grid-template-columns: 1fr; } .v3 .priv { padding: 24px; }
     .v3 .shots { grid-template-columns: repeat(3, 58vw); overflow-x: auto; scroll-snap-type: x mandatory; justify-content: start; } .v3 .shots figure { scroll-snap-align: center; margin: 0; }
     .v4 dl { grid-template-columns: 1fr; }
+    .v4 .share { grid-template-columns: 1fr; gap: 34px; } .v4 .share .vis { width: min(250px, 72vw); }
+    .v4 .others { grid-template-columns: 1fr; padding: 22px; }
   }
   @media (max-width: 420px) { .v4 .stk { margin: 0 10px; } .v4 .qc .actions { gap: 6px; } .v4 .qc .wand { padding: 10px 11px; font-size: 15px; } .v4 .qc .save { padding: 12px 20px; } .v4 .qc .count { min-width: 0; } .v3 .dq { font-size: 22px; } .v3 .tiles { gap: 8px; } .store { font-size: 20px; } .nolive { margin: 8px 0 0; } .v1 .qc.c2 { top: 140px; } .v1 .qc.c3 { top: 280px; } }
 
@@ -286,8 +340,8 @@
     .v2 .mask > span { transform: none; transition: opacity .3s ease-out; opacity: 0; } .v2 .in > .mask > span, .v2 .mask.in > span { opacity: 1; }
     .v3 .card.saved { transform: none; } .v3 .fr.full .num { animation: none; } .v3 .after { transition: opacity .3s ease-out; }
     .v3 .tile.on .ic { transform: none; } .v1 .stack:hover .qc { --y: 0px; }
-    .v4 .qc { transition: opacity .2s ease-out; } .v4 .qc.saved { transform: translateY(var(--y)) rotate(var(--r)); }
-    .v4 .qc.gone { transform: translateY(var(--y)) rotate(var(--r)); transition: opacity .2s ease-out; }
+    .v4 .qc, .v4 .qc[data-p] { transition: opacity 200ms ease-out; transition-delay: 0ms; } .v4 .qc > * { transition: opacity 200ms ease-out; } .v4 .qc.saved { transform: translateY(var(--y)) rotate(var(--r)); }
+    .v4 .qc.gone { transform: translateY(var(--y)) rotate(var(--r)); transition: opacity 200ms ease-out; } .v4 .prog i { transition: background-color 200ms ease-out; } .v4 .prog i.on { transform: none; }
   }
 </style>
 </head>
@@ -436,14 +490,14 @@
     <div class="stage">
       <p class="eyebrow rv" data-i="tag">Answers in Threes</p>
       <h1 class="rv" style="--d:50ms" data-i="v3_h1"></h1>
-      <p class="lead rv" style="--d:100ms" data-i="v3_lead"></p>
       <div class="stk-wrap rv" style="--d:150ms"><div class="stk" id="stk4"></div></div>
+      <div class="prog" aria-hidden="true"><span class="dots"><i></i><i></i><i></i></span><span id="prog4"></span></div>
       <p class="sr" id="live4" aria-live="polite"></p>
       <button class="skip" type="button" id="skip4" data-i="skip">Skip the demo</button>
     </div>
 
     <div class="after" id="after4" inert><div class="inner">
-      <div class="done"><h2 data-i="done_h">That is TriQ: three answers, kept.</h2><p style="color:var(--muted);margin:0" data-i="done_p">Now make it yours. Try these on the card you just saved.</p>
+      <div class="done"><h2 data-i="done_h">That is TriQ: three answers, kept.</h2><p style="color:var(--muted);margin:0" data-i="done4_p">Now make it yours. Try these on the card you just saved.</p>
         <div class="tiles">
           <button class="tile" type="button" data-tile="star"><span class="ic">☆</span><span data-i="t_star">Favorite it</span><small data-i="t_star_s">Star to come back</small></button>
           <button class="tile" type="button" data-tile="img"><span class="ic">▣</span><span data-i="t_img">Add an image</span><small data-i="t_img_s">Find Image</small></button>
@@ -452,10 +506,32 @@
       </div>
       <div class="sec"><h2 class="h rv" data-i="how_h">How it works</h2>
         <ol class="steps"><li class="rv"><b>01</b><h3 data-i="s1_t"></h3><p data-i="s1_d"></p></li><li class="rv" style="--d:70ms"><b>02</b><h3 data-i="s2_t"></h3><p data-i="s2_d"></p></li><li class="rv" style="--d:140ms"><b>03</b><h3 data-i="s3_t"></h3><p data-i="s3_d"></p></li></ol></div>
+      <div class="sec"><div class="share rv" id="sharing">
+        <div class="txt">
+          <p class="eyebrow" data-i="sh_eye">Question lists</p>
+          <h2 class="h" data-i="sh_h"></h2>
+          <p class="lead2" data-i="sh_lead"></p>
+          <ol>
+            <li><b>1</b><div><h3 data-i="sh1_t"></h3><p data-i="sh1_d"></p></div></li>
+            <li><b>2</b><div><h3 data-i="sh2_t"></h3><p data-i="sh2_d"></p></div></li>
+            <li><b>3</b><div><h3 data-i="sh3_t"></h3><p data-i="sh3_d"></p></div></li>
+            <li><b>4</b><div><h3 data-i="sh4_t"></h3><p data-i="sh4_d"></p></div></li>
+          </ol>
+          <p class="note" data-i="sh_note"></p>
+        </div>
+        <div class="vis"><div class="phone slot"><div class="mock" aria-hidden="true"><h4 data-i="mk_t"></h4><div class="row" data-i="mk_q1"></div><div class="row" data-i="mk_q2"></div><div class="row" data-i="mk_q3"></div><span class="pill" data-i="mk_share"></span></div><img src="shots/list-new.jpg" onerror="this.remove()" alt="A question list in TriQ, ready to share with a link" width="585" height="1266"></div></div>
+      </div></div>
+      <div class="sec"><div class="others rv">
+        <div><h3 data-i="oth_h"></h3><p data-i="oth_p"></p></div>
+        <div class="seg" aria-hidden="true"><span data-i="oth_today">Today</span><span data-i="oth_all">All Time</span></div>
+      </div></div>
       <div class="sec"><h2 class="h rv" data-i="scr_h">What it looks like</h2>
-        <div class="shots"><figure class="rv" style="margin:0"><div class="phone"><img src="shots/home.jpg" alt="TriQ home screen" width="585" height="1266"></div></figure><figure class="rv" style="--d:80ms;margin:0"><div class="phone"><img src="shots/editor.jpg" alt="An open question card with images" width="585" height="1266"></div></figure><figure class="rv" style="--d:160ms;margin:0"><div class="phone"><img src="shots/saved.jpg" alt="Home after saving, with image thumbnails" width="585" height="1266"></div></figure></div></div>
+        <div class="shots">
+          <figure class="rv" style="margin:0"><div class="phone"><img src="shots/home.jpg" alt="TriQ home screen with today's question and three empty answer slots" width="585" height="1266"></div><figcaption data-i="cap1"></figcaption></figure>
+          <figure class="rv" style="--d:80ms;margin:0"><div class="phone"><img src="shots/editor-new.jpg" onerror="this.onerror=null;this.src='shots/editor.jpg'" alt="An open question card with answers and images" width="585" height="1266"></div><figcaption data-i="cap2"></figcaption></figure>
+          <figure class="rv" style="--d:160ms;margin:0"><div class="phone slot"><div class="mock" aria-hidden="true"><h4 data-i="q_c"></h4><div class="qa"><b>1</b><span data-i="a_c1"></span></div><div class="qa"><b>2</b><span data-i="a_c2"></span></div><div class="qa"><b>3</b><span data-i="a_c3"></span></div></div><img src="shots/saved-new.jpg" onerror="this.remove()" alt="A question card after saving, with all three answers filled in" width="585" height="1266"></div><figcaption data-i="cap3b"></figcaption></figure>
+        </div></div>
       <div class="sec"><h2 class="h rv" data-i="feat_h">Everything you need, nothing you do not</h2><dl data-feats></dl></div>
-      <div class="sec"><div class="priv rv"><h2 data-i="priv_h"></h2><div><p data-i="priv_1"></p><p><a href="/privacy.html" data-i="priv_link">Read the privacy policy</a></p></div></div></div>
       <div class="support"><p><span data-i="sup_p">Write to us:</span> <code>support@ (TBD)</code></p><div style="margin-top:14px"><a class="store" href="#not-live" data-nolive><small data-i="dl_small">Download on the</small>App Store</a><span class="nolive" data-i="nolive">NOT LIVE YET</span></div></div>
     </div></div>
     <div class="foot" style="justify-content:center"><span>© TriQ</span><a href="/privacy.html" data-i="f_priv">Privacy</a><a href="/terms.html" data-i="f_terms">Terms</a></div>
@@ -517,7 +593,20 @@
     sup_h: ["Questions?", "Sorun mu var?"], sup_p: ["Write to us:", "Bize yaz:"], f_priv: ["Privacy", "Gizlilik"], f_terms: ["Terms", "Şartlar"],
     q_a: ["What are 3 things that make going out enjoyable?", "Dışarı çıkmayı keyifli yapan 3 şey nedir?"], a_a1: ["good company", "iyi bir arkadaş"], a_a2: ["a plan that can change", "değişebilen bir plan"],
     q_b: ["What were the surprises that went beyond your plans today?", "Bugün planının dışına çıkan sürprizler nelerdi?"], a_b1: ["coffee", "kahve"], a_b2: ["a sunny hour", "güneşli bir saat"],
-    q_c: ["What are 3 things you want to remember?", "Hatırlamak istediğin 3 şey nedir?"], a_c1: ["the walk home", "eve yürüyüş"], a_c2: ["a long phone call", "uzun bir telefon"], a_c3: ["the smell of rain", "yağmur kokusu"]
+    q_c: ["What are 3 things you want to remember?", "Hatırlamak istediğin 3 şey nedir?"], a_c1: ["the walk home", "eve yürüyüş"], a_c2: ["a long phone call", "uzun bir telefon"], a_c3: ["the smell of rain", "yağmur kokusu"],
+    /* variant 4, round 2 */
+    prog: ["saved", "kaydedildi"], saved_btn: ["Saved", "Kaydedildi"], all_saved: ["All three cards saved.", "Üç kart da kaydedildi."], done4_p: ["Now make it yours. Star it, add an image, or share it.", "Şimdi kendine göre yap. Yıldızla, görsel ekle ya da paylaş."],
+    cap3b: ["A saved card, all three answers", "Kaydedilmiş kart, üç cevap da dolu"],
+    sh_eye: ["Question lists", "Soru listeleri"],
+    sh_h: ["Ask the people who matter, three answers at a time.", "Önemli insanlara sor, üç cevapla."],
+    sh_lead: ["Build a list of questions for your partner, a friend, or someone you are just getting to know. Send it with a link. They answer, send their answers back, and you both see what the other said.", "Partnerin, bir arkadaşın ya da yeni tanıştığın biri için bir soru listesi hazırla. Bağlantıyla gönder. O cevaplar, cevaplarını sana geri yollar, ikiniz de diğerinin ne dediğini görürsünüz."],
+    sh1_t: ["Build a list", "Bir liste hazırla"], sh1_d: ["Collect your favorite questions in a list, or start one from any card.", "Sevdiğin soruları bir listede topla ya da herhangi bir karttan başlat."],
+    sh2_t: ["Share it with a link", "Bağlantıyla paylaş"], sh2_d: ["You choose whether your own text answers go along, or whether the list travels as empty questions.", "Kendi yazılı cevaplarının eşlik edip etmeyeceğine sen karar verirsin; liste boş sorular olarak da gidebilir."],
+    sh3_t: ["They answer", "O cevaplar"], sh3_d: ["Your friend opens the link, accepts the list with their account, and answers in their own TriQ.", "Arkadaşın bağlantıyı açar, listeyi hesabıyla kabul eder ve kendi TriQ'sunda cevaplar."],
+    sh4_t: ["You both see the answers", "İkiniz de cevapları görürsünüz"], sh4_d: ["They send their answers back and you see yours and theirs side by side. A new reply replaces the last one.", "Cevaplarını geri yollar, seninkini ve onunkini yan yana görürsün. Yeni bir yanıt öncekinin yerini alır."],
+    sh_note: ["Yours to control: turn the link off whenever you like, and nobody's saved answers are deleted. People you invite never see each other.", "Kontrol sende: bağlantıyı istediğin an kapatırsın, kimsenin kayıtlı cevapları silinmez. Davet ettiğin kişiler birbirini görmez."],
+    mk_t: ["Getting to know you", "Seni tanımak"], mk_q1: ["What are 3 things you want to remember?", "Hatırlamak istediğin 3 şey nedir?"], mk_q2: ["What are 3 places you would go back to?", "Geri dönmek isteyeceğin 3 yer neresi?"], mk_q3: ["What are 3 things that made you smile this week?", "Bu hafta seni gülümseten 3 şey nedir?"], mk_share: ["Share list", "Listeyi paylaş"],
+    oth_h: ["See what other people answered", "Başkalarının ne cevapladığını gör"], oth_p: ["Best Of ranks the most answered questions, today and all time. And in a shared list, your friend's answers sit right next to yours.", "En Çok Cevaplananlar, en çok cevaplanan soruları bugün ve tüm zamanlar için sıralar. Paylaşılan bir listede de arkadaşının cevapları seninkilerin hemen yanında durur."], oth_today: ["Today", "Bugün"], oth_all: ["All Time", "Tüm Zamanlar"]
   };
   const FEATS = [["f1","f1d"],["f2","f2d"],["f3","f3d"],["f4","f4d"],["f5","f5d"],["f6","f6d"],["f7","f7d"],["f8","f8d"],["f9","f9d"]];
   const GROUPS = [["g1",0,1,2],["g2",3,4,5],["g3",6,7,8]];
@@ -574,21 +663,26 @@
     else { b.classList.add("on"); toast(t(k === "img" ? "toast_img" : "toast_share")); }
   });
 
-  /* ---------- variant 4: the card stack (cards swap, not text) ---------- */
+  /* ---------- variant 4: the card stack (cards swap, not text). Three cards, three saves, then the page opens. ---------- */
   const QS4 = QS.concat([
     { q: ["What are 3 things that made you smile this week?", "Bu hafta seni gülümseten 3 şey nedir?"], c: [["a funny text","a sunny balcony","fresh bread","a good nap","my sister's call","a new song"], ["komik bir mesaj","güneşli balkon","taze ekmek","güzel bir uyku","kardeşimin araması","yeni bir şarkı"]] },
     { q: ["What are 3 small wins from today?", "Bugünün 3 küçük başarısı nedir?"], c: [["finished the report","a short walk","said no politely","cooked at home","answered that email","went to bed early"], ["raporu bitirdim","kısa bir yürüyüş","nazikçe hayır dedim","evde yemek yaptım","o e-postayı yanıtladım","erken yattım"]] },
     { q: ["What are 3 places you would go back to?", "Geri dönmek isteyeceğin 3 yer neresi?"], c: [["the lake house","that small bookshop","Lisbon","my old street","the night market","the mountain trail"], ["göl evi","o küçük kitapçı","Lizbon","eski sokağım","gece pazarı","dağ yolu"]] },
     { q: ["What are 3 things you would tell your younger self?", "Gençliğine söyleyeceğin 3 şey nedir?"], c: [["be kinder to yourself","start sooner","call your grandparents","it passes","drink more water","keep your letters"], ["kendine daha nazik ol","daha erken başla","büyükanneni ara","geçer","daha çok su iç","mektuplarını sakla"]] }
   ]);
-  const stk = $("#stk4"), live4 = $("#live4");
-  let tail = 2, flip = 1;                       /* index of the card at the back of the stack; fling side alternates */
+  const stk = $("#stk4"), live4 = $("#live4"), prog4 = $("#prog4");
+  let savedN = 0, flip = 1, lastSwap = -1e9;
+  const savedQ = new Set();
+  function updateProg() {
+    $$(".prog i").forEach((d, i) => d.classList.toggle("on", i < savedN));
+    prog4.textContent = savedN + " / 3 " + t("prog");
+  }
   function sync4(c) {
-    const ins = $$(".fr input", c), vals = ins.map(i => i.value.trim());
+    const ins = $$(".fr input", c), vals = ins.map(i => i.value.trim()), done = c.dataset.saved === "1";
     let n = 0; ins.forEach((inp, i) => { const f = !!vals[i]; $$(".fr", c)[i].classList.toggle("full", f); n += f; });
     $(".count", c).textContent = n + " / 3";
-    $(".save", c).disabled = n < 3 || c.dataset.saved === "1";
-    $$(".chips button", c).forEach(b => b.disabled = vals.map(v => v.toLowerCase()).includes(b.textContent.toLowerCase()) || vals.every(Boolean));
+    const sv = $(".save", c); sv.disabled = n < 3 || done; sv.textContent = t(done ? "saved_btn" : "save");
+    $$(".chips button", c).forEach(b => b.disabled = done || vals.map(v => v.toLowerCase()).includes(b.textContent.toLowerCase()) || vals.every(Boolean));
   }
   function fill4(c) {
     const q = QS4[+c.dataset.qi];
@@ -603,38 +697,72 @@
       <h2 class="dq"></h2>` +
       [1, 2, 3].map(n => `<div class="fr"><span class="num">${n}</span><input type="text" maxlength="40" data-ip="ph${n}" placeholder="${t("ph" + n)}" aria-label="Answer ${n}" autocomplete="off"></div>`).join("") +
       `<div class="chips"></div>
-      <div class="actions"><button class="wand" type="button"><span aria-hidden="true">✦</span> <span data-i="quick">${t("quick")}</span></button><span class="count">0 / 3</span><button class="save" type="button" disabled data-i="save">${t("save")}</button></div>
+      <div class="actions"><button class="wand" type="button"><span aria-hidden="true">✦</span> <span data-i="quick">${t("quick")}</span></button><span class="count">0 / 3</span><button class="save" type="button" disabled>${t("save")}</button></div>
       <p class="demo-note" data-i="demo_note">${t("demo_note")}</p>`;
     fill4(c); return c;
   }
-  function nextCard() {
+  /* A question that is on the stack or already saved is not offered again. */
+  function freshQ() {
+    const onStack = $$(".qc:not(.gone)", stk).map(c => +c.dataset.qi), used = new Set([...savedQ, ...onStack]);
+    const start = Math.max(0, ...onStack) + 1;
+    for (let k = 0; k < QS4.length; k++) { const i = (start + k) % QS4.length; if (!used.has(i)) return i; }
+    return 0;
+  }
+  /* The front card leaves, the others move one place forward. swap: a fresh card joins at the back (Another question). A save adds none. */
+  function advance(swap) {
     const top = $('.qc[data-p="0"]', stk); if (!top) return;
+    /* Stagger delays only when the stack is at rest: a click inside 800 ms of the last one gets no delay, so it retargets at once. */
+    const now = performance.now(); stk.style.setProperty("--stack-stagger", now - lastSwap < 800 ? "0ms" : "70ms"); lastSwap = now;
     top.dataset.p = "x"; top.inert = true;
-    flip = -flip; top.style.setProperty("--fx", flip > 0 ? "60%" : "-60%"); top.style.setProperty("--fr", flip > 0 ? "14deg" : "-14deg");
+    flip = -flip; top.style.setProperty("--fx", flip > 0 ? "45%" : "-45%"); top.style.setProperty("--fr", flip > 0 ? "9deg" : "-9deg");
     top.classList.add("gone");
     $$(".qc[data-p]", stk).forEach(c => { const p = +c.dataset.p; if (p > 0) { c.dataset.p = p - 1; c.inert = p - 1 !== 0; } });
-    tail = (tail + 1) % QS4.length;
-    const fresh = makeCard(tail, 3); stk.appendChild(fresh);
-    void fresh.offsetWidth;                      /* commit the hidden start state, then slide in at the back */
-    fresh.dataset.p = 2;
-    live4.textContent = QS4[+$('.qc[data-p="0"]', stk).dataset.qi].q[L()];
-    setTimeout(() => top.remove(), 360);
+    if (swap) {
+      const n = $$(".qc:not(.gone)", stk).length, fresh = makeCard(freshQ(), 3);
+      stk.appendChild(fresh);
+      void fresh.offsetWidth;                    /* commit the hidden start state, then drift in at the back */
+      fresh.dataset.p = n;
+    }
+    const nf = $('.qc[data-p="0"]', stk); if (nf) live4.textContent = QS4[+nf.dataset.qi].q[L()];
+    setTimeout(() => top.remove(), 900);
   }
   [0, 1, 2].forEach(i => stk.appendChild(makeCard(i, i)));
+  updateProg();
   stk.addEventListener("click", e => {
-    const c = e.target.closest(".qc"), b = e.target.closest("button"); if (!c || !b || c.dataset.p !== "0") return;
+    const c = e.target.closest(".qc"), b = e.target.closest("button"); if (!c || !b || c.dataset.p !== "0" || c.dataset.saved === "1") return;
     const ins = $$(".fr input", c);
-    if (b.classList.contains("shuf")) nextCard();
+    if (b.classList.contains("shuf")) advance(true);
     else if (b.closest(".chips")) { const empty = ins.find(x => !x.value.trim()); if (empty) { empty.value = b.textContent; sync4(c); } }
     else if (b.classList.contains("wand")) { const pool = QS4[+c.dataset.qi].c[L()]; let k = 0; ins.forEach(x => { if (!x.value.trim()) { while (ins.some(y => y.value === pool[k])) k++; x.value = pool[k++]; } }); sync4(c); }
-    else if (b.classList.contains("save")) { c.dataset.saved = "1"; c.classList.add("saved"); sync4(c); openAfter4(); }
+    else if (b.classList.contains("save")) {
+      c.dataset.saved = "1"; c.classList.add("saved"); ins.forEach(x => x.readOnly = true);
+      savedN++; savedQ.add(+c.dataset.qi); sync4(c); updateProg();
+      if (savedN < 3) setTimeout(() => { if (c.dataset.p === "0") advance(false); }, 520);   /* a beat to see "Saved", then the next card comes forward */
+      else { live4.textContent = t("all_saved"); setTimeout(openAfter4, 700); }               /* only the third save opens the page */
+    }
   });
   stk.addEventListener("input", e => { const c = e.target.closest(".qc"); if (c) sync4(c); });
-  function openAfter4() {
-    const a = $("#after4"); a.classList.add("open"); a.removeAttribute("inert");
-    setTimeout(() => a.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" }), 120);
+
+  /* One calm scroll to the next section: 1000 ms, ease-out cubic, same everywhere. The target is re-read every frame because the section is still opening. Any user scroll input cancels it. */
+  let scrollRun = 0;
+  function calmScroll(el, ms = 1000) {
+    if (reduce) { el.scrollIntoView({ behavior: "auto", block: "start" }); return; }
+    const id = ++scrollRun, y0 = scrollY, t0 = performance.now();
+    const stop = () => { scrollRun++; };
+    ["wheel", "touchstart", "keydown", "mousedown"].forEach(ev => addEventListener(ev, stop, { once: true, passive: true }));
+    (function frame(now) {
+      if (id !== scrollRun) return;
+      const k = Math.min((now - t0) / ms, 1), e = 1 - Math.pow(1 - k, 3), y1 = el.getBoundingClientRect().top + scrollY - 8;
+      scrollTo({ top: y0 + (y1 - y0) * e, behavior: "instant" });
+      if (k < 1) requestAnimationFrame(frame);
+    })(t0);
   }
-  $("#skip4").onclick = openAfter4;
+  function openAfter4(instant) {
+    const a = $("#after4"); a.classList.add("open"); a.removeAttribute("inert");
+    if (instant === true) return;
+    setTimeout(() => calmScroll(a), 200);
+  }
+  $("#skip4").onclick = () => openAfter4();
 
   /* ---------- placeholders ---------- */
   let tt; function toast(m) { const el = $("#toast"); el.textContent = m; el.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => el.classList.remove("show"), 2200); }
@@ -647,7 +775,7 @@
     $$("[data-ip]").forEach(el => el.placeholder = t(el.dataset.ip));
     $("#lang").textContent = lang === "en" ? "EN · tr" : "en · TR";
     $("#lang").setAttribute("aria-pressed", lang === "tr");
-    setQ(qi, false); $$(".qc", stk).forEach(fill4);
+    setQ(qi, false); $$(".qc", stk).forEach(fill4); updateProg();
   }
   $("#lang").onclick = () => { lang = lang === "en" ? "tr" : "en"; applyLang(); };
   $("#theme").onclick = () => { const r = document.documentElement; r.dataset.theme = r.dataset.theme === "dark" ? "light" : "dark"; };
@@ -689,7 +817,10 @@
     if (e.key === "ArrowLeft") show(cur - 1); if (e.key === "ArrowRight") show(cur + 1);
   });
 
+  /* screenshot helpers (prototype only): ?lang=tr, ?open=1 shows the revealed page without scrolling */
+  { const P = new URLSearchParams(location.search); if (P.get("lang") === "tr") lang = "tr"; }
   applyLang();
+  if (new URLSearchParams(location.search).get("open") === "1") openAfter4(true);
   const q = parseInt(new URLSearchParams(location.search).get("v"), 10);
   show(q >= 1 && q <= 4 ? q - 1 : 3, false);
 })();
