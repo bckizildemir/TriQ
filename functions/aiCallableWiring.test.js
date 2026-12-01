@@ -101,6 +101,13 @@ test("resolveUsername requires App Check because it returns an email before sign
   assert.match(source, /exports\.resolveUsername = onCall\(\{ region: REGION, enforceAppCheck: true \}/);
 });
 
+test("username sign-in reads the current Auth email and claimUsername prefers the token email (#262)", () => {
+  const source = readIndex().replace(/\s+/g, " ");
+
+  assert.match(source, /getAuthEmail: async \(uid\) => \(await admin\.auth\(\)\.getUser\(uid\)\)\.email/);
+  assert.match(source, /email: request\.auth\?\.token\?\.email \|\| request\.data\?\.email \|\| ""/);
+});
+
 test("username and list-share write callables require App Check", () => {
   const source = readIndex().replace(/\s+/g, " ");
 
