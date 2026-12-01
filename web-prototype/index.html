@@ -1,0 +1,570 @@
+<!doctype html>
+<!--
+  PROTOTYPE: TriQ website, 3 variants (#130). Throwaway. Not production. Lives on branch prototype/triq-website.
+  Question: what should the TriQ landing page look like for the App Store release?
+  One page, three variants, switched with ?v=1|2|3 or the bottom bar (arrow keys too).
+    1  Card stack      the Purrtine landing point of view carried over: warm, editorial, a stack of answer cards
+    2  Big three       type-led: one huge "3", rhythm of threes, scroll motion
+    3  Try it          interactive: answer a fake card in three taps, then the page reveals what TriQ does
+  Run: open web-prototype/index.html   (works from file://, no server, no build)
+  Placeholders: App Store link (NOT LIVE YET), support address (TBD). Screenshots are real, test account only.
+  Fonts load from Google Fonts when online; system fonts are the fallback.
+-->
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTOTYPE · TriQ website</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="assets/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Nunito:wght@400;600;800;900&display=swap" rel="stylesheet">
+<script>
+  try { const p = new URLSearchParams(location.search).get("theme"); document.documentElement.dataset.theme = p || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch (e) {}
+</script>
+<style>
+  :root {
+    --ease-out: cubic-bezier(.23, 1, .32, 1);
+    --ease-in-out: cubic-bezier(.77, 0, .175, 1);
+    --blue: #0a84ff; --purple: #b02fd0; --orange: #f2a541;
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+  body { margin: 0; overflow-x: hidden; padding-bottom: 96px; }
+  img { display: block; max-width: 100%; }
+  a { color: inherit; }
+  button, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; border-radius: 6px; }
+  .wrap { width: min(1100px, calc(100% - 32px)); margin: 0 auto; }
+
+  /* variant switching: opacity only, 250ms */
+  .v { display: none; }
+  .v.on { display: block; animation: vin .25s ease-out; }
+  @keyframes vin { from { opacity: 0; } }
+
+  /* scroll reveal: transform + opacity, once, staggered with --d */
+  .rv { opacity: 0; transform: translateY(14px); transition: opacity .5s var(--ease-out), transform .5s var(--ease-out); transition-delay: var(--d, 0ms); }
+  .rv.in { opacity: 1; transform: none; }
+
+  /* shared pieces */
+  .store {
+    display: inline-flex; flex-direction: column; align-items: flex-start; text-decoration: none; position: relative;
+    background: var(--store-bg, #000); color: var(--store-fg, #fff); border-radius: 15px; padding: 11px 22px 12px; line-height: 1.1;
+    font-weight: 800; font-size: 22px; transition: transform .16s ease-out;
+  }
+  .store:active { transform: scale(.97); }
+  .store small { font-size: 11px; font-weight: 600; opacity: .75; }
+  .nolive { display: inline-block; margin-left: 10px; vertical-align: middle; font: 800 11px/1 system-ui, sans-serif; letter-spacing: .06em; padding: 5px 8px; border-radius: 6px; background: #ffd23f; color: #3a2a00; }
+  .phone { border-radius: 34px; border: 7px solid var(--frame, #111); background: #f2f2f7; overflow: hidden; box-shadow: var(--phone-shadow, 0 30px 60px -28px rgba(0,0,0,.45)); }
+  .phone img { width: 100%; height: auto; aspect-ratio: 1170 / 2532; object-fit: cover; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 900; font-size: 22px; text-decoration: none; }
+  .brand img { width: 38px; height: 38px; border-radius: 10px; }
+  .foot { display: flex; flex-wrap: wrap; gap: 8px 24px; padding: 36px 0 24px; font-size: 15px; color: var(--muted); }
+  .foot a { color: var(--ink); }
+
+  /* ================= PROTOTYPE BAR ================= */
+  #bar {
+    position: fixed; z-index: 100; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(560px, calc(100% - 20px));
+    display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 4px; padding: 6px;
+    background: #111; color: #fff; border-radius: 22px; box-shadow: 0 14px 40px -10px rgba(0,0,0,.55); font: 14px/1.3 system-ui, -apple-system, sans-serif;
+  }
+  #bar button { height: 44px; border: 0; border-radius: 16px; background: transparent; color: #fff; cursor: pointer; font-size: 20px; transition: transform .16s ease-out, background-color .15s ease-out; }
+  #bar button:active { transform: scale(.94); }
+  @media (hover: hover) and (pointer: fine) { #bar button:hover { background: #2a2a2e; } }
+  #bar .mid { text-align: center; min-width: 0; padding: 2px 4px; }
+  #bar .mid b { display: block; font-size: 14px; }
+  #bar .mid b i { font-style: normal; font-size: 10px; letter-spacing: .08em; background: #ffd23f; color: #3a2a00; padding: 2px 5px; border-radius: 4px; margin-right: 6px; vertical-align: 1px; }
+  #bar .mid span { display: block; font-size: 12px; opacity: .72; text-wrap: balance; }
+  #bar .tools { grid-column: 1 / -1; display: flex; gap: 6px; justify-content: center; border-top: 1px solid #333; padding-top: 6px; }
+  #bar .tools button { height: 32px; font-size: 13px; padding: 0 14px; border: 1px solid #3a3a3f; border-radius: 999px; }
+  #bar .tools button[aria-pressed="true"] { background: #fff; color: #111; }
+  #toast { position: fixed; z-index: 101; left: 50%; bottom: 150px; transform: translate(-50%, 8px); background: #111; color: #fff; padding: 10px 16px; border-radius: 12px; font: 14px system-ui, sans-serif; opacity: 0; pointer-events: none; transition: opacity .2s ease-out, transform .25s var(--ease-out); }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* ================= V1 · CARD STACK ================= */
+  .v1 {
+    --ink: #14213d; --muted: #485b78; --line: rgba(20,33,61,.1); --page: #fff; --glass: #eaf3ff; --sky: #d3e7ff; --cream: #fff4e2;
+    --card: #fff; --ntext: #0b63c9; --frame: #14213d; --store-bg: #14213d; --navy-block: #14213d;
+    background: linear-gradient(180deg, var(--sky) 0, var(--glass) 720px, var(--page) 720px); color: var(--ink);
+    font: 18px/1.6 "Nunito", system-ui, sans-serif; min-height: 100vh;
+  }
+  :root[data-theme="dark"] .v1 {
+    --ink: #eef3fb; --muted: #a2b2c9; --line: rgba(255,255,255,.1); --page: #0a1220; --glass: #0f1a2e; --sky: #16294a; --cream: #1b2335;
+    --card: #17233a; --ntext: #7fb8ff; --frame: #2a3a55; --store-bg: #eef3fb; --store-fg: #14213d; --navy-block: #14213d;
+  }
+  .v1 header { display: flex; justify-content: space-between; align-items: center; padding: 20px 0; }
+  .v1 .hero { display: grid; grid-template-columns: 1.05fr .95fr; gap: 48px; align-items: center; padding: 24px 0 90px; }
+  .v1 h1 { font-weight: 900; font-size: clamp(40px, 6.2vw, 66px); line-height: 1.03; letter-spacing: -.025em; margin: 0 0 20px; text-wrap: balance; }
+  .v1 h1 em { font-style: normal; color: var(--ntext); }
+  .v1 .lead { font-size: 20px; color: var(--muted); max-width: 29em; margin: 0 0 28px; }
+  .v1 .stack { position: relative; height: 480px; max-width: 400px; margin: 0 auto; width: 100%; }
+  .v1 .qc {
+    position: absolute; left: 0; right: 0; background: var(--card); border: 1px solid var(--line); border-radius: 26px; padding: 18px;
+    box-shadow: 0 26px 50px -26px rgba(20,33,61,.45); transform: translateY(var(--y)) rotate(var(--r)); transition: transform .35s var(--ease-out);
+  }
+  .v1 .qc h3 { margin: 0 0 12px; font-size: 19px; line-height: 1.25; text-align: center; font-weight: 800; }
+  .v1 .qc ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .v1 .qc li { display: flex; align-items: center; gap: 12px; background: var(--glass); border-radius: 16px; padding: 10px 12px; font-size: 17px; }
+  .v1 .qc li b { width: 30px; height: 30px; border-radius: 50%; background: var(--card); color: var(--ntext); display: grid; place-items: center; font-size: 15px; flex: none; box-shadow: 0 2px 6px rgba(0,0,0,.08); }
+  .v1 .qc li.empty { color: var(--muted); opacity: .75; }
+  .v1 .qc.c1 { top: 0; --y: 0px; --r: -4deg; z-index: 1; }
+  .v1 .qc.c2 { top: 150px; --y: 0px; --r: 3deg; z-index: 2; }
+  .v1 .qc.c3 { top: 300px; --y: 0px; --r: -1.2deg; z-index: 3; }
+  .v1 .qc.c2 b { color: var(--purple); } .v1 .qc.c3 b { color: #c47a10; }
+  @media (hover: hover) and (pointer: fine) {
+    .v1 .stack:hover .c1 { --y: -22px; --r: -6deg; } .v1 .stack:hover .c3 { --y: 14px; --r: 0deg; }
+  }
+  .v1 .stack.rv { transform: none; }
+  .v1 .qc.rv { transform: translateY(calc(var(--y) + 24px)) rotate(var(--r)); }
+  .v1 .qc.rv.in { transform: translateY(var(--y)) rotate(var(--r)); }
+  .v1 section { padding: 72px 0; }
+  .v1 h2 { font-size: clamp(30px, 4.4vw, 40px); line-height: 1.08; margin: 0 0 14px; font-weight: 900; letter-spacing: -.02em; text-wrap: balance; }
+  .v1 .sub { color: var(--muted); max-width: 32em; margin: 0 0 34px; }
+  .v1 .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .v1 .steps li { background: var(--cream); border-radius: 26px; padding: 26px; }
+  .v1 .steps b.n { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--ink); color: var(--page); font-size: 20px; margin-bottom: 16px; }
+  .v1 .steps h3 { margin: 0 0 6px; font-size: 21px; font-weight: 900; } .v1 .steps p { margin: 0; color: var(--muted); font-size: 16px; }
+  .v1 .shots { display: grid; grid-template-columns: repeat(3, minmax(0, 250px)); gap: 28px; justify-content: center; }
+  .v1 .shots figcaption { text-align: center; margin-top: 12px; font-weight: 800; font-size: 15px; color: var(--muted); }
+  .v1 .shots figure { margin: 0; } .v1 .shots figure:nth-child(2) { margin-top: 28px; }
+  .v1 dl { margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px 36px; }
+  .v1 dt { font-weight: 900; font-size: 19px; margin-bottom: 4px; } .v1 dd { margin: 0; color: var(--muted); font-size: 16px; }
+  .v1 dt::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--c, var(--blue)); margin-right: 9px; }
+  .v1 dl > div:nth-child(3n+2) { --c: var(--purple); } .v1 dl > div:nth-child(3n) { --c: var(--orange); }
+  .v1 .private { background: var(--navy-block); color: #fff; border-radius: 34px; padding: 52px; display: grid; grid-template-columns: 1fr 1fr; gap: 36px; }
+  .v1 .private h2 { margin: 0; } .v1 .private p { margin: 0 0 12px; color: #c8d7ea; } .v1 .private a { color: #fff; }
+  .v1 .support { text-align: center; } .v1 .support code { background: var(--glass); padding: 3px 9px; border-radius: 8px; font-size: 16px; }
+
+  /* ================= V2 · BIG THREE ================= */
+  .v2 {
+    --ink: #0c0c0d; --page: #f3f0e9; --muted: #64605a; --line: rgba(12,12,13,.16); --acc: #0a6cf0; --store-bg: #0c0c0d; --frame: #0c0c0d;
+    background: var(--page); color: var(--ink); font: 18px/1.5 "Bricolage Grotesque", system-ui, sans-serif; letter-spacing: -.01em;
+  }
+  :root[data-theme="dark"] .v2 { --ink: #f4f2ec; --page: #09090b; --muted: #9c978e; --line: rgba(244,242,236,.18); --acc: #4aa0ff; --store-bg: #f4f2ec; --store-fg: #09090b; --frame: #2a2a2e; }
+  .v2 .top { display: flex; justify-content: space-between; align-items: center; padding: 18px 0; position: relative; z-index: 2; }
+  .v2 .hero { min-height: calc(100svh - 80px); display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2vw; position: relative; }
+  .v2 .three { font-weight: 800; font-size: clamp(260px, 52vw, 640px); line-height: .78; color: var(--acc); letter-spacing: -.06em; margin: 0; padding-right: 4vw; will-change: transform; transform-origin: 30% 60%; user-select: none; }
+  .v2 .hero .txt h1 { font-weight: 800; font-size: clamp(34px, 5vw, 66px); line-height: .98; letter-spacing: -.035em; margin: 0 0 22px; text-wrap: balance; }
+  .v2 .hero p { color: var(--muted); max-width: 22em; margin: 0 0 26px; font-size: 20px; }
+  .v2 .mask { display: block; overflow: hidden; }
+  .v2 .mask > span { display: block; transform: translateY(105%); transition: transform .7s var(--ease-out); transition-delay: var(--d, 0ms); }
+  .v2 .in > .mask > span, .v2 .mask.in > span { transform: none; }
+  .v2 .big { font-weight: 800; font-size: clamp(54px, 13vw, 190px); line-height: .92; letter-spacing: -.05em; margin: 0; }
+  .v2 .rows { border-top: 1px solid var(--line); }
+  .v2 .row { display: grid; grid-template-columns: 1fr minmax(0, 340px); gap: 24px; align-items: end; padding: 14px 0 22px; border-bottom: 1px solid var(--line); }
+  .v2 .row .big span:first-child { color: var(--acc); }
+  .v2 .row p { margin: 0; color: var(--muted); font-size: 18px; }
+  .v2 .row .num { font-size: 15px; font-weight: 500; color: var(--muted); margin-bottom: 6px; display: block; letter-spacing: 0; }
+  .v2 .sec { padding: 110px 0 30px; }
+  .v2 .label { font-size: 15px; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; margin: 0 0 20px; font-weight: 500; }
+  .v2 .grp { margin: 0 0 46px; }
+  .v2 .grp > h3 { font-weight: 800; font-size: clamp(30px, 4.6vw, 52px); letter-spacing: -.035em; margin: 0 0 14px; line-height: 1; }
+  .v2 .tri { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line); }
+  .v2 .tri > div { padding: 18px 22px 24px 0; } .v2 .tri > div + div { padding-left: 22px; border-left: 1px solid var(--line); }
+  .v2 .tri h4 { margin: 0 0 6px; font-size: 22px; font-weight: 800; letter-spacing: -.02em; } .v2 .tri p { margin: 0; color: var(--muted); font-size: 16px; }
+  .v2 .strip { display: grid; grid-template-columns: repeat(3, minmax(0, 250px)); gap: 5vw; justify-content: center; padding: 70px 0 20px; }
+  .v2 .strip .phone { border-radius: 30px; }
+  .v2 .strip > :nth-child(1) { margin-top: 40px; } .v2 .strip > :nth-child(3) { margin-top: 80px; }
+  .v2 .opt { font-weight: 800; font-size: clamp(72px, 19vw, 280px); line-height: .85; letter-spacing: -.06em; margin: 0 0 24px; color: var(--acc); }
+  .v2 .privgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: end; }
+  .v2 .privgrid p { margin: 0 0 12px; color: var(--muted); max-width: 26em; } .v2 .privgrid a { color: var(--ink); }
+  .v2 .cta { padding: 90px 0 10px; }
+
+  /* ================= V3 · TRY IT ================= */
+  .v3 {
+    --ink: #151530; --muted: #5a5a7a; --line: rgba(21,21,48,.12); --page: #f1f0ff; --card: #fff; --field: #f3f3f9; --frame: #151530; --store-bg: #151530;
+    --glow1: rgba(10,132,255,.28); --glow2: rgba(219,53,245,.2); --tint: #fff;
+    background: radial-gradient(900px 520px at 15% -5%, var(--glow1), transparent 70%), radial-gradient(800px 520px at 95% 8%, var(--glow2), transparent 70%), var(--page);
+    color: var(--ink); font: 18px/1.55 "Nunito", system-ui, sans-serif; min-height: 100vh;
+  }
+  :root[data-theme="dark"] .v3 { --ink: #f0f0ff; --muted: #a3a3c4; --line: rgba(255,255,255,.12); --page: #0a0a16; --card: #15152a; --field: #1d1d38; --frame: #2d2d50; --store-bg: #f0f0ff; --store-fg: #0a0a16; --glow1: rgba(10,132,255,.25); --glow2: rgba(219,53,245,.2); }
+  .v3 header { display: flex; justify-content: space-between; align-items: center; padding: 20px 0; }
+  .v3 .stage { max-width: 560px; margin: 0 auto; padding: 18px 0 30px; text-align: center; }
+  .v3 .eyebrow { font-weight: 800; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: var(--blue); margin: 0 0 8px; }
+  .v3 h1 { font-weight: 900; font-size: clamp(36px, 6vw, 56px); line-height: 1.05; letter-spacing: -.025em; margin: 0 0 10px; text-wrap: balance; }
+  .v3 .lead { color: var(--muted); margin: 0 0 24px; }
+  .v3 .card { background: var(--card); border: 1px solid var(--line); border-radius: 30px; padding: 22px 20px 18px; text-align: left; box-shadow: 0 34px 70px -34px rgba(21,21,48,.5); transition: transform .4s var(--ease-out), box-shadow .3s ease-out; }
+  .v3 .card.saved { transform: scale(.985); }
+  .v3 .tag { font-size: 13px; font-weight: 800; color: var(--muted); margin: 0 0 6px; display: flex; justify-content: space-between; align-items: center; }
+  .v3 .tag button { border: 0; background: transparent; color: var(--blue); font-weight: 800; font-size: 14px; cursor: pointer; padding: 8px 4px; min-height: 36px; transition: transform .16s ease-out; }
+  .v3 .tag button:active { transform: scale(.97); }
+  .v3 .dq { font-weight: 900; font-size: 25px; line-height: 1.2; margin: 0 0 16px; min-height: 2.4em; transition: opacity .2s ease-out, filter .2s ease-out; }
+  .v3 .dq.out { opacity: 0; filter: blur(4px); }
+  .v3 .fr { display: flex; align-items: center; gap: 12px; background: var(--field); border-radius: 18px; padding: 6px 14px 6px 8px; margin-bottom: 9px; border: 2px solid transparent; transition: border-color .15s ease-out, background-color .2s ease-out; }
+  .v3 .fr:focus-within { border-color: var(--blue); }
+  .v3 .fr .num { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--card); color: var(--blue); display: grid; place-items: center; font-weight: 900; transition: transform .25s var(--ease-out), background-color .2s ease-out, color .2s ease-out; }
+  .v3 .fr.full .num { background: var(--blue); color: #fff; animation: pop .3s var(--ease-out); }
+  @keyframes pop { 40% { transform: scale(1.18); } }
+  .v3 .fr input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 10px 0; font-size: 17px; outline: none; }
+  .v3 .fr input::placeholder { color: var(--muted); opacity: .7; }
+  .v3 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 4px; }
+  .v3 .chips button { border: 1.5px solid var(--line); background: transparent; border-radius: 999px; padding: 7px 14px; font-weight: 700; font-size: 15px; cursor: pointer; transition: transform .16s ease-out, background-color .15s ease-out, opacity .2s ease-out; }
+  .v3 .chips button:active { transform: scale(.97); } .v3 .chips button:disabled { opacity: .35; cursor: default; }
+  @media (hover: hover) and (pointer: fine) { .v3 .chips button:not(:disabled):hover { background: var(--field); } }
+  .v3 .actions { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 12px; }
+  .v3 .wand { white-space: nowrap; border: 0; background: var(--field); border-radius: 999px; padding: 10px 16px; font-weight: 800; cursor: pointer; transition: transform .16s ease-out; }
+  .v3 .wand:active { transform: scale(.97); }
+  .v3 .save { border: 0; border-radius: 999px; padding: 12px 26px; background: var(--blue); color: #fff; font-weight: 900; cursor: pointer; transition: transform .16s ease-out, opacity .2s ease-out; }
+  .v3 .save:active { transform: scale(.97); } .v3 .save:disabled { opacity: .35; cursor: default; }
+  .v3 .count { font-size: 14px; color: var(--muted); font-weight: 700; min-width: 3em; }
+  .v3 .demo-note { font-size: 13px; color: var(--muted); margin: 10px 0 0; }
+  .v3 .skip { display: inline-block; margin: 18px 0 0; border: 0; background: none; color: var(--muted); text-decoration: underline; cursor: pointer; padding: 10px; }
+  .v3 .after { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .55s var(--ease-out), opacity .3s ease-out; }
+  .v3 .after.open { grid-template-rows: 1fr; opacity: 1; }
+  .v3 .after > .inner { overflow: hidden; min-height: 0; }
+  .v3 .done { text-align: center; padding: 26px 0 8px; }
+  .v3 .done h2 { font-size: clamp(30px, 5vw, 44px); line-height: 1.08; margin: 0 0 8px; font-weight: 900; letter-spacing: -.02em; text-wrap: balance; }
+  .v3 .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; max-width: 560px; margin: 22px auto 0; }
+  .v3 .tile { border: 1px solid var(--line); background: var(--card); border-radius: 22px; padding: 16px 10px; cursor: pointer; font-weight: 800; transition: transform .16s ease-out, background-color .2s ease-out; }
+  .v3 .tile:active { transform: scale(.97); } .v3 .tile .ic { display: block; font-size: 26px; margin-bottom: 4px; transition: transform .3s var(--ease-out); }
+  .v3 .tile.on { background: var(--blue); color: #fff; border-color: var(--blue); } .v3 .tile.on .ic { transform: scale(1.2); }
+  .v3 .tile small { display: block; font-weight: 600; font-size: 12px; color: var(--muted); } .v3 .tile.on small { color: #e6f1ff; }
+  .v3 .sec { padding: 64px 0 10px; }
+  .v3 h2.h { font-size: clamp(28px, 4.2vw, 38px); margin: 0 0 22px; font-weight: 900; letter-spacing: -.02em; line-height: 1.1; text-wrap: balance; }
+  .v3 .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; list-style: none; margin: 0; padding: 0; }
+  .v3 .steps li { background: var(--card); border: 1px solid var(--line); border-radius: 24px; padding: 22px; }
+  .v3 .steps b { color: var(--blue); font-size: 14px; letter-spacing: .08em; } .v3 .steps h3 { margin: 6px 0 4px; font-size: 21px; font-weight: 900; } .v3 .steps p { margin: 0; color: var(--muted); font-size: 16px; }
+  .v3 .feat { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .v3 .feat div { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 18px; }
+  .v3 .feat h3 { margin: 0 0 4px; font-size: 18px; font-weight: 900; } .v3 .feat p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.45; }
+  .v3 .shots { display: grid; grid-template-columns: repeat(3, minmax(0, 230px)); gap: 24px; justify-content: center; }
+  .v3 .priv { background: var(--card); border: 1px solid var(--line); border-radius: 30px; padding: 34px; display: grid; grid-template-columns: 1fr 1.3fr; gap: 24px; }
+  .v3 .priv h2 { margin: 0; font-size: 30px; font-weight: 900; line-height: 1.1; } .v3 .priv p { margin: 0 0 10px; color: var(--muted); }
+  .v3 .support { text-align: center; padding: 50px 0 0; color: var(--muted); } .v3 .support code { background: var(--field); border-radius: 8px; padding: 3px 9px; color: var(--ink); }
+
+  /* ================= SMALL SCREENS ================= */
+  @media (max-width: 860px) {
+    .v1 .hero { grid-template-columns: 1fr; gap: 30px; padding-bottom: 60px; } .v1 .stack { height: 470px; }
+    .v1 .steps, .v1 dl { grid-template-columns: 1fr; } .v1 .private { grid-template-columns: 1fr; padding: 32px 24px; }
+    .v1 .shots { grid-template-columns: repeat(3, 62vw); overflow-x: auto; scroll-snap-type: x mandatory; justify-content: start; padding-bottom: 8px; } .v1 .shots figure { scroll-snap-align: center; }
+    .v2 .hero { grid-template-columns: 1fr; min-height: auto; padding-bottom: 40px; } .v2 .three { font-size: 62vw; margin-left: -2vw; }
+    .v2 .row { grid-template-columns: 1fr; gap: 8px; } .v2 .tri { grid-template-columns: 1fr; } .v2 .tri > div + div { border-left: 0; padding-left: 0; border-top: 1px solid var(--line); }
+    .v2 .strip { grid-template-columns: repeat(3, 58vw); overflow-x: auto; scroll-snap-type: x mandatory; justify-content: start; gap: 18px; } .v2 .strip > * { scroll-snap-align: center; margin-top: 0 !important; }
+    .v2 .privgrid { grid-template-columns: 1fr; }
+    .v3 .steps, .v3 .feat, .v3 .priv { grid-template-columns: 1fr; } .v3 .priv { padding: 24px; }
+    .v3 .shots { grid-template-columns: repeat(3, 58vw); overflow-x: auto; scroll-snap-type: x mandatory; justify-content: start; } .v3 .shots figure { scroll-snap-align: center; margin: 0; }
+  }
+  @media (max-width: 420px) { .v3 .dq { font-size: 22px; } .v3 .tiles { gap: 8px; } .store { font-size: 20px; } .nolive { margin: 8px 0 0; } .v1 .qc.c2 { top: 140px; } .v1 .qc.c3 { top: 280px; } }
+
+  /* reduced motion: keep fades, drop movement */
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .rv, .v1 .qc.rv { transform: none !important; }
+    .v2 .mask > span { transform: none; transition: opacity .3s ease-out; opacity: 0; } .v2 .in > .mask > span, .v2 .mask.in > span { opacity: 1; }
+    .v3 .card.saved { transform: none; } .v3 .fr.full .num { animation: none; } .v3 .after { transition: opacity .3s ease-out; }
+    .v3 .tile.on .ic { transform: none; } .v1 .stack:hover .qc { --y: 0px; }
+  }
+</style>
+</head>
+<body data-v="1">
+
+<!-- ======================= VARIANT 1: CARD STACK ======================= -->
+<main class="v v1" id="v1">
+  <div class="wrap">
+    <header><a class="brand" href="#"><img src="assets/logo.png" alt="">TriQ</a><span style="font-size:15px;color:var(--muted)" data-i="tag">Answers in Threes</span></header>
+    <div class="hero">
+      <div>
+        <h1 class="rv" data-i="v1_h1" data-html></h1>
+        <p class="lead rv" style="--d:60ms" data-i="v1_lead"></p>
+        <div class="rv" style="--d:120ms"><a class="store" href="#not-live" data-nolive><small data-i="dl_small">Download on the</small>App Store</a><span class="nolive" data-i="nolive">NOT LIVE YET</span></div>
+      </div>
+      <div class="stack" aria-hidden="true">
+        <div class="qc c1 rv" style="--d:0ms"><h3 data-i="q_a">What are 3 things that make going out enjoyable?</h3><ol><li><b>1</b><span data-i="a_a1">good company</span></li><li><b>2</b><span data-i="a_a2">a plan that can change</span></li><li class="empty"><b>3</b><span data-i="ph3">your final answer</span></li></ol></div>
+        <div class="qc c2 rv" style="--d:90ms"><h3 data-i="q_b">What were the surprises that went beyond your plans today?</h3><ol><li><b>1</b><span data-i="a_b1">coffee</span></li><li><b>2</b><span data-i="a_b2">a sunny hour</span></li><li class="empty"><b>3</b><span data-i="ph3">your final answer</span></li></ol></div>
+        <div class="qc c3 rv" style="--d:180ms"><h3 data-i="q_c">What are 3 things you want to remember?</h3><ol><li><b>1</b><span data-i="a_c1">the walk home</span></li><li><b>2</b><span data-i="a_c2">a long phone call</span></li><li><b>3</b><span data-i="a_c3">the smell of rain</span></li></ol></div>
+      </div>
+    </div>
+  </div>
+  <section style="background:var(--page)"><div class="wrap">
+    <h2 class="rv" data-i="how_h">How it works</h2><p class="sub rv" data-i="how_sub"></p>
+    <ol class="steps">
+      <li class="rv"><b class="n">1</b><h3 data-i="s1_t"></h3><p data-i="s1_d"></p></li>
+      <li class="rv" style="--d:70ms"><b class="n">2</b><h3 data-i="s2_t"></h3><p data-i="s2_d"></p></li>
+      <li class="rv" style="--d:140ms"><b class="n">3</b><h3 data-i="s3_t"></h3><p data-i="s3_d"></p></li>
+    </ol>
+  </div></section>
+  <section style="background:var(--page)"><div class="wrap">
+    <h2 class="rv" data-i="scr_h">What it looks like</h2><p class="sub rv" data-i="scr_sub"></p>
+    <div class="shots">
+      <figure class="rv"><div class="phone"><img src="shots/home.jpg" alt="TriQ home screen with today's question and three empty answer slots" width="585" height="1266"></div><figcaption data-i="cap1"></figcaption></figure>
+      <figure class="rv" style="--d:80ms"><div class="phone"><img src="shots/editor.jpg" alt="An open question card with two answers that have images attached" width="585" height="1266"></div><figcaption data-i="cap2"></figcaption></figure>
+      <figure class="rv" style="--d:160ms"><div class="phone"><img src="shots/saved.jpg" alt="Home screen after saving: the card shows two answers with image thumbnails" width="585" height="1266"></div><figcaption data-i="cap3"></figcaption></figure>
+    </div>
+  </div></section>
+  <section style="background:var(--page)"><div class="wrap">
+    <h2 class="rv" data-i="feat_h">Everything you need, nothing you do not</h2>
+    <dl class="feat-list" data-feats></dl>
+  </div></section>
+  <section style="background:var(--page)"><div class="wrap"><div class="private rv">
+    <h2 data-i="priv_h"></h2><div><p data-i="priv_1"></p><p data-i="priv_2"></p><p><a href="/privacy.html" data-i="priv_link">Read the privacy policy</a></p></div>
+  </div></div></section>
+  <section class="support" style="background:var(--page)"><div class="wrap">
+    <h2 class="rv" data-i="sup_h">Questions?</h2><p class="rv"><span data-i="sup_p">Write to us:</span> <code>support@ (TBD)</code></p>
+    <div class="rv" style="margin-top:22px"><a class="store" href="#not-live" data-nolive><small data-i="dl_small">Download on the</small>App Store</a><span class="nolive" data-i="nolive">NOT LIVE YET</span></div>
+    <div class="foot" style="justify-content:center"><span>© TriQ</span><a href="/privacy.html" data-i="f_priv">Privacy</a><a href="/terms.html" data-i="f_terms">Terms</a></div>
+  </div></section>
+</main>
+
+<!-- ======================= VARIANT 2: BIG THREE ======================= -->
+<main class="v v2" id="v2">
+  <div class="wrap">
+    <div class="top"><a class="brand" href="#"><img src="assets/logo.png" alt="">TriQ</a><span><a class="store" style="font-size:16px;padding:7px 16px 8px;border-radius:12px" href="#not-live" data-nolive><small data-i="dl_small">Download on the</small>App Store</a></span></div>
+    <div class="hero">
+      <h2 class="three" id="three" aria-hidden="true">3</h2>
+      <div class="txt">
+        <h1 class="in-hero"><span class="mask"><span style="--d:80ms" data-i="v2_h1a">answers</span></span><span class="mask"><span style="--d:160ms" data-i="v2_h1b">to every</span></span><span class="mask"><span style="--d:240ms" data-i="v2_h1c">question.</span></span></h1>
+        <p class="rv" style="--d:300ms" data-i="v2_lead"></p>
+        <div class="rv" style="--d:360ms"><a class="store" href="#not-live" data-nolive><small data-i="dl_small">Download on the</small>App Store</a><span class="nolive" data-i="nolive">NOT LIVE YET</span></div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <p class="label rv" data-i="how_h">How it works</p>
+      <div class="rows">
+        <div class="row rv"><h3 class="big"><span class="mask"><span>Pick.</span></span></h3><p data-i="s1_d"></p></div>
+        <div class="row rv"><h3 class="big"><span class="mask"><span>Answer.</span></span></h3><p data-i="s2_d"></p></div>
+        <div class="row rv"><h3 class="big"><span class="mask"><span>Keep.</span></span></h3><p data-i="s3_d"></p></div>
+      </div>
+    </div>
+
+    <div class="strip">
+      <div class="phone rv"><img src="shots/home.jpg" alt="TriQ home screen" width="585" height="1266"></div>
+      <div class="phone rv" style="--d:90ms"><img src="shots/editor.jpg" alt="An open question card with images" width="585" height="1266"></div>
+      <div class="phone rv" style="--d:180ms"><img src="shots/saved.jpg" alt="Home after saving, with image thumbnails" width="585" height="1266"></div>
+    </div>
+
+    <div class="sec">
+      <p class="label rv" data-i="feat_label">Nine things, three at a time</p>
+      <div data-feats3></div>
+    </div>
+
+    <div class="sec">
+      <p class="label rv" data-i="priv_label">Privacy</p>
+      <h2 class="opt rv" data-i="v2_opt">Optional.</h2>
+      <div class="privgrid rv"><p class="big" style="font-size:clamp(26px,3.6vw,44px);line-height:1.02;letter-spacing:-.035em;color:var(--ink);max-width:12em" data-i="v2_priv_big"></p><div><p data-i="priv_1"></p><p data-i="priv_2"></p><p><a href="/privacy.html" data-i="priv_link">Read the privacy policy</a></p></div></div>
+    </div>
+
+    <div class="cta">
+      <p class="label rv" data-i="sup_h">Questions?</p>
+      <p class="rv" style="font-size:24px;margin:0 0 26px"><span data-i="sup_p">Write to us:</span> <code>support@ (TBD)</code></p>
+      <div class="rv"><a class="store" href="#not-live" data-nolive><small data-i="dl_small">Download on the</small>App Store</a><span class="nolive" data-i="nolive">NOT LIVE YET</span></div>
+    </div>
+    <div class="foot"><span>© TriQ</span><a href="/privacy.html" data-i="f_priv">Privacy</a><a href="/terms.html" data-i="f_terms">Terms</a></div>
+  </div>
+</main>
+
+<!-- ======================= VARIANT 3: TRY IT ======================= -->
+<main class="v v3" id="v3">
+  <div class="wrap">
+    <header><a class="brand" href="#"><img src="assets/logo.png" alt="">TriQ</a><a class="store" style="font-size:16px;padding:7px 16px 8px;border-radius:12px" href="#not-live" data-nolive><small data-i="dl_small">Download on the</small>App Store</a></header>
+    <div class="stage">
+      <p class="eyebrow rv" data-i="tag">Answers in Threes</p>
+      <h1 class="rv" style="--d:50ms" data-i="v3_h1"></h1>
+      <p class="lead rv" style="--d:100ms" data-i="v3_lead"></p>
+      <div class="card rv" style="--d:150ms" id="demo">
+        <p class="tag"><span data-i="today">Today's Question</span><button type="button" id="shuffle" data-i="shuffle">Another question</button></p>
+        <h2 class="dq" id="dq" aria-live="polite"></h2>
+        <div class="fr"><span class="num">1</span><input type="text" maxlength="40" data-ip="ph1" aria-label="Answer 1" autocomplete="off"></div>
+        <div class="fr"><span class="num">2</span><input type="text" maxlength="40" data-ip="ph2" aria-label="Answer 2" autocomplete="off"></div>
+        <div class="fr"><span class="num">3</span><input type="text" maxlength="40" data-ip="ph3" aria-label="Answer 3" autocomplete="off"></div>
+        <div class="chips" id="chips"></div>
+        <div class="actions"><button class="wand" type="button" id="wand"><span aria-hidden="true">✦</span> <span data-i="quick">Quick answers</span></button><span class="count" id="count">0 / 3</span><button class="save" type="button" id="save" disabled data-i="save">Save</button></div>
+        <p class="demo-note" data-i="demo_note">Demo only: nothing is saved or sent. Quick answers here are canned.</p>
+      </div>
+      <button class="skip" type="button" id="skip" data-i="skip">Skip the demo</button>
+    </div>
+
+    <div class="after" id="after" inert><div class="inner">
+      <div class="done"><h2 data-i="done_h">That is TriQ: three answers, kept.</h2><p style="color:var(--muted);margin:0" data-i="done_p">Now make it yours. Try these on the card you just saved.</p>
+        <div class="tiles">
+          <button class="tile" type="button" data-tile="star"><span class="ic">☆</span><span data-i="t_star">Favorite it</span><small data-i="t_star_s">Star to come back</small></button>
+          <button class="tile" type="button" data-tile="img"><span class="ic">▣</span><span data-i="t_img">Add an image</span><small data-i="t_img_s">Find Image</small></button>
+          <button class="tile" type="button" data-tile="share"><span class="ic">↗</span><span data-i="t_share">Share it</span><small data-i="t_share_s">Card or list</small></button>
+        </div>
+      </div>
+      <div class="sec"><h2 class="h rv" data-i="how_h">How it works</h2>
+        <ol class="steps"><li class="rv"><b>01</b><h3 data-i="s1_t"></h3><p data-i="s1_d"></p></li><li class="rv" style="--d:70ms"><b>02</b><h3 data-i="s2_t"></h3><p data-i="s2_d"></p></li><li class="rv" style="--d:140ms"><b>03</b><h3 data-i="s3_t"></h3><p data-i="s3_d"></p></li></ol></div>
+      <div class="sec"><h2 class="h rv" data-i="scr_h">What it looks like</h2>
+        <div class="shots"><figure class="rv" style="margin:0"><div class="phone"><img src="shots/home.jpg" alt="TriQ home screen" width="585" height="1266"></div></figure><figure class="rv" style="--d:80ms;margin:0"><div class="phone"><img src="shots/editor.jpg" alt="An open question card with images" width="585" height="1266"></div></figure><figure class="rv" style="--d:160ms;margin:0"><div class="phone"><img src="shots/saved.jpg" alt="Home after saving, with image thumbnails" width="585" height="1266"></div></figure></div></div>
+      <div class="sec"><h2 class="h rv" data-i="feat_h">Everything you need, nothing you do not</h2><div class="feat" data-feats-cards></div></div>
+      <div class="sec"><div class="priv rv"><h2 data-i="priv_h"></h2><div><p data-i="priv_1"></p><p data-i="priv_2"></p><p><a href="/privacy.html" data-i="priv_link">Read the privacy policy</a></p></div></div></div>
+      <div class="support"><p><span data-i="sup_p">Write to us:</span> <code>support@ (TBD)</code></p><div style="margin-top:14px"><a class="store" href="#not-live" data-nolive><small data-i="dl_small">Download on the</small>App Store</a><span class="nolive" data-i="nolive">NOT LIVE YET</span></div></div>
+    </div></div>
+    <div class="foot" style="justify-content:center"><span>© TriQ</span><a href="/privacy.html" data-i="f_priv">Privacy</a><a href="/terms.html" data-i="f_terms">Terms</a></div>
+  </div>
+</main>
+
+<!-- ======================= PROTOTYPE BAR ======================= -->
+<div id="bar" role="toolbar" aria-label="Prototype variant switcher">
+  <button type="button" id="prev" aria-label="Previous variant">←</button>
+  <div class="mid"><b><i>PROTOTYPE</i><span id="bl" style="display:inline;opacity:1;font-size:14px"></span></b><span id="bn"></span></div>
+  <button type="button" id="next" aria-label="Next variant">→</button>
+  <div class="tools"><button type="button" id="lang" aria-pressed="false">EN / TR</button><button type="button" id="theme">Light / Dark</button></div>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let lang = "en";
+
+  /* ---------- copy: [en, tr]. Facts come from the feature inventory and Website/index.html. ---------- */
+  const T = {
+    tag: ["Answers in Threes", "Üç cevaplık sorular"],
+    dl_small: ["Download on the", "İndir:"], nolive: ["NOT LIVE YET", "HENÜZ YAYINDA DEĞİL"],
+    v1_h1: ["Every question gets <em>three</em> answers.", "Her soruya <em>üç</em> cevap."],
+    v1_lead: ["TriQ is a small personal archive. Answer in threes, keep what matters, and come back to yourself later.", "TriQ küçük, kişisel bir arşiv. Üç cevap ver, önemli olanı sakla, sonra kendine geri dön."],
+    v2_h1a: ["answers", "cevap,"], v2_h1b: ["to every", "her soru"], v2_h1c: ["question.", "için."],
+    v2_lead: ["TriQ is a personal archive where each question gets three short answers.", "TriQ, her soruya üç kısa cevap verdiğin kişisel bir arşiv."],
+    v3_h1: ["Try it. Answer in three.", "Dene. Üç cevap ver."], v3_lead: ["This is a demo card. Fill the three lines, then save it.", "Bu bir demo kart. Üç satırı doldur, sonra kaydet."],
+    today: ["Today's Question", "Günün Sorusu"], shuffle: ["Another question", "Başka soru"], quick: ["Quick answers", "Hızlı cevaplar"], save: ["Save", "Kaydet"],
+    demo_note: ["Demo only: nothing is saved or sent. Quick answers here are canned.", "Sadece demo: hiçbir şey kaydedilmez ya da gönderilmez. Buradaki hızlı cevaplar hazır metinler."],
+    skip: ["Skip the demo", "Demoyu atla"], ph1: ["your first answer", "ilk cevabın"], ph2: ["your second choice", "ikinci seçimin"], ph3: ["your final answer", "son cevabın"],
+    done_h: ["That is TriQ: three answers, kept.", "TriQ işte bu: üç cevap, saklı."], done_p: ["Now make it yours. Try these on the card you just saved.", "Şimdi kendine göre yap. Az önce kaydettiğin kartta dene."],
+    t_star: ["Favorite it", "Favorile"], t_star_s: ["Star to come back", "Yıldızla, dön"], t_img: ["Add an image", "Görsel ekle"], t_img_s: ["Find Image", "Görsel Bul"], t_share: ["Share it", "Paylaş"], t_share_s: ["Card or list", "Kart ya da liste"],
+    toast_share: ["Link copied (demo)", "Bağlantı kopyalandı (demo)"], toast_img: ["Image added (demo)", "Görsel eklendi (demo)"], toast_nolive: ["Placeholder: the app is not on the App Store yet", "Yer tutucu: uygulama henüz App Store'da değil"],
+    how_h: ["How it works", "Nasıl çalışır"], how_sub: ["Three steps, about a minute a day.", "Üç adım, günde yaklaşık bir dakika."],
+    s1_t: ["Pick a question", "Bir soru seç"], s1_d: ["Every day has a fresh question, and the categories have more to pick from.", "Her gün yeni bir soru var, kategorilerde de seçecek daha çoğu."],
+    s2_t: ["Give it three answers", "Üç cevap ver"], s2_d: ["Type three short answers, take a quick suggestion, or attach an image with Find Image.", "Üç kısa cevap yaz, hızlı bir öneri al ya da Görsel Bul ile bir görsel ekle."],
+    s3_t: ["Keep it", "Sakla"], s3_d: ["Star favorites, collect questions in lists you can share, and watch badges and statistics grow.", "Favorilerini yıldızla, soruları paylaşabileceğin listelerde topla, rozetlerin ve istatistiklerin büyüsün."],
+    scr_h: ["What it looks like", "Nasıl görünüyor"], scr_sub: ["Real screens from the app, shown with a test account.", "Uygulamadan gerçek ekranlar, bir test hesabıyla."],
+    cap1: ["Today's question, three slots", "Günün sorusu, üç boşluk"], cap2: ["Answers with images", "Görselli cevaplar"], cap3: ["Saved to your home feed", "Ana akışına kaydedildi"],
+    feat_h: ["Everything you need, nothing you do not", "İhtiyacın olan her şey, fazlası yok"], feat_label: ["Nine things, three at a time", "Dokuz özellik, üçer üçer"],
+    g1: ["Fill the three", "Üçünü doldur"], g2: ["Find ideas", "Fikir bul"], g3: ["Keep it yours", "Sana ait kalsın"],
+    f1: ["Question cards", "Soru kartları"], f1d: ["One question, three answer slots, open it and write.", "Bir soru, üç cevap alanı. Aç ve yaz."],
+    f2: ["Quick answers", "Hızlı cevaplar"], f2d: ["Short suggestions you can keep, change or ignore.", "Tutabileceğin, değiştirebileceğin ya da yok sayabileceğin kısa öneriler."],
+    f3: ["Find Image", "Görsel Bul"], f3d: ["Search for a picture, or pick one from your library, and attach it to an answer.", "Bir görsel ara ya da kitaplığından seç, cevaba ekle."],
+    f4: ["Lists you can share", "Paylaşılabilir listeler"], f4d: ["Collect questions in lists and share them with a link.", "Soruları listelerde topla, bağlantıyla paylaş."],
+    f5: ["Trio composer", "Trio oluşturucu"], f5d: ["Start from a short idea and get new three-answer questions to try.", "Kısa bir fikirden başla, denemek için yeni üç cevaplık sorular al."],
+    f6: ["Best Of", "En Çok Cevaplananlar"], f6d: ["See the most answered questions, today and all time.", "En çok cevaplanan soruları bugün ve tüm zamanlar için gör."],
+    f7: ["Favorites", "Favoriler"], f7d: ["Star the questions you want to come back to.", "Geri dönmek istediğin soruları yıldızla."],
+    f8: ["Badges and statistics", "Rozetler ve istatistikler"], f8d: ["See your rhythm in badges and simple numbers.", "Ritmini rozetlerde ve sade sayılarda gör."],
+    f9: ["Guest or account", "Misafir ya da hesap"], f9d: ["Start as a guest. Create an account only when you want one.", "Misafir olarak başla. Hesabı ancak istersen aç."],
+    priv_h: ["Private and simple.", "Gizli ve sade."], priv_label: ["Privacy", "Gizlilik"],
+    priv_1: ["Accounts are optional: you can use TriQ as a guest.", "Hesap isteğe bağlı: TriQ'yu misafir olarak kullanabilirsin."],
+    priv_2: ["Anonymous usage analytics start only after you allow them.", "Anonim kullanım analizi ancak sen izin verdikten sonra başlar."],
+    priv_link: ["Read the privacy policy", "Gizlilik politikasını oku"],
+    v2_opt: ["Optional.", "İsteğe bağlı."], v2_priv_big: ["Account? Optional. Analytics? Only if you say yes.", "Hesap? İsteğe bağlı. Analiz? Sadece sen evet dersen."],
+    sup_h: ["Questions?", "Sorun mu var?"], sup_p: ["Write to us:", "Bize yaz:"], f_priv: ["Privacy", "Gizlilik"], f_terms: ["Terms", "Şartlar"],
+    q_a: ["What are 3 things that make going out enjoyable?", "Dışarı çıkmayı keyifli yapan 3 şey nedir?"], a_a1: ["good company", "iyi bir arkadaş"], a_a2: ["a plan that can change", "değişebilen bir plan"],
+    q_b: ["What were the surprises that went beyond your plans today?", "Bugün planının dışına çıkan sürprizler nelerdi?"], a_b1: ["coffee", "kahve"], a_b2: ["a sunny hour", "güneşli bir saat"],
+    q_c: ["What are 3 things you want to remember?", "Hatırlamak istediğin 3 şey nedir?"], a_c1: ["the walk home", "eve yürüyüş"], a_c2: ["a long phone call", "uzun bir telefon"], a_c3: ["the smell of rain", "yağmur kokusu"]
+  };
+  const FEATS = [["f1","f1d"],["f2","f2d"],["f3","f3d"],["f4","f4d"],["f5","f5d"],["f6","f6d"],["f7","f7d"],["f8","f8d"],["f9","f9d"]];
+  const GROUPS = [["g1",0,1,2],["g2",3,4,5],["g3",6,7,8]];
+  const t = k => T[k][lang === "tr" ? 1 : 0];
+
+  /* built lists (features) in three shapes, one per variant */
+  $$("[data-feats]").forEach(el => el.innerHTML = FEATS.map(([a, b], i) => `<div class="rv" style="--d:${(i % 3) * 60}ms"><dt data-i="${a}"></dt><dd data-i="${b}"></dd></div>`).join(""));
+  $$("[data-feats3]").forEach(el => el.innerHTML = GROUPS.map(g => `<div class="grp rv"><h3 data-i="${g[0]}"></h3><div class="tri">${g.slice(1).map(i => `<div><h4 data-i="${FEATS[i][0]}"></h4><p data-i="${FEATS[i][1]}"></p></div>`).join("")}</div></div>`).join(""));
+  $$("[data-feats-cards]").forEach(el => el.innerHTML = FEATS.map(([a, b], i) => `<div class="rv" style="--d:${(i % 3) * 60}ms"><h3 data-i="${a}"></h3><p data-i="${b}"></p></div>`).join(""));
+
+  /* ---------- demo data (variant 3) ---------- */
+  const QS = [
+    { q: ["What are 3 things that make going out enjoyable?", "Dışarı çıkmayı keyifli yapan 3 şey nedir?"], c: [["good company","fresh air","a plan that can change","a late dinner","music","comfy shoes"], ["iyi bir arkadaş","temiz hava","değişebilen bir plan","geç bir akşam yemeği","müzik","rahat ayakkabı"]] },
+    { q: ["What were the surprises that went beyond your plans today?", "Bugün planının dışına çıkan sürprizler nelerdi?"], c: [["coffee","a sunny hour","a friendly message","free time","a good song","an empty tram"], ["kahve","güneşli bir saat","güzel bir mesaj","boş bir saat","güzel bir şarkı","boş bir tramvay"]] },
+    { q: ["What are 3 things you want to remember?", "Hatırlamak istediğin 3 şey nedir?"], c: [["the walk home","a long phone call","the smell of rain","a joke","the view","the first coffee"], ["eve yürüyüş","uzun bir telefon","yağmur kokusu","bir fıkra","manzara","ilk kahve"]] }
+  ];
+  let qi = 0, saved = false;
+  const dq = $("#dq"), chips = $("#chips"), inputs = $$("#demo .fr input"), rows = $$("#demo .fr"), save = $("#save"), count = $("#count");
+  const L = () => lang === "tr" ? 1 : 0;
+  function renderChips() {
+    chips.innerHTML = QS[qi].c[L()].map(c => `<button type="button">${c}</button>`).join("");
+    syncChips();
+  }
+  function syncChips() {
+    const used = inputs.map(i => i.value.trim().toLowerCase());
+    $$("button", chips).forEach(b => b.disabled = used.includes(b.textContent.toLowerCase()) || used.every(Boolean));
+  }
+  function sync() {
+    let n = 0; inputs.forEach((inp, i) => { const f = !!inp.value.trim(); rows[i].classList.toggle("full", f); n += f; });
+    count.textContent = n + " / 3"; save.disabled = n < 3 || saved; syncChips();
+  }
+  function setQ(i, animate) {
+    qi = i;
+    const apply = () => { dq.textContent = QS[qi].q[L()]; inputs.forEach(x => x.value = ""); renderChips(); sync(); };
+    if (!animate || reduce) { apply(); return; }
+    dq.classList.add("out"); setTimeout(() => { apply(); dq.classList.remove("out"); }, 200);   /* blur crossfade, 200ms */
+  }
+  chips.addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    const empty = inputs.find(x => !x.value.trim()); if (empty) { empty.value = b.textContent; sync(); }
+  });
+  $("#wand").onclick = () => { const pool = QS[qi].c[L()]; let k = 0; inputs.forEach(x => { if (!x.value.trim()) { while (inputs.some(y => y.value === pool[k])) k++; x.value = pool[k++]; } }); sync(); };
+  inputs.forEach(x => x.addEventListener("input", sync));
+  $("#shuffle").onclick = () => setQ((qi + 1) % QS.length, true);
+  function openAfter() {
+    const a = $("#after"); a.classList.add("open"); a.removeAttribute("inert");
+    setTimeout(() => a.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" }), 120);
+  }
+  save.onclick = () => { saved = true; $("#demo").classList.add("saved"); save.disabled = true; openAfter(); };
+  $("#skip").onclick = openAfter;
+  $$(".tile").forEach(b => b.onclick = () => {
+    const k = b.dataset.tile;
+    if (k === "star") { b.classList.toggle("on"); $(".ic", b).textContent = b.classList.contains("on") ? "★" : "☆"; }
+    else { b.classList.add("on"); toast(t(k === "img" ? "toast_img" : "toast_share")); }
+  });
+
+  /* ---------- placeholders ---------- */
+  let tt; function toast(m) { const el = $("#toast"); el.textContent = m; el.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => el.classList.remove("show"), 2200); }
+  document.addEventListener("click", e => { const a = e.target.closest("[data-nolive]"); if (a) { e.preventDefault(); toast(t("toast_nolive")); } });
+
+  /* ---------- i18n ---------- */
+  function applyLang() {
+    document.documentElement.lang = lang;
+    $$("[data-i]").forEach(el => { const v = t(el.dataset.i); el[("html" in el.dataset || el.dataset.i === "v1_h1") ? "innerHTML" : "textContent"] = v; });
+    $$("[data-ip]").forEach(el => el.placeholder = t(el.dataset.ip));
+    $("#lang").textContent = lang === "en" ? "EN · tr" : "en · TR";
+    $("#lang").setAttribute("aria-pressed", lang === "tr");
+    setQ(qi, false);
+  }
+  $("#lang").onclick = () => { lang = lang === "en" ? "tr" : "en"; applyLang(); };
+  $("#theme").onclick = () => { const r = document.documentElement; r.dataset.theme = r.dataset.theme === "dark" ? "light" : "dark"; };
+
+  /* ---------- reveal on scroll (once) ---------- */
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -8% 0px", threshold: 0.05 });
+  $$(".rv, .v2 .mask, .v2 h1.in-hero").forEach(el => io.observe(el));
+
+  /* ---------- variant 2: the big 3 drifts and shrinks as you scroll (rAF, transform + opacity only) ---------- */
+  const three = $("#three"); let ticking = false;
+  function onScroll() {
+    if (reduce || ticking || document.body.dataset.v !== "2") return;
+    ticking = true; requestAnimationFrame(() => {
+      const p = Math.min(scrollY / (innerHeight * .9), 1);
+      three.style.transform = `translate3d(0, ${(-p * 14).toFixed(2)}vh, 0) scale(${(1 - p * .28).toFixed(3)})`; three.style.opacity = (1 - p * .55).toFixed(2); ticking = false;
+    });
+  }
+  addEventListener("scroll", onScroll, { passive: true });
+
+  /* ---------- the bar ---------- */
+  const VARS = [
+    ["1 · Card stack", "Purrtine's warm editorial point of view: a stack of answer cards, soft sky, navy and one accent."],
+    ["2 · Big three", "Type-led: one huge 3, a rhythm of threes (3 steps, 9 features as 3 x 3), scroll motion."],
+    ["3 · Try it", "Interactive: answer a fake card in three taps or words, then the page reveals what TriQ does."]
+  ];
+  let cur = 0;
+  function show(v, push = true) {
+    cur = (v + 3) % 3;
+    $$(".v").forEach((m, i) => m.classList.toggle("on", i === cur));
+    document.body.dataset.v = cur + 1;
+    $("#bl").textContent = VARS[cur][0]; $("#bn").textContent = VARS[cur][1];
+    scrollTo({ top: 0, behavior: "auto" }); onScroll();
+    if (push) { try { const u = new URL(location.href); u.searchParams.set("v", cur + 1); history.replaceState(null, "", u); } catch (e) { /* file:// may refuse; the bar still works */ } }
+  }
+  $("#prev").onclick = () => show(cur - 1); $("#next").onclick = () => show(cur + 1);
+  addEventListener("keydown", e => {
+    if (e.target.closest("input, textarea, [contenteditable]") || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === "ArrowLeft") show(cur - 1); if (e.key === "ArrowRight") show(cur + 1);
+  });
+
+  applyLang();
+  const q = parseInt(new URLSearchParams(location.search).get("v"), 10);
+  show(q >= 1 && q <= 3 ? q - 1 : 0, false);
+})();
+</script>
+</body>
+</html>
