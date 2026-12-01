@@ -27,6 +27,8 @@ final class SharedQuestionListStore: ObservableObject {
     /// fixture mode (see the `local*` convenience initializer): that mode has nothing to correct
     /// an optimistic insert later, so `createShare` needs to know which mode it's in.
     private let startsListeners: Bool
+    /// Records an accepted share. Never carries the share code or the list's contents.
+    private let analytics: any AnalyticsService
     private var ownedSharesListener: QuestionListShareListenerHandle?
     private var acceptedRecipientsListener: QuestionListShareListenerHandle?
     private var accountObservation: PermanentAccountObservation?
@@ -40,12 +42,14 @@ final class SharedQuestionListStore: ObservableObject {
         userId: String = "",
         observesAuth: Bool = true,
         startsListeners: Bool = true,
-        accountObserver: any PermanentAccountObserving = LivePermanentAccountObserver()
+        accountObserver: any PermanentAccountObserving = LivePermanentAccountObserver(),
+        analytics: any AnalyticsService = NoOpAnalyticsService()
     ) {
         self.service = service
         self.userId = userId
         self.observesAuth = observesAuth
         self.startsListeners = startsListeners
+        self.analytics = analytics
 
         if observesAuth {
             setupAuthListener(observer: accountObserver)
@@ -181,6 +185,7 @@ final class SharedQuestionListStore: ObservableObject {
                 recipientId: currentUserId
             )
             upsertAcceptedShare(acceptedShare)
+            analytics.capture(.shareAccepted)
             return shareId
         } catch {
             self.error = error.localizedDescription

@@ -323,6 +323,8 @@ struct MostAnsweredQuestionCard: View {
         .accessibilityLabel(String(localized: "common.share"))
         .accessibilityIdentifier("question-card-share-\(sourceID)-\(item.question.id)")
         .buttonStyle(.plain)
+        // ShareLink reports no completion, so this counts the tap that opens the share sheet.
+        .simultaneousGesture(TapGesture().onEnded { analytics.capture(.cardShared) })
     }
 
     private var favoriteButton: some View {

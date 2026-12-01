@@ -368,6 +368,8 @@ struct QuestionCardExpandedView: View {
                     }
                     .accessibilityIdentifier("question-card-fullscreen-share")
                     .accessibilityLabel(String(localized: "common.share"))
+                    // ShareLink reports no completion, so this counts the tap that opens the share sheet.
+                    .simultaneousGesture(TapGesture().onEnded { analytics.capture(.cardShared) })
 
                     questionListButton
 

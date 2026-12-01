@@ -57,6 +57,8 @@ class QuestionListStore: ObservableObject {
     ] = [:]
 #endif
     private let observesAuth: Bool
+    /// Records a created, renamed or deleted list. Never carries the list's name.
+    private let analytics: any AnalyticsService
     private let logger = Logger(
         subsystem: Bundle.main.bundleIdentifier ?? "com.ttb.app",
         category: "QuestionListStore")
@@ -66,11 +68,13 @@ class QuestionListStore: ObservableObject {
         userId: String = "",
         observesAuth: Bool = true,
         startsListener: Bool = true,
-        accountObserver: any PermanentAccountObserving = LivePermanentAccountObserver()
+        accountObserver: any PermanentAccountObserving = LivePermanentAccountObserver(),
+        analytics: any AnalyticsService = NoOpAnalyticsService()
     ) {
         self.questionListService = questionListService
         self.userId = userId
         self.observesAuth = observesAuth
+        self.analytics = analytics
 
         if observesAuth {
             setupAuthListener(observer: accountObserver)
@@ -85,6 +89,7 @@ class QuestionListStore: ObservableObject {
         questionListService = nil
         userId = "local-user"
         observesAuth = false
+        analytics = NoOpAnalyticsService()
         lists = localLists.sorted { $0.updatedAt > $1.updatedAt }
     }
 
@@ -218,6 +223,7 @@ class QuestionListStore: ObservableObject {
             creationFailureHandler?(.createFailed)
             return
         }
+        analytics.capture(.listCreated)
         // No suspension since `createList` returned, so the row and the list never show together.
         guard pendingCreations.contains(where: { $0.id == id }) else { return }
         pendingCreations.removeAll { $0.id == id }
@@ -258,6 +264,7 @@ class QuestionListStore: ObservableObject {
                     listId: list.id,
                     name: normalizedName
                 )
+                analytics.capture(.listRenamed)
             } catch {
                 restore(previousList, for: mutation)
                 publish(error: error, for: mutation)
@@ -279,6 +286,7 @@ class QuestionListStore: ObservableObject {
 
             do {
                 try await questionListService?.deleteList(listId: list.id)
+                analytics.capture(.listDeleted)
             } catch {
                 restore(previousList, for: mutation)
                 publish(error: error, for: mutation)

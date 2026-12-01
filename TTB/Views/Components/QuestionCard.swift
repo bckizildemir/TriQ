@@ -349,6 +349,8 @@ struct QuestionCard: View {
     .accessibilityLabel(String(localized: "common.share"))
     .accessibilityIdentifier("question-card-share-\(sourceID)-\(question.id)")
     .buttonStyle(.plain)
+    // ShareLink reports no completion, so this counts the tap that opens the share sheet.
+    .simultaneousGesture(TapGesture().onEnded { analytics.capture(.cardShared) })
   }
 
   private var cardBackground: some View {
