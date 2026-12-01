@@ -8457,6 +8457,74 @@
         }
       }
     },
+    "profile.guest.signOut.confirm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign out anyway"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yine de çıkış yap"
+          }
+        }
+      }
+    },
+    "profile.guest.signOut.createAccount" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create account"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hesap oluştur"
+          }
+        }
+      }
+    },
+    "profile.guest.signOut.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You are using a guest account. If you sign out, your answers and favorites are lost for good. Create an account first to keep them."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Misafir hesabı kullanıyorsun. Çıkış yaparsan cevapların ve favorilerin kalıcı olarak kaybolur. Saklamak için önce hesap oluştur."
+          }
+        }
+      }
+    },
+    "profile.guest.signOut.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign out and lose your data?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çıkış yapıp verilerini kaybet?"
+          }
+        }
+      }
+    },
     "sharedQuestion.title" : {
       "extractionState" : "manual",
       "localizations" : {
