@@ -6,7 +6,7 @@ import os
 final class SharedQuestionListStore: ObservableObject {
     /// Optimistic-insert default for `createShare`'s locally-constructed `QuestionListShare`,
     /// pending the Firestore document the live path actually writes.
-    private static let placeholderOwnerDisplayName = "TTB user"
+    private static let placeholderOwnerDisplayName = "TriQ user"
 
     @Published private(set) var ownedShares: [QuestionListShare] = []
     @Published private(set) var acceptedShares: [AcceptedQuestionListShare] = []

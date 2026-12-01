@@ -18,8 +18,8 @@
 	<key>AI_PROVIDER</key>
 	<string>$(AI_PROVIDER)</string>
 	<key>PRIVACY_URL</key>
-	<string>https://example.com/ttb-privacy</string>
+	<string>https://triq.web.app/privacy.html</string>
 	<key>TERMS_URL</key>
-	<string>https://example.com/ttb-terms</string>
+	<string>https://triq.web.app/terms.html</string>
 </dict>
 </plist>

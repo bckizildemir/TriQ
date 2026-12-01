@@ -137,7 +137,7 @@ struct UITestSharedQuestionListRootView: View {
             id: recipientUserId,
             shareId: shareId,
             recipientId: recipientUserId,
-            recipientDisplayName: "TTB user",
+            recipientDisplayName: "TriQ user",
             status: .accepted,
             latestReplyAnswerSnapshots: [:],
             repliedAt: nil,

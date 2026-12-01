@@ -20,7 +20,7 @@ struct QuestionListShareActivityPayload: Identifiable, Equatable {
     ) -> QuestionListShareActivityPayload {
         let senderHandle = UserHandleFormatter.handle(senderDisplayName)
         let questionCopy = questionCount == 1 ? "1 question" : "\(questionCount) questions"
-        let text = "\(senderHandle) shared \"\(listName)\" with \(questionCopy) on TTB.\n\(url.absoluteString)"
+        let text = "\(senderHandle) shared \"\(listName)\" with \(questionCopy) on TriQ.\n\(url.absoluteString)"
         return QuestionListShareActivityPayload(text: text, url: url)
     }
 }

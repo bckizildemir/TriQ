@@ -54,7 +54,7 @@ struct QuestionListShare: Identifiable, Equatable {
     static func shareURL(for shareCode: String) -> URL? {
         var components = URLComponents()
         components.scheme = "https"
-        components.host = "ttbp-9d652.web.app"
+        components.host = "triq.web.app"
         components.path = "/share/lists/\(shareCode)"
         return components.url
     }
@@ -97,7 +97,7 @@ struct QuestionListShare: Identifiable, Equatable {
             return nil
         }
 
-        let ownerDisplayName = data["ownerDisplayName"] as? String ?? "TTB user"
+        let ownerDisplayName = data["ownerDisplayName"] as? String ?? "TriQ user"
         let sourceListId = data["sourceListId"] as? String ?? ""
         let listName = data["listName"] as? String ?? "Question list"
         let questionIds = data["questionIds"] as? [String] ?? []
@@ -202,7 +202,7 @@ struct QuestionListShareRecipient: Identifiable, Equatable {
         let recipientId = data["recipientId"] as? String ?? id
         guard !recipientId.isEmpty else { return nil }
 
-        let recipientDisplayName = data["recipientDisplayName"] as? String ?? "TTB user"
+        let recipientDisplayName = data["recipientDisplayName"] as? String ?? "TriQ user"
         let status = QuestionListShareStatus(rawValue: data["status"] as? String ?? "") ?? .unknown
         let latestReplyAnswerSnapshots = answerSnapshots(from: data["latestReplyAnswerSnapshots"])
         let repliedAt = (data["repliedAt"] as? Timestamp)?.dateValue()
