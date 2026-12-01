@@ -8,10 +8,11 @@ Every PR or issue number goes with a plain title.
 Opt-in, anonymous product analytics on the EU host. Nothing is sent before the user taps Allow (onboarding step or the
 one-time Home sheet; Profile switch revokes). No identify, no free text; session replay off; GeoIP off; Release builds
 only (Debug, tests and UI harnesses get the no-op service). Key and host come from `Secrets.xcconfig`
-(`POSTHOG_API_KEY`, `POSTHOG_HOST`). Not done yet: event call sites beyond onboarding, login, sign-up, logout, account
-deletion, deep links and the notification switch; the accessibilityIdentifier audit (autocapture sends identifiers);
-the app privacy answers in App Store Connect; a Release-build check that events arrive in PostHog; the final privacy
-policy text (Website/privacy.html has a draft paragraph).
+(`POSTHOG_API_KEY`, `POSTHOG_HOST`). 24 of the 26 events are wired; the identifier audit is done (the quick-answer
+chip id is its position now). Not done yet: `error_shown` (the toast center has no analytics seam) and the daily-limit
+event for the Trio composer and the AI query screen; `card_shared` counts the tap on a ShareLink (it reports no
+completion); the app privacy answers in App Store Connect; a Release-build check that events arrive in PostHog; the
+final privacy policy text (Website/privacy.html has a draft paragraph).
 
 ## Focus
 
