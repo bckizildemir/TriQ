@@ -17,6 +17,7 @@
 		7B1E01113AF1000000AA1001 /* FirebaseFunctions in Frameworks */ = {isa = PBXBuildFile; productRef = 7B1E01103AF1000000AA1001 /* FirebaseFunctions */; };
 		7B1E01133AF1000000AA1001 /* FirebaseMessaging in Frameworks */ = {isa = PBXBuildFile; productRef = 7B1E01123AF1000000AA1001 /* FirebaseMessaging */; };
 		7B4E04023AF4000000AA1001 /* FirebaseAppCheck in Frameworks */ = {isa = PBXBuildFile; productRef = 7B4E04013AF4000000AA1001 /* FirebaseAppCheck */; };
+		7C5A0A032F6A000000AA1001 /* PostHog in Frameworks */ = {isa = PBXBuildFile; productRef = 7C5A0A022F6A000000AA1001 /* PostHog */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -89,6 +90,7 @@
 				7B1E01133AF1000000AA1001 /* FirebaseMessaging in Frameworks */,
 				7AD92F1E2F5B6D09006C9236 /* Nuke in Frameworks */,
 				7AD92F202F5B6D09006C9236 /* NukeExtensions in Frameworks */,
+				7C5A0A032F6A000000AA1001 /* PostHog in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -167,6 +169,7 @@
 				7AD92F1D2F5B6D09006C9236 /* Nuke */,
 				7AD92F1F2F5B6D09006C9236 /* NukeExtensions */,
 				7AD92F212F5B6D09006C9236 /* NukeUI */,
+				7C5A0A022F6A000000AA1001 /* PostHog */,
 			);
 			productName = TTB;
 			productReference = 7AE21EE22D4CC07800E5B745 /* TTB.app */;
@@ -254,6 +257,7 @@
 			packageReferences = (
 				7AE21F012D4CF6D300E5B745 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
 				7AD92F1C2F5B6D09006C9236 /* XCRemoteSwiftPackageReference "Nuke" */,
+				7C5A0A012F6A000000AA1001 /* XCRemoteSwiftPackageReference "posthog-ios" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 7AE21EE32D4CC07800E5B745 /* Products */;
@@ -667,6 +671,14 @@
 				minimumVersion = 11.7.0;
 			};
 		};
+		7C5A0A012F6A000000AA1001 /* XCRemoteSwiftPackageReference "posthog-ios" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/PostHog/posthog-ios.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 4.0.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -719,6 +731,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 7AE21F012D4CF6D300E5B745 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
 			productName = FirebaseAppCheck;
+		};
+		7C5A0A022F6A000000AA1001 /* PostHog */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 7C5A0A012F6A000000AA1001 /* XCRemoteSwiftPackageReference "posthog-ios" */;
+			productName = PostHog;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
