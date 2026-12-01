@@ -1,11 +1,12 @@
 <!doctype html>
 <!--
-  PROTOTYPE: TriQ website, 3 variants (#130). Throwaway. Not production. Lives on branch prototype/triq-website.
+  PROTOTYPE: TriQ website, 4 variants (#130). Throwaway. Not production. Lives on branch prototype/triq-website.
   Question: what should the TriQ landing page look like for the App Store release?
-  One page, three variants, switched with ?v=1|2|3 or the bottom bar (arrow keys too).
+  One page, four variants, switched with ?v=1|2|3|4 or the bottom bar (arrow keys too).
     1  Card stack      the Purrtine landing point of view carried over: warm, editorial, a stack of answer cards
     2  Big three       type-led: one huge "3", rhythm of threes, scroll motion
     3  Try it          interactive: answer a fake card in three taps, then the page reveals what TriQ does
+    4  Merged          variant 3 with the variant 1 card stack in the hero, no analytics line, a dotted feature list (default)
   Run: open web-prototype/index.html   (works from file://, no server, no build)
   Placeholders: App Store link (NOT LIVE YET), support address (TBD). Screenshots are real, test account only.
   Fonts load from Google Fonts when online; system fonts are the fallback.
@@ -235,6 +236,34 @@
   .v3 .priv h2 { margin: 0; font-size: 30px; font-weight: 900; line-height: 1.1; } .v3 .priv p { margin: 0 0 10px; color: var(--muted); }
   .v3 .support { text-align: center; padding: 50px 0 0; color: var(--muted); } .v3 .support code { background: var(--field); border-radius: 8px; padding: 3px 9px; color: var(--ink); }
 
+  /* ================= V4 · MERGED (variant 3 + variant 1 stack + dotted list). Reuses the .v3 rules via class "v3 v4". ================= */
+  .v4 .stk-wrap { padding-top: 112px; }                       /* room for the cards peeking out behind */
+  .v4 .stk { display: grid; grid-template-columns: minmax(0, 1fr); }                                /* every card in one cell: the tallest sets the height */
+  .v4 .qc {
+    grid-area: 1 / 1; display: flex; flex-direction: column; --y: 0px; --r: 0deg;
+    transform: translateY(var(--y)) rotate(var(--r));
+    transition: transform .35s var(--ease-out), opacity .3s var(--ease-out), box-shadow .3s ease-out;
+  }
+  /* offsets and rotations from variant 1's stack: front -1.2deg, middle 3deg, back -4deg */
+  .v4 .qc[data-p="0"] { --y: 0px;    --r: -1.2deg; z-index: 3; }
+  .v4 .qc[data-p="1"] { --y: -52px;  --r: 3deg;    z-index: 2; }
+  .v4 .qc[data-p="2"] { --y: -104px; --r: -4deg;   z-index: 1; }
+  .v4 .qc[data-p="3"] { --y: -140px; --r: 5deg;    z-index: 0; opacity: 0; }   /* a new card waits behind, then slides in */
+  .v4 .qc:not([data-p="0"]) { pointer-events: none; user-select: none; }
+  .v4 .qc:not([data-p="0"]) .tag button { visibility: hidden; }
+  .v4 .qc > * { transition: opacity .3s var(--ease-out); }
+  .v4 .qc[data-p="2"] > *, .v4 .qc[data-p="3"] > * { opacity: 0; }   /* the back card stays a plain sheet: no clipped fragments of text */
+  .v4 .qc.saved { transform: translateY(var(--y)) rotate(var(--r)) scale(.985); }
+  .v4 .qc.gone { transform: translate(var(--fx, -60%), -28px) rotate(var(--fr, -14deg)); opacity: 0; z-index: 4; pointer-events: none; transition: transform .28s var(--ease-out), opacity .24s ease-out; }
+  .v4 .qc .actions { margin-top: auto; padding-top: 12px; }
+  .v4 .qc .demo-note { margin-top: 10px; }
+  .v4 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* feature list: same dotted layout as variant 1 */
+  .v4 dl { margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px 36px; text-align: left; }
+  .v4 dt { font-weight: 900; font-size: 19px; margin-bottom: 4px; } .v4 dd { margin: 0; color: var(--muted); font-size: 16px; }
+  .v4 dt::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--c, var(--blue)); margin-right: 9px; }
+  .v4 dl > div:nth-child(3n+2) { --c: var(--purple); } .v4 dl > div:nth-child(3n) { --c: var(--orange); }
+
   /* ================= SMALL SCREENS ================= */
   @media (max-width: 860px) {
     .v1 .hero { grid-template-columns: 1fr; gap: 30px; padding-bottom: 60px; } .v1 .stack { height: 470px; }
@@ -246,8 +275,9 @@
     .v2 .privgrid { grid-template-columns: 1fr; }
     .v3 .steps, .v3 .feat, .v3 .priv { grid-template-columns: 1fr; } .v3 .priv { padding: 24px; }
     .v3 .shots { grid-template-columns: repeat(3, 58vw); overflow-x: auto; scroll-snap-type: x mandatory; justify-content: start; } .v3 .shots figure { scroll-snap-align: center; margin: 0; }
+    .v4 dl { grid-template-columns: 1fr; }
   }
-  @media (max-width: 420px) { .v3 .dq { font-size: 22px; } .v3 .tiles { gap: 8px; } .store { font-size: 20px; } .nolive { margin: 8px 0 0; } .v1 .qc.c2 { top: 140px; } .v1 .qc.c3 { top: 280px; } }
+  @media (max-width: 420px) { .v4 .stk { margin: 0 10px; } .v4 .qc .actions { gap: 6px; } .v4 .qc .wand { padding: 10px 11px; font-size: 15px; } .v4 .qc .save { padding: 12px 20px; } .v4 .qc .count { min-width: 0; } .v3 .dq { font-size: 22px; } .v3 .tiles { gap: 8px; } .store { font-size: 20px; } .nolive { margin: 8px 0 0; } .v1 .qc.c2 { top: 140px; } .v1 .qc.c3 { top: 280px; } }
 
   /* reduced motion: keep fades, drop movement */
   @media (prefers-reduced-motion: reduce) {
@@ -256,6 +286,8 @@
     .v2 .mask > span { transform: none; transition: opacity .3s ease-out; opacity: 0; } .v2 .in > .mask > span, .v2 .mask.in > span { opacity: 1; }
     .v3 .card.saved { transform: none; } .v3 .fr.full .num { animation: none; } .v3 .after { transition: opacity .3s ease-out; }
     .v3 .tile.on .ic { transform: none; } .v1 .stack:hover .qc { --y: 0px; }
+    .v4 .qc { transition: opacity .2s ease-out; } .v4 .qc.saved { transform: translateY(var(--y)) rotate(var(--r)); }
+    .v4 .qc.gone { transform: translateY(var(--y)) rotate(var(--r)); transition: opacity .2s ease-out; }
   }
 </style>
 </head>
@@ -397,6 +429,39 @@
   </div>
 </main>
 
+<!-- ======================= VARIANT 4: MERGED (try it + card stack) ======================= -->
+<main class="v v3 v4" id="v4">
+  <div class="wrap">
+    <header><a class="brand" href="#"><img src="assets/logo.png" alt="">TriQ</a><a class="store" style="font-size:16px;padding:7px 16px 8px;border-radius:12px" href="#not-live" data-nolive><small data-i="dl_small">Download on the</small>App Store</a></header>
+    <div class="stage">
+      <p class="eyebrow rv" data-i="tag">Answers in Threes</p>
+      <h1 class="rv" style="--d:50ms" data-i="v3_h1"></h1>
+      <p class="lead rv" style="--d:100ms" data-i="v3_lead"></p>
+      <div class="stk-wrap rv" style="--d:150ms"><div class="stk" id="stk4"></div></div>
+      <p class="sr" id="live4" aria-live="polite"></p>
+      <button class="skip" type="button" id="skip4" data-i="skip">Skip the demo</button>
+    </div>
+
+    <div class="after" id="after4" inert><div class="inner">
+      <div class="done"><h2 data-i="done_h">That is TriQ: three answers, kept.</h2><p style="color:var(--muted);margin:0" data-i="done_p">Now make it yours. Try these on the card you just saved.</p>
+        <div class="tiles">
+          <button class="tile" type="button" data-tile="star"><span class="ic">☆</span><span data-i="t_star">Favorite it</span><small data-i="t_star_s">Star to come back</small></button>
+          <button class="tile" type="button" data-tile="img"><span class="ic">▣</span><span data-i="t_img">Add an image</span><small data-i="t_img_s">Find Image</small></button>
+          <button class="tile" type="button" data-tile="share"><span class="ic">↗</span><span data-i="t_share">Share it</span><small data-i="t_share_s">Card or list</small></button>
+        </div>
+      </div>
+      <div class="sec"><h2 class="h rv" data-i="how_h">How it works</h2>
+        <ol class="steps"><li class="rv"><b>01</b><h3 data-i="s1_t"></h3><p data-i="s1_d"></p></li><li class="rv" style="--d:70ms"><b>02</b><h3 data-i="s2_t"></h3><p data-i="s2_d"></p></li><li class="rv" style="--d:140ms"><b>03</b><h3 data-i="s3_t"></h3><p data-i="s3_d"></p></li></ol></div>
+      <div class="sec"><h2 class="h rv" data-i="scr_h">What it looks like</h2>
+        <div class="shots"><figure class="rv" style="margin:0"><div class="phone"><img src="shots/home.jpg" alt="TriQ home screen" width="585" height="1266"></div></figure><figure class="rv" style="--d:80ms;margin:0"><div class="phone"><img src="shots/editor.jpg" alt="An open question card with images" width="585" height="1266"></div></figure><figure class="rv" style="--d:160ms;margin:0"><div class="phone"><img src="shots/saved.jpg" alt="Home after saving, with image thumbnails" width="585" height="1266"></div></figure></div></div>
+      <div class="sec"><h2 class="h rv" data-i="feat_h">Everything you need, nothing you do not</h2><dl data-feats></dl></div>
+      <div class="sec"><div class="priv rv"><h2 data-i="priv_h"></h2><div><p data-i="priv_1"></p><p><a href="/privacy.html" data-i="priv_link">Read the privacy policy</a></p></div></div></div>
+      <div class="support"><p><span data-i="sup_p">Write to us:</span> <code>support@ (TBD)</code></p><div style="margin-top:14px"><a class="store" href="#not-live" data-nolive><small data-i="dl_small">Download on the</small>App Store</a><span class="nolive" data-i="nolive">NOT LIVE YET</span></div></div>
+    </div></div>
+    <div class="foot" style="justify-content:center"><span>© TriQ</span><a href="/privacy.html" data-i="f_priv">Privacy</a><a href="/terms.html" data-i="f_terms">Terms</a></div>
+  </div>
+</main>
+
 <!-- ======================= PROTOTYPE BAR ======================= -->
 <div id="bar" role="toolbar" aria-label="Prototype variant switcher">
   <button type="button" id="prev" aria-label="Previous variant">←</button>
@@ -509,6 +574,68 @@
     else { b.classList.add("on"); toast(t(k === "img" ? "toast_img" : "toast_share")); }
   });
 
+  /* ---------- variant 4: the card stack (cards swap, not text) ---------- */
+  const QS4 = QS.concat([
+    { q: ["What are 3 things that made you smile this week?", "Bu hafta seni gülümseten 3 şey nedir?"], c: [["a funny text","a sunny balcony","fresh bread","a good nap","my sister's call","a new song"], ["komik bir mesaj","güneşli balkon","taze ekmek","güzel bir uyku","kardeşimin araması","yeni bir şarkı"]] },
+    { q: ["What are 3 small wins from today?", "Bugünün 3 küçük başarısı nedir?"], c: [["finished the report","a short walk","said no politely","cooked at home","answered that email","went to bed early"], ["raporu bitirdim","kısa bir yürüyüş","nazikçe hayır dedim","evde yemek yaptım","o e-postayı yanıtladım","erken yattım"]] },
+    { q: ["What are 3 places you would go back to?", "Geri dönmek isteyeceğin 3 yer neresi?"], c: [["the lake house","that small bookshop","Lisbon","my old street","the night market","the mountain trail"], ["göl evi","o küçük kitapçı","Lizbon","eski sokağım","gece pazarı","dağ yolu"]] },
+    { q: ["What are 3 things you would tell your younger self?", "Gençliğine söyleyeceğin 3 şey nedir?"], c: [["be kinder to yourself","start sooner","call your grandparents","it passes","drink more water","keep your letters"], ["kendine daha nazik ol","daha erken başla","büyükanneni ara","geçer","daha çok su iç","mektuplarını sakla"]] }
+  ]);
+  const stk = $("#stk4"), live4 = $("#live4");
+  let tail = 2, flip = 1;                       /* index of the card at the back of the stack; fling side alternates */
+  function sync4(c) {
+    const ins = $$(".fr input", c), vals = ins.map(i => i.value.trim());
+    let n = 0; ins.forEach((inp, i) => { const f = !!vals[i]; $$(".fr", c)[i].classList.toggle("full", f); n += f; });
+    $(".count", c).textContent = n + " / 3";
+    $(".save", c).disabled = n < 3 || c.dataset.saved === "1";
+    $$(".chips button", c).forEach(b => b.disabled = vals.map(v => v.toLowerCase()).includes(b.textContent.toLowerCase()) || vals.every(Boolean));
+  }
+  function fill4(c) {
+    const q = QS4[+c.dataset.qi];
+    $(".dq", c).textContent = q.q[L()];
+    $(".chips", c).innerHTML = q.c[L()].map(x => `<button type="button">${x}</button>`).join("");
+    sync4(c);
+  }
+  function makeCard(qi, p) {
+    const c = document.createElement("div");
+    c.className = "card qc"; c.dataset.p = p; c.dataset.qi = qi; c.inert = p !== 0;
+    c.innerHTML = `<p class="tag"><span data-i="today">${t("today")}</span><button type="button" class="shuf" data-i="shuffle">${t("shuffle")}</button></p>
+      <h2 class="dq"></h2>` +
+      [1, 2, 3].map(n => `<div class="fr"><span class="num">${n}</span><input type="text" maxlength="40" data-ip="ph${n}" placeholder="${t("ph" + n)}" aria-label="Answer ${n}" autocomplete="off"></div>`).join("") +
+      `<div class="chips"></div>
+      <div class="actions"><button class="wand" type="button"><span aria-hidden="true">✦</span> <span data-i="quick">${t("quick")}</span></button><span class="count">0 / 3</span><button class="save" type="button" disabled data-i="save">${t("save")}</button></div>
+      <p class="demo-note" data-i="demo_note">${t("demo_note")}</p>`;
+    fill4(c); return c;
+  }
+  function nextCard() {
+    const top = $('.qc[data-p="0"]', stk); if (!top) return;
+    top.dataset.p = "x"; top.inert = true;
+    flip = -flip; top.style.setProperty("--fx", flip > 0 ? "60%" : "-60%"); top.style.setProperty("--fr", flip > 0 ? "14deg" : "-14deg");
+    top.classList.add("gone");
+    $$(".qc[data-p]", stk).forEach(c => { const p = +c.dataset.p; if (p > 0) { c.dataset.p = p - 1; c.inert = p - 1 !== 0; } });
+    tail = (tail + 1) % QS4.length;
+    const fresh = makeCard(tail, 3); stk.appendChild(fresh);
+    void fresh.offsetWidth;                      /* commit the hidden start state, then slide in at the back */
+    fresh.dataset.p = 2;
+    live4.textContent = QS4[+$('.qc[data-p="0"]', stk).dataset.qi].q[L()];
+    setTimeout(() => top.remove(), 360);
+  }
+  [0, 1, 2].forEach(i => stk.appendChild(makeCard(i, i)));
+  stk.addEventListener("click", e => {
+    const c = e.target.closest(".qc"), b = e.target.closest("button"); if (!c || !b || c.dataset.p !== "0") return;
+    const ins = $$(".fr input", c);
+    if (b.classList.contains("shuf")) nextCard();
+    else if (b.closest(".chips")) { const empty = ins.find(x => !x.value.trim()); if (empty) { empty.value = b.textContent; sync4(c); } }
+    else if (b.classList.contains("wand")) { const pool = QS4[+c.dataset.qi].c[L()]; let k = 0; ins.forEach(x => { if (!x.value.trim()) { while (ins.some(y => y.value === pool[k])) k++; x.value = pool[k++]; } }); sync4(c); }
+    else if (b.classList.contains("save")) { c.dataset.saved = "1"; c.classList.add("saved"); sync4(c); openAfter4(); }
+  });
+  stk.addEventListener("input", e => { const c = e.target.closest(".qc"); if (c) sync4(c); });
+  function openAfter4() {
+    const a = $("#after4"); a.classList.add("open"); a.removeAttribute("inert");
+    setTimeout(() => a.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" }), 120);
+  }
+  $("#skip4").onclick = openAfter4;
+
   /* ---------- placeholders ---------- */
   let tt; function toast(m) { const el = $("#toast"); el.textContent = m; el.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => el.classList.remove("show"), 2200); }
   document.addEventListener("click", e => { const a = e.target.closest("[data-nolive]"); if (a) { e.preventDefault(); toast(t("toast_nolive")); } });
@@ -520,7 +647,7 @@
     $$("[data-ip]").forEach(el => el.placeholder = t(el.dataset.ip));
     $("#lang").textContent = lang === "en" ? "EN · tr" : "en · TR";
     $("#lang").setAttribute("aria-pressed", lang === "tr");
-    setQ(qi, false);
+    setQ(qi, false); $$(".qc", stk).forEach(fill4);
   }
   $("#lang").onclick = () => { lang = lang === "en" ? "tr" : "en"; applyLang(); };
   $("#theme").onclick = () => { const r = document.documentElement; r.dataset.theme = r.dataset.theme === "dark" ? "light" : "dark"; };
@@ -544,11 +671,12 @@
   const VARS = [
     ["1 · Card stack", "Purrtine's warm editorial point of view: a stack of answer cards, soft sky, navy and one accent."],
     ["2 · Big three", "Type-led: one huge 3, a rhythm of threes (3 steps, 9 features as 3 x 3), scroll motion."],
-    ["3 · Try it", "Interactive: answer a fake card in three taps or words, then the page reveals what TriQ does."]
+    ["3 · Try it", "Interactive: answer a fake card in three taps or words, then the page reveals what TriQ does."],
+    ["4 · Merged", "Try it, with the card stack"]
   ];
   let cur = 0;
   function show(v, push = true) {
-    cur = (v + 3) % 3;
+    cur = (v + 4) % 4;
     $$(".v").forEach((m, i) => m.classList.toggle("on", i === cur));
     document.body.dataset.v = cur + 1;
     $("#bl").textContent = VARS[cur][0]; $("#bn").textContent = VARS[cur][1];
@@ -563,7 +691,7 @@
 
   applyLang();
   const q = parseInt(new URLSearchParams(location.search).get("v"), 10);
-  show(q >= 1 && q <= 3 ? q - 1 : 0, false);
+  show(q >= 1 && q <= 4 ? q - 1 : 3, false);
 })();
 </script>
 </body>
