@@ -580,7 +580,7 @@ struct QuestionCardExpandedView: View {
 
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) {
-                        ForEach(visibleQuickAnswerSuggestions, id: \.self) { suggestion in
+                        ForEach(Array(visibleQuickAnswerSuggestions.enumerated()), id: \.element) { index, suggestion in
                             Button(suggestion) {
                                 applyQuickSuggestion(suggestion)
                             }
@@ -588,9 +588,9 @@ struct QuestionCardExpandedView: View {
                             .buttonBorderShape(.capsule)
                             .controlSize(.regular)
                             .disabled(!canApplyQuickSuggestion)
-                            .accessibilityIdentifier(
-                                "question-card-quick-suggestion-\(QuickAnswerSuggestionResolver.normalizedKey(for: suggestion))"
-                            )
+                            // The position, not the text: a suggestion can come from other people's
+                            // answers, and analytics autocapture reads the identifier.
+                            .accessibilityIdentifier("question-card-quick-suggestion-\(index)")
                         }
                     }
                     .padding(.vertical, 2)
