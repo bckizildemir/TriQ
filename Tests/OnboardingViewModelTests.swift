@@ -3,7 +3,14 @@ import Testing
 
 @MainActor
 struct OnboardingViewModelTests {
-    @Test(arguments: [OnboardingStep.welcome, .example, .value, .sharing])
+    @Test func analyticsStepSitsBetweenSharingAndPermissions() {
+        #expect(OnboardingStep.sharing.next == .analytics)
+        #expect(OnboardingStep.analytics.next == .permissions)
+        #expect(OnboardingStep.analytics.isFinalStep == false)
+        #expect(OnboardingStep.analytics.canSkip)
+    }
+
+    @Test(arguments: [OnboardingStep.welcome, .example, .value, .sharing, .analytics])
     func continueIsEnabledOnEarlierStepsWithoutLegalAcceptance(step: OnboardingStep) {
         let viewModel = OnboardingViewModel()
         viewModel.currentStep = step

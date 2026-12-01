@@ -602,6 +602,7 @@ private enum ProfileSheet: Identifiable {
 // MARK: - Profile View
 struct ProfileView: View {
   @EnvironmentObject var authModel: AuthModel
+  @Environment(\.analytics) private var analytics
   @EnvironmentObject var categoryModel: CategoryModel
   @EnvironmentObject var guestFavoriteModel: GuestFavoriteModel
   @Environment(\.dismiss) private var dismiss
@@ -692,6 +693,7 @@ struct ProfileView: View {
     guestUpgradeSection
     ContentSectionView()
     NotificationSettingsSectionView()
+    AnalyticsSettingsSectionView()
 
     if model.isAdmin {
       AdminToolsView()
@@ -761,14 +763,14 @@ struct ProfileView: View {
   private var settingsSection: some View {
     if authModel.isAnonymous {
       GuestSettingsSectionView(
-        onSignOut: { await model.signOut() },
+        onSignOut: signOutAndRecord,
         onDeleteAccount: handleDeleteAccountRequest,
         actionsDisabled: actionsDisabled
       )
     } else {
       SettingsSectionView(
         onEditProfile: { activeSheet = .editProfile },
-        onSignOut: { await model.signOut() },
+        onSignOut: signOutAndRecord,
         actionsDisabled: actionsDisabled
       )
     }
@@ -1012,6 +1014,11 @@ struct ProfileView: View {
   private func requestDeleteAccountFromEditProfile() {
     shouldShowDeletePasswordAfterEditDismiss = true
     activeSheet = nil
+  }
+
+  private func signOutAndRecord() async {
+    await model.signOut()
+    if !model.showingAlert { analytics.capture(.logout) }
   }
 
   private func deleteCurrentAccount(password: String?) async {

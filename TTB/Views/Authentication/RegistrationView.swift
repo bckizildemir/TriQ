@@ -3,6 +3,7 @@ import SwiftUI
 
 struct RegistrationView: View {
   @EnvironmentObject var model: AuthModel
+  @Environment(\.analytics) private var analytics
   @State private var isPasswordVisible = false
   @State private var isConfirmPasswordVisible = false
   @FocusState private var focusedField: Field?
@@ -98,6 +99,7 @@ struct RegistrationView: View {
               ) {
                 Task {
                   await model.signUp()
+                  if !model.errorState.isShowing { analytics.capture(.signUpCompleted) }
                 }
               }
             }
