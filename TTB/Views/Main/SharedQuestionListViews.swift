@@ -1220,7 +1220,7 @@ struct SharedQuestionComparisonCard: View {
 
 private struct SharedQuestionListRow: View {
     let title: String
-    let subtitle: String
+    let subtitle: LocalizedStringKey
     let iconName: String
     let badgeText: String
     let showsUnreadDot: Bool
