@@ -10,6 +10,7 @@ import UIKit
 final class WindowTopmostPresenter: TopmostPresenting {
     func present(_ controller: UIViewController, onDisappear: @escaping @MainActor () -> Void) {
         guard let topmost = Self.topmostController() else {
+            DeepLinkLog.logger.notice("present refused: no topmost controller (no active scene)")
             // Nothing can present it, so report it gone and let the owner lower its flag.
             onDisappear()
             return
@@ -22,7 +23,12 @@ final class WindowTopmostPresenter: TopmostPresenting {
         // error — mid-transition, say. A refused sheet never disappears, so report it gone now or
         // the owner would wait on it forever.
         if controller.presentingViewController == nil {
+            DeepLinkLog.logger.notice(
+                "present refused by UIKit over \(String(describing: type(of: topmost)), privacy: .public) beingPresented=\(topmost.isBeingPresented, privacy: .public) beingDismissed=\(topmost.isBeingDismissed, privacy: .public)"
+            )
             onDisappear()
+        } else {
+            DeepLinkLog.logger.notice("present accepted over \(String(describing: type(of: topmost)), privacy: .public)")
         }
     }
 
