@@ -16,7 +16,7 @@ final privacy policy text (Website/privacy.html has a draft paragraph).
 
 ## Focus
 
-Finish the answer image viewer (owner, 2026-11-17), in this order. Done 2/3.
+Finish the answer image viewer (owner, 2026-11-17), in this order. Done 3/3 (item 3 closed with #186 on 2026-11-19).
 1. Done 2026-11-18: gesture tool spike. Every AXe 2.0.4 gesture (double tap both ways, pinch in and out, slow pan,
    fast flick) registered 10 of 10 in the viewer, run `~/verify-evidence/triq/2026-11-18-005411-711c`; recipe in
    verify-triq `features/question-card.md` (`image-viewer`). The two earlier BLOCKED runs were a closed Google Cloud
@@ -88,9 +88,23 @@ Previous focus, done 3/3: #151 (guest upgrade username) fixed in #161; #152 (old
 
 ## Last updated
 
-2026-11-30
+2026-12-03
 
 Last session:
+- 2026-12-03 (docs refresh from live GitHub, branch `docs/status-refresh-0312`, committed, not pushed):
+  Merged since 2026-11-30 (GitHub): #242 docs: AGENTS.md is the single rules file; CLAUDE.md imports it;
+  #249 chore: fix verify-triq drift (gesture note, Groq 401 = BLOCKED, photo pick); #254 docs: add photo-picker
+  steps to verify-triq question-card (refs #223); #260 TriQ web address: triq.web.app everywhere, privacy and terms
+  links, TTB naming (#255, #259, #134); #261 chore(functions): bump websocket-driver to fix critical audit advisory;
+  #267 chore(deps): bump websocket-driver from 0.7.5 to 0.8.3 in /Scripts/seed_questions; #268 PostHog analytics:
+  opt-in consent, 25 events, PrivacyInfo (#256); #269 Email change verifies first, username sign-in keeps working,
+  guest sign-out warning (#262, #263); #270 Question count says 1 question, not 1 questions (#265); #275 chore(deps):
+  bump fast-xml-parser from 5.12.0 to 5.12.1 in /functions; #276 chore(deps): bump fast-xml-parser from 5.12.0 to
+  5.12.1 in /Scripts/seed_questions; #280 verify-triq: prove deep-links, list-share-receive, account-sign-in,
+  answer-edit; #281 fix(onboarding): hold list invites until onboarding ends (#279); #303 feat(share-page): Turkish
+  list share page, closed-list privacy, preview questions (Lane B); #310 Share server calls: preview read only,
+  accept gets App Check and daily limit (#294, #295). Issue #294 closed.
+  Open PRs and open issues: see the end of "Waits for the owner".
 - 2026-11-30: PR #241 (build number 13) merged, CI green. `AGENTS.md` is now the single rules file;
   `CLAUDE.md` is `@AGENTS.md` plus the Claude Code only lines (this PR). Edit `AGENTS.md`, no copy step.
 - 2026-11-29 (from the iOS lead): PR #220 (GitHub Actions major bump, CI only) merged on the owner's go. #219 and
@@ -233,7 +247,7 @@ Last session:
 
 ## Waits for the owner
 
-- Merge PR #239 (answer-save retry waits 3 s instead of 1.5 s, matching the ~2.5 s server start-up). Owner yes
+- PR #239 (merged 2026-11-29 per GitHub; answer-save retry waits 3 s instead of 1.5 s, matching the ~2.5 s server start-up). Owner yes
   2026-11-30. Limits: the slowest ~5% of start-ups (3.0-3.3 s) can still miss the retry, filed as #240; no
   separate review (one constant); not simulator-checked (the retry can't be triggered live).
 - Open from PR #235 (merged 2026-11-30, fixed #234): #236 (suggestQuickAnswers returns 401 several times per
@@ -254,3 +268,32 @@ Last session:
 
 - #21, #22 (Swift 6 stages 5a/5b, investigate then decide) and #44 (keyboard stays up under the image menu, flaky UI test): `ready-for-human`.
 - #68 (run the UI tests in CI): needs a grilling round.
+
+- PostHog (live GitHub, 2026-12-03): PR #268 (PostHog analytics: opt-in consent, 25 events, PrivacyInfo, refs #256)
+  is merged, so the branch note at the top of this file is stale. Issue #317 (PostHog: check why $autocapture is
+  missing from the event list; also check autocapture is not sent before consent) is open; the owner postponed it
+  until after the release.
+
+Open PRs (live `gh pr list --state open`, 2026-12-03):
+- #316 xcb.sh: --configuration option for Release builds
+- #305 feat(list-sharing): sender screens, confirmations and Turkish text (Lane A)
+- #250 chore(deps): bump github.com/kean/nuke from 12.9.0 to 14.0.0
+- #248 chore: move notes out of the repo (stage A)
+- #221 chore(deps): bump the functions-npm-major group across 1 directory with 3 updates (on hold, see above)
+- #219 chore(deps): bump firebase-admin from 13.10.0 to 14.5.1 in /Scripts/seed_questions in the seed-questions-npm-major group across 1 directory (on hold, see above)
+- No open chips PR or website PR was found live; the open website issue is #130 (Prototype the TriQ website with Emil's design skills).
+
+Open issues (live, 2026-12-03):
+- #317 PostHog: check why $autocapture is missing from the event list (postponed until after release)
+- #315 Upgrade form: 'Passwords do not match' label stays after the fields match
+- #314 Email change: no warning that the user will be signed out; app shows the old email until relaunch
+- #313 Sign-in by username fails right after an email change until the user signs in once with the new email
+- #312 A device where App Attest fails cannot view a shared list and sees 'Sign in to accept this shared list.'
+- #311 Share owner name goes stale after the owner renames
+- #309 Firebase sign-in emails say 'ttbp-9d652 team' and are English only
+- #308 Formal list-sharing model sync at 37303d7 must be confirmed; replay prints a NOTE
+- #307 The question page /q/** has Turkish without Turkish letters
+- #306 markQuestionListShareReplySeen throws a raw Firestore not-found for a missing recipient doc
+- #298 Share links on the new triq.web.app host were never tested to open the app
+- #288 Every tap on Share creates a new live link, even when the share sheet is cancelled
+- #277 Share List spinner never stops after the server answers
