@@ -255,20 +255,12 @@ private struct QuestionListRowView: View {
                     .font(.body.weight(.semibold))
                     .foregroundStyle(.primary)
 
-                Text(questionCountText)
+                Text("\(list.questionIds.count) questions")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
         }
         .padding(.vertical, 4)
-    }
-
-    private var questionCountText: String {
-        String(
-            format: String(localized: "questionLists.row.count"),
-            locale: AppLocalization.currentLocale,
-            list.questionIds.count
-        )
     }
 }
 
@@ -826,13 +818,7 @@ struct QuestionListSelectionSheet: View {
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(list.name)
                                             .foregroundStyle(.primary)
-                                        Text(
-                                            String(
-                                                format: String(localized: "questionLists.row.count"),
-                                                locale: AppLocalization.currentLocale,
-                                                list.questionIds.count
-                                            )
-                                        )
+                                        Text("\(list.questionIds.count) questions")
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                     }

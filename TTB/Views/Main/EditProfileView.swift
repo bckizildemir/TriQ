@@ -8,7 +8,7 @@ struct EditProfileView: View {
     var onDeleteAccount: (() -> Void)?
 
     @State private var tempUsername: String = ""
-    @State private var tempEmail: String = ""
+    @State private var showingChangeEmail = false
     @State private var selectedPhotoItem: PhotosPickerItem?
     @State private var showingDeleteConfirmation = false
     @State private var showingRemovePhotoConfirmation = false
@@ -24,12 +24,32 @@ struct EditProfileView: View {
                         .accessibilityLabel(String(localized: "profile.edit.usernameAccessibility"))
                         .dynamicTypeSize(.large ... .accessibility5)
                     
-                    TextField(String(localized: "profile.edit.emailPlaceholder"), text: $tempEmail)
-                        .textContentType(.emailAddress)
-                        .keyboardType(.emailAddress)
-                        .autocapitalization(.none)
-                        .accessibilityLabel(String(localized: "profile.edit.emailAccessibility"))
+                    // A guest has no email to change.
+                    if !model.email.isEmpty {
+                        HStack {
+                            Text(model.email)
+                                .foregroundStyle(.secondary)
+                                .accessibilityLabel(String(localized: "profile.edit.emailAccessibility"))
+                                .accessibilityValue(model.email)
+                            Spacer()
+                            Button(String(localized: "profile.emailChange.button")) {
+                                showingChangeEmail = true
+                            }
+                            .buttonStyle(.borderless)
+                            .disabled(actionsDisabled || isSaving)
+                            .accessibilityIdentifier("profile-edit-change-email-button")
+                        }
                         .dynamicTypeSize(.large ... .accessibility5)
+                    }
+                } footer: {
+                    if let pendingEmail = model.emailChange.pendingEmail {
+                        Text(String(
+                            format: String(localized: "profile.emailChange.pending"),
+                            locale: AppLocalization.currentLocale,
+                            pendingEmail
+                        ))
+                        .accessibilityIdentifier("profile-edit-email-pending")
+                    }
                 }
                 
                 Section {
@@ -116,7 +136,6 @@ struct EditProfileView: View {
                             isSaving = true
                             defer { isSaving = false }
                             model.username = tempUsername
-                            model.email = tempEmail
                             await model.updateProfile()
                             guard !model.showingAlert else { return }
                             if model.tempImage != nil {
@@ -138,7 +157,9 @@ struct EditProfileView: View {
             }
             .onAppear {
                 tempUsername = model.username
-                tempEmail = model.email
+            }
+            .sheet(isPresented: $showingChangeEmail) {
+                ChangeEmailSheetView(store: model.emailChange, currentEmail: model.email)
             }
             .photosPicker(isPresented: $model.showingImagePicker, selection: $selectedPhotoItem, matching: .images)
             .onChange(of: selectedPhotoItem) { _, newItem in

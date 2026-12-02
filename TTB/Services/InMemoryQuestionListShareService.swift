@@ -89,7 +89,7 @@ final class InMemoryQuestionListShareService: QuestionListShareServicing {
         let share = QuestionListShare(
             id: shareId,
             ownerId: currentUserId,
-            ownerDisplayName: "TTB user",
+            ownerDisplayName: "TriQ user",
             sourceListId: listId,
             listName: "Question list",
             questionIds: [],
@@ -148,7 +148,7 @@ final class InMemoryQuestionListShareService: QuestionListShareServicing {
             id: actingUserId,
             shareId: share.id,
             recipientId: actingUserId,
-            recipientDisplayName: "TTB user",
+            recipientDisplayName: "TriQ user",
             status: .accepted,
             latestReplyAnswerSnapshots: [:],
             repliedAt: nil,

@@ -18,6 +18,18 @@ struct AssociatedDomainTests {
         )
     }
 
+    @Test(arguments: [
+        "applinks:triq.web.app",
+        "webcredentials:triq.web.app",
+        "applinks:ttbp-9d652.web.app",
+        "applinks:ttbp-9d652.firebaseapp.com",
+        "webcredentials:ttbp-9d652.web.app",
+    ])
+    func theEntitlementsKeepTheNewAndTheOldDomains(entry: String) throws {
+        // triq.web.app is the public address; links shared before the move use the old hosts.
+        #expect(try associatedDomains().contains(entry))
+    }
+
     @Test func theServedAssociationFileListsThisAppForPasswords() throws {
         let apps = try webCredentialsApps()
         let appLinkApps = try appLinkAppIDs()

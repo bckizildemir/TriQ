@@ -15,7 +15,7 @@ test("list share routes parse modern and legacy paths", () => {
 test("canonical list share URL uses product route", () => {
   assert.equal(
     canonicalListShareUrl("share code"),
-    "https://ttbp-9d652.web.app/share/lists/share%20code"
+    "https://triq.web.app/share/lists/share%20code"
   );
 });
 

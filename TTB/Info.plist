@@ -22,8 +22,8 @@
 	<key>POSTHOG_HOST</key>
 	<string>$(POSTHOG_HOST)</string>
 	<key>PRIVACY_URL</key>
-	<string>https://example.com/ttb-privacy</string>
+	<string>https://triq.web.app/privacy.html</string>
 	<key>TERMS_URL</key>
-	<string>https://example.com/ttb-terms</string>
+	<string>https://triq.web.app/terms.html</string>
 </dict>
 </plist>

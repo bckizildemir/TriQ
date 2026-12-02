@@ -104,7 +104,7 @@ async function acceptQuestionListShare({
   const recipientDisplayName = await displayNameForUser(db, uid);
   const ownerDisplayName = typeof share.ownerId === "string"
     ? await displayNameForUser(db, share.ownerId)
-    : share.ownerDisplayName || "TTB user";
+    : share.ownerDisplayName || "TriQ user";
   const now = createServerTimestamp();
 
   await db.runTransaction(async (transaction) => {
@@ -450,13 +450,13 @@ async function displayNameForUser(db, userId) {
   if (username.length > 0) {
     return username.slice(0, 80);
   }
-  return "TTB user";
+  return "TriQ user";
 }
 
 async function refreshShareOwnerDisplayName(db, shareSnapshot) {
   const share = shareSnapshot.data() || {};
   if (typeof share.ownerId !== "string" || share.ownerId.trim().length === 0) {
-    return share.ownerDisplayName || "TTB user";
+    return share.ownerDisplayName || "TriQ user";
   }
 
   const ownerDisplayName = await displayNameForUser(db, share.ownerId);

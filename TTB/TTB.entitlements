@@ -4,8 +4,10 @@
 <dict>
 	<key>com.apple.developer.associated-domains</key>
 	<array>
+		<string>applinks:triq.web.app</string>
 		<string>applinks:ttbp-9d652.web.app</string>
 		<string>applinks:ttbp-9d652.firebaseapp.com</string>
+		<string>webcredentials:triq.web.app</string>
 		<string>webcredentials:ttbp-9d652.web.app</string>
 	</array>
 	<key>aps-environment</key>
