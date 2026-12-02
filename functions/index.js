@@ -395,7 +395,10 @@ exports.createQuestionListShare = onCall({ region: REGION, enforceAppCheck: true
   });
 }));
 
-exports.previewQuestionListShare = onCall({ region: REGION }, async (request) => {
+// The app calls preview through the same Functions instance as create and reply (which already
+// enforce App Check), so it sends a token. The public share web page is the plain HTTP route
+// listSharePageForCode, not this callable, so it keeps working for strangers.
+exports.previewQuestionListShare = onCall({ region: REGION, enforceAppCheck: true }, async (request) => {
   return previewQuestionListShare({
     db,
     user: { uid: request.auth?.uid },
@@ -403,7 +406,7 @@ exports.previewQuestionListShare = onCall({ region: REGION }, async (request) =>
   });
 });
 
-exports.acceptQuestionListShare = onCall({ region: REGION }, async (request) => {
+exports.acceptQuestionListShare = onCall({ region: REGION, enforceAppCheck: true }, withDailyQuota({ db, group: SHARE_WRITE_GROUP }, async (request) => {
   return acceptQuestionListShare({
     db,
     user: {
@@ -413,7 +416,7 @@ exports.acceptQuestionListShare = onCall({ region: REGION }, async (request) => 
     data: request.data,
     createServerTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
   });
-});
+}));
 
 exports.disableQuestionListShare = onCall({ region: REGION }, async (request) => {
   return disableQuestionListShare({
