@@ -94,7 +94,7 @@ test("preview returns only summary metadata while create snapshots text answers"
   assert.equal(Object.hasOwn(preview, "questionIds"), false);
 });
 
-test("preview refreshes stored owner display names", async () => {
+test("preview returns the owner's current name without writing the share document", async () => {
   const db = createFakeDb({
     "users/owner": { username: "NewName" },
     "questionListShares/share-1": {
@@ -109,6 +109,7 @@ test("preview refreshes stored owner display names", async () => {
       isLinkEnabled: true,
     },
   });
+  const before = structuredClone(db.getDocument("questionListShares/share-1"));
 
   const preview = await previewQuestionListShare({
     db,
@@ -117,6 +118,34 @@ test("preview refreshes stored owner display names", async () => {
   });
 
   assert.equal(preview.ownerDisplayName, "NewName");
+  assert.deepEqual(db.getDocument("questionListShares/share-1"), before);
+  assert.equal(db.getDocument("questionListShares/share-1").ownerDisplayName, "OldName");
+});
+
+test("accept refreshes the stored owner display name on the share document", async () => {
+  const db = createFakeDb({
+    "users/owner": { username: "NewName" },
+    "users/recipient": { username: "Friend" },
+    "questionListShares/share-1": {
+      ownerId: "owner",
+      ownerDisplayName: "OldName",
+      listName: "Friends",
+      questionIds: ["q1"],
+      shareCode: "code-1",
+      recipientCap: 25,
+      acceptedRecipientCount: 0,
+      status: "active",
+      isLinkEnabled: true,
+    },
+  });
+
+  await acceptQuestionListShare({
+    db,
+    user: { uid: "recipient", isAnonymous: false },
+    data: { shareCode: "code-1" },
+    createServerTimestamp: () => "now",
+  });
+
   assert.equal(db.getDocument("questionListShares/share-1").ownerDisplayName, "NewName");
 });
 

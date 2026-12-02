@@ -65,7 +65,9 @@ async function previewQuestionListShare({ db, user, data }) {
   const shareCode = requiredDocId(data?.shareCode, "shareCode");
   const shareSnapshot = await shareSnapshotForCode(db, shareCode);
   const share = shareSnapshot.data() || {};
-  const ownerDisplayName = await refreshShareOwnerDisplayName(db, shareSnapshot);
+  // Read only: this callable needs no sign-in, so it must not write. The name is computed for the
+  // response; the stored copy is refreshed in acceptQuestionListShare, which needs a signed-in user.
+  const ownerDisplayName = await currentShareOwnerDisplayName(db, share);
 
   let isAccepted = false;
   if (user?.uid) {
@@ -472,17 +474,12 @@ async function displayNameForUser(db, userId) {
   return "TriQ user";
 }
 
-async function refreshShareOwnerDisplayName(db, shareSnapshot) {
-  const share = shareSnapshot.data() || {};
+async function currentShareOwnerDisplayName(db, share) {
   if (typeof share.ownerId !== "string" || share.ownerId.trim().length === 0) {
     return share.ownerDisplayName || "TriQ user";
   }
 
-  const ownerDisplayName = await displayNameForUser(db, share.ownerId);
-  if (ownerDisplayName !== share.ownerDisplayName) {
-    await shareSnapshot.ref.update({ ownerDisplayName });
-  }
-  return ownerDisplayName;
+  return displayNameForUser(db, share.ownerId);
 }
 
 function shareIsClaimable(share) {
