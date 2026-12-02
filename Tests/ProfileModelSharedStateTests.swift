@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import TTB
 
@@ -13,17 +14,143 @@ struct ProfileModelSharedStateTests {
         )
     }
 
-    /// The invalid email fails before any Firebase call, so this reaches the failure path offline.
-    @Test func failedSaveRestoresTheSavedUsernameAndEmail() async {
-        let model = Self.makeModel()
-        model.username = "unsaved-name"
-        model.email = "not-an-email"
+    /// A pending email change belongs to one account: the next user must not see its banner (#262).
+    @Test func changingTheSignedInUserClearsAPendingEmailChange() async {
+        let changer = StubEmailChanger()
+        let model = ProfileModel(
+            uiTestUsername: "saved-name",
+            email: "saved@example.com",
+            statistics: .init(),
+            emailChanger: changer
+        )
+        await model.emailChange.requestChange(
+            to: "new@example.com",
+            password: "secret",
+            currentEmail: "saved@example.com"
+        )
+        #expect(model.emailChange.pendingEmail == "new@example.com")
+
+        model.applySignedInUser("")
+
+        #expect(model.emailChange.pendingEmail == nil)
+    }
+
+    // MARK: Syncing the stored email after "change email" (#262)
+
+    private static let fixtureUserId = "ui-test-profile-user"
+
+    private static func makeModel(
+        changer: FakeProfileEmailChanger,
+        claimer: FakeProfileUsernameClaimer = FakeProfileUsernameClaimer()
+    ) -> ProfileModel {
+        ProfileModel(
+            uiTestUsername: "saved-name",
+            email: "saved@example.com",
+            statistics: .init(),
+            emailChanger: changer,
+            usernameClaimer: claimer
+        )
+    }
+
+    @Test func aSyncWritesTheAuthEmailForTheLoadedUserAndShowsIt() async {
+        let changer = FakeProfileEmailChanger(authEmail: "new@example.com")
+        let model = Self.makeModel(changer: changer)
+
+        await model.syncStoredEmail(forUserId: Self.fixtureUserId)
+
+        #expect(changer.writeRecords == [
+            .init(userId: Self.fixtureUserId, username: "saved-name", email: "new@example.com")
+        ])
+        #expect(model.email == "new@example.com")
+    }
+
+    /// Runs a sync that stops in the Auth reload, applies `change` there, then lets it finish.
+    private static func syncWhile(
+        _ model: ProfileModel,
+        changer: FakeProfileEmailChanger,
+        gate: TestGate,
+        change: () -> Void
+    ) async {
+        let sync = Task { await model.syncStoredEmail(forUserId: fixtureUserId) }
+        await gate.waitUntilStarted()
+        change()
+        gate.open()
+        await sync.value
+    }
+
+    @Test func aSyncWritesNothingWhenAnotherUserSignsInDuringTheReload() async {
+        let gate = TestGate()
+        let changer = FakeProfileEmailChanger(authEmail: "new@example.com", reloadGate: gate)
+        let model = Self.makeModel(changer: changer)
+
+        await Self.syncWhile(model, changer: changer, gate: gate) {
+            model.applySignedInUser("other-user")
+        }
+
+        #expect(changer.writes.isEmpty)
+        #expect(model.email.isEmpty)
+    }
+
+    @Test func aSyncWritesNothingWhenTheStoredEmailChangesDuringTheReload() async {
+        let gate = TestGate()
+        let changer = FakeProfileEmailChanger(authEmail: "new@example.com", reloadGate: gate)
+        let model = Self.makeModel(changer: changer)
+
+        await Self.syncWhile(model, changer: changer, gate: gate) {
+            model.setLoadedProfileForTesting(username: "saved-name", email: "edited@example.com")
+        }
+
+        #expect(changer.writes.isEmpty)
+    }
+
+    /// The write re-claims the username, so a name saved during the reload must win (#262).
+    @Test func aSyncWritesNothingWhenTheUsernameChangesDuringTheReload() async {
+        let gate = TestGate()
+        let changer = FakeProfileEmailChanger(authEmail: "new@example.com", reloadGate: gate)
+        let model = Self.makeModel(changer: changer)
+
+        await Self.syncWhile(model, changer: changer, gate: gate) {
+            model.setLoadedProfileForTesting(username: "new-name", email: "saved@example.com")
+        }
+
+        #expect(changer.writes.isEmpty)
+        #expect(model.email == "saved@example.com")
+    }
+
+    @Test func aSyncWritesNothingWhileASaveIsInFlight() async {
+        let claimGate = TestGate()
+        let claimer = FakeProfileUsernameClaimer(error: URLError(.notConnectedToInternet), gate: claimGate)
+        let changer = FakeProfileEmailChanger(authEmail: "new@example.com")
+        let model = Self.makeModel(changer: changer, claimer: claimer)
+        model.username = "draft-name"
+        let save = Task { await model.updateProfile() }
+        await claimGate.waitUntilStarted()
+        #expect(model.isLoading)
+
+        await model.syncStoredEmail(forUserId: Self.fixtureUserId)
+
+        #expect(changer.writes.isEmpty)
+        claimGate.open()
+        await save.value
+    }
+
+    // MARK: A failed save in Edit Profile
+
+    /// The edit sheet writes its drafts into the shared model before the save; a failed claim must
+    /// bring back the saved username and email instead of showing the drafts as saved.
+    @Test func aFailedClaimRestoresTheSavedUsernameAndEmail() async {
+        let claimer = FakeProfileUsernameClaimer(error: URLError(.notConnectedToInternet))
+        let model = Self.makeModel(changer: FakeProfileEmailChanger(), claimer: claimer)
+        model.username = "  draft-name "
+        model.email = "typed@example.com"
 
         await model.updateProfile()
 
-        #expect(model.showingAlert)
+        #expect(claimer.claims == [.init(username: "draft-name", email: "saved@example.com")])
         #expect(model.username == "saved-name")
         #expect(model.email == "saved@example.com")
+        #expect(model.showingAlert)
+        #expect(!model.isLoading)
     }
 
     /// An alert flag that no screen showed (a failed load at launch) must not stay `true`: the
@@ -68,4 +195,13 @@ struct ProfileModelSharedStateTests {
         #expect(model.username.isEmpty)
         #expect(model.email.isEmpty)
     }
+}
+
+/// Accepts every request, so a test can reach a pending email change offline.
+private struct StubEmailChanger: ProfileEmailChanging {
+    func authEmail() -> String? { "saved@example.com" }
+    func reloadedAuthEmail(forUserId userId: String) async throws -> String? { "saved@example.com" }
+    func reauthenticate(password: String) async throws {}
+    func sendVerification(beforeUpdatingEmail newEmail: String) async throws {}
+    func writeStoredEmail(userId: String, username: String, email: String) async throws {}
 }

@@ -140,8 +140,17 @@ final class AppDeepLinkRouter: ObservableObject {
         return shareCode.isEmpty ? nil : shareCode
     }
 
+    /// `triq.web.app` is the public address. The two `ttbp-9d652` hosts stay accepted because
+    /// links shared before the move (TestFlight builds) still point at them.
+    private static let supportedWebHosts: Set<String> = [
+        "triq.web.app",
+        "ttbp-9d652.web.app",
+        "ttbp-9d652.firebaseapp.com",
+    ]
+
     private static func isSupportedWebHost(_ host: String?) -> Bool {
-        host == "ttbp-9d652.web.app" || host == "ttbp-9d652.firebaseapp.com"
+        guard let host else { return false }
+        return supportedWebHosts.contains(host)
     }
 
     private static func routeComponents(from url: URL) -> [String] {

@@ -33,9 +33,11 @@ final class OnboardingViewModel: ObservableObject {
   }
 
   var primaryButtonTitle: String {
-    currentStep.isFinalStep
-      ? String(localized: "onboarding.primaryButton.final")
-      : String(localized: "onboarding.button.continue")
+    switch currentStep {
+    case .permissions: String(localized: "onboarding.primaryButton.final")
+    case .analytics: String(localized: "onboarding.analytics.allow")
+    default: String(localized: "onboarding.button.continue")
+    }
   }
 
   var canGoBack: Bool {

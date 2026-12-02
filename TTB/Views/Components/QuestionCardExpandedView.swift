@@ -32,6 +32,7 @@ struct QuestionCardExpandedView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.answerDraftStore) private var answerDraftStore
     @Environment(\.toastCenter) private var toastCenter
+    @Environment(\.analytics) private var analytics
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Read rather than built. The editor used to ask `UITestLaunchOptions` whether it was allowed
     /// to construct one, which made a production view aware of the test harness. `nil` still means
@@ -147,7 +148,7 @@ struct QuestionCardExpandedView: View {
         // On the tap, not on `isFavorite`: a server snapshot or a rollback stays silent.
         Haptics.playLightImpact(for: "favorite-tap")
         Task {
-            await toastCenter.toggleFavorite(currentQuestion, using: favoriteStore)
+            await toastCenter.toggleFavorite(currentQuestion, using: favoriteStore, analytics: analytics)
         }
     }
 
@@ -278,6 +279,7 @@ struct QuestionCardExpandedView: View {
                     // suggestion or its attribution by hand — one slot cannot hold both.
                     set: { newImage in
                         draft[activeImageSlot].image = newImage.map(SlotImage.pendingLocal) ?? .none
+                        if newImage != nil { analytics.capture(.answerImageAdded) }
                     }
                 )
             )
@@ -298,6 +300,7 @@ struct QuestionCardExpandedView: View {
             onSave: { _ = commitDraft() }
         )
         .task(id: question.id) {
+            analytics.capture(.questionCardOpened)
             await loadQuickAnswerSuggestions()
         }
         .onChange(of: isReadyToSave) { wasReady, isReady in
@@ -365,6 +368,8 @@ struct QuestionCardExpandedView: View {
                     }
                     .accessibilityIdentifier("question-card-fullscreen-share")
                     .accessibilityLabel(String(localized: "common.share"))
+                    // ShareLink reports no completion, so this counts the tap that opens the share sheet.
+                    .simultaneousGesture(TapGesture().onEnded { analytics.capture(.cardShared) })
 
                     questionListButton
 
@@ -575,7 +580,7 @@ struct QuestionCardExpandedView: View {
 
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) {
-                        ForEach(visibleQuickAnswerSuggestions, id: \.self) { suggestion in
+                        ForEach(Array(visibleQuickAnswerSuggestions.enumerated()), id: \.element) { index, suggestion in
                             Button(suggestion) {
                                 applyQuickSuggestion(suggestion)
                             }
@@ -583,9 +588,9 @@ struct QuestionCardExpandedView: View {
                             .buttonBorderShape(.capsule)
                             .controlSize(.regular)
                             .disabled(!canApplyQuickSuggestion)
-                            .accessibilityIdentifier(
-                                "question-card-quick-suggestion-\(QuickAnswerSuggestionResolver.normalizedKey(for: suggestion))"
-                            )
+                            // The position, not the text: a suggestion can come from other people's
+                            // answers, and analytics autocapture reads the identifier.
+                            .accessibilityIdentifier("question-card-quick-suggestion-\(index)")
                         }
                     }
                     .padding(.vertical, 2)
@@ -747,7 +752,7 @@ struct QuestionCardExpandedView: View {
             .overlay(alignment: .topTrailing) {
                 // Whatever the slot held, removing it is one assignment. The caller used to have
                 // to say which of three arrays its image came from so the right ones got cleared.
-                AnswerImageRemoveButton { draft[index].image = .none }
+                AnswerImageRemoveButton { removeImage(at: index) }
             }
             .frame(maxWidth: .infinity, alignment: .center)
     }
@@ -788,7 +793,7 @@ struct QuestionCardExpandedView: View {
             case let .image(uiImage):
                 imagePreview(uiImage: uiImage, index: index)
             case let .failed(retry):
-                AnswerImageFailedView(retry: retry, remove: { draft[index].image = .none })
+                AnswerImageFailedView(retry: retry, remove: { removeImage(at: index) })
             case .loading:
                 RoundedRectangle(cornerRadius: 16)
                     .fill(Color.secondary.opacity(0.18))
@@ -1017,6 +1022,12 @@ struct QuestionCardExpandedView: View {
         draft[index].image = .pendingSuggestion(suggestion)
         imageSuggestions[index] = []
         imageSuggestionMessages[index] = nil
+        analytics.capture(.findImageUsed)
+    }
+
+    private func removeImage(at index: Int) {
+        draft[index].image = .none
+        analytics.capture(.answerImageRemoved)
     }
 
     private func fillWithAI(at index: Int) async {
@@ -1032,6 +1043,7 @@ struct QuestionCardExpandedView: View {
                 aiFilledAnswers.record(suggestions[index], at: index)
             }
         } catch {
+            if error.isAIDailyLimitRefusal { analytics.capture(.aiDailyLimitReached) }
             aiError = error.localizedDescription
             Task {
                 try? await Task.sleep(nanoseconds: 3_000_000_000)
@@ -1077,6 +1089,7 @@ struct QuestionCardExpandedView: View {
             return
         }
 
+        analytics.capture(.aiQuickAnswersRequested)
         do {
             let aiCandidates = try await aiService.suggestQuickAnswers(
                 for: currentQuestion.text,
@@ -1097,6 +1110,7 @@ struct QuestionCardExpandedView: View {
                 isLoadingQuickSuggestions = false
             }
         } catch {
+            if error.isAIDailyLimitRefusal { analytics.capture(.aiDailyLimitReached) }
             await MainActor.run {
                 quickAnswerSuggestions = localCandidates
                 isLoadingQuickSuggestions = false
@@ -1142,6 +1156,10 @@ struct QuestionCardExpandedView: View {
             previewImages: loadedPreviewImages(),
             in: model
         )
+
+        if started {
+            analytics.capture(.answerSaved(hasImage: draft.indices.contains { draft[$0].image.isPresent }))
+        }
 
         // The images are the store's problem now, so stop showing them as this editor's pending work.
         if started, draft.hasPendingUploads {

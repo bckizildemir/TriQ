@@ -1,7 +1,7 @@
 const { appListShareUrl, canonicalListShareUrl } = require("./shareRoutes");
 
 const LOGO_PATH = "/assets/launch-logo.png";
-const LOGO_URL = `https://ttbp-9d652.web.app${LOGO_PATH}`;
+const LOGO_URL = `https://triq.web.app${LOGO_PATH}`;
 const TESTFLIGHT_URL = "https://testflight.apple.com/join/zc6p4XqX";
 
 async function questionPreviewsForListShare(db, questionIds, limit = 3) {
@@ -26,7 +26,7 @@ async function questionPreviewsForListShare(db, questionIds, limit = 3) {
     previews.push({
       id: questionId,
       text: localizedQuestionText(question),
-      category: question.category || "TTB",
+      category: question.category || "TriQ",
     });
   }
 
@@ -185,14 +185,14 @@ function renderListSharePage({
   </head>
   <body>
     <main>
-      <a class="brand" href="https://ttbp-9d652.web.app/">
+      <a class="brand" href="https://triq.web.app/">
         <img src="${LOGO_PATH}" alt="">
-        <span>TTB</span>
+        <span>TriQ</span>
       </a>
       <section class="panel">
         <div class="meta">${escapedOwnerDisplayName} · ${questionCount} soru · ${escapeHtml(answerCopy)}</div>
         <h1>${escapedListName}</h1>
-        <p>Bu soru listesini TTB uygulamasinda kabul ederek yanitlayabilir ve cevaplarini geri gonderebilirsin.</p>
+        <p>Bu soru listesini TriQ uygulamasinda kabul ederek yanitlayabilir ve cevaplarini geri gonderebilirsin.</p>
         ${previewMarkup}
         <div class="actions">
           <a class="button" href="${escapedAppUrl}">Uygulamada ac</a>
@@ -235,7 +235,7 @@ function isShareableQuestion(question) {
 
 function localizedQuestionText(question) {
   const localizedTexts = question.localizedTexts || {};
-  return localizedTexts.tr || localizedTexts.en || question.text || "TTB sorusu";
+  return localizedTexts.tr || localizedTexts.en || question.text || "TriQ sorusu";
 }
 
 function normalizedQuestionIds(value) {

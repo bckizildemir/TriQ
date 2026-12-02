@@ -36,7 +36,10 @@ class ProfileModel: ObservableObject {
 
   private let fileManager = LocalFileManager.shared
   private let photoRemover: any ProfilePhotoRemoving
-  private let usernameService = UsernameService()
+  /// Owns "change email" (#262). The profile never writes a typed email: it writes the Auth email
+  /// only once Auth has it.
+  let emailChange: EmailChangeStore
+  private let usernameClaimer: any ProfileUsernameClaiming
   private var loadedUsername: String = ""
   private var loadedEmail: String = ""
   private let loadsRemoteData: Bool
@@ -66,11 +69,15 @@ class ProfileModel: ObservableObject {
     userId: String = "",
     startsAuthListener: Bool = true,
     loadsRemoteData: Bool = true,
-    photoRemover: any ProfilePhotoRemoving = LiveProfilePhotoRemover()
+    photoRemover: any ProfilePhotoRemoving = LiveProfilePhotoRemover(),
+    emailChanger: any ProfileEmailChanging = LiveProfileEmailChanger(),
+    usernameClaimer: any ProfileUsernameClaiming = LiveProfileUsernameClaimer()
   ) {
     self.userId = userId
     self.loadsRemoteData = loadsRemoteData
     self.photoRemover = photoRemover
+    self.usernameClaimer = usernameClaimer
+    self.emailChange = EmailChangeStore(changer: emailChanger)
     if startsAuthListener {
       setupAuthListener()
     }
@@ -92,13 +99,17 @@ class ProfileModel: ObservableObject {
     userId: String = "ui-test-profile-user",
     profileImage: UIImage? = nil,
     profileImageURL: String? = nil,
-    photoRemover: any ProfilePhotoRemoving = LiveProfilePhotoRemover()
+    photoRemover: any ProfilePhotoRemoving = LiveProfilePhotoRemover(),
+    emailChanger: any ProfileEmailChanging = LiveProfileEmailChanger(),
+    usernameClaimer: any ProfileUsernameClaiming = LiveProfileUsernameClaimer()
   ) {
     self.init(
       userId: userId,
       startsAuthListener: false,
       loadsRemoteData: false,
-      photoRemover: photoRemover
+      photoRemover: photoRemover,
+      emailChanger: emailChanger,
+      usernameClaimer: usernameClaimer
     )
     self.profileImage = profileImage
     self.profileImageURL = profileImageURL
@@ -109,6 +120,13 @@ class ProfileModel: ObservableObject {
     self.statistics = statistics
     self.isAdmin = isAdmin
     isLoading = false
+  }
+
+  /// Sets what the model counts as saved, as a finished load or save would, so a test can change
+  /// it while an email sync is suspended.
+  func setLoadedProfileForTesting(username: String, email: String) {
+    loadedUsername = username
+    loadedEmail = email
   }
   #endif
 
@@ -148,12 +166,14 @@ class ProfileModel: ObservableObject {
     alertMessage = ""
     isAdmin = false
     statistics = Statistics()
+    emailChange.reset()
   }
 
   @MainActor
   func loadUserProfile() async {
     let db = Firestore.firestore()
     guard !userId.isEmpty else { return }
+    let loadedUserId = userId
     isLoading = true
 
     do {
@@ -172,6 +192,7 @@ class ProfileModel: ObservableObject {
         await applyProfilePhoto(storedValue: data["profileImageURL"])
       }
       isLoading = false
+      await syncStoredEmail(forUserId: loadedUserId)
     } catch {
       alertMessage = String(
         format: String(localized: "profile.error.loadProfile"),
@@ -181,6 +202,36 @@ class ProfileModel: ObservableObject {
       showingAlert = true
       isLoading = false
     }
+  }
+
+  /// After the user opens the verification link, Auth has the new email but the profile and the
+  /// username registry still hold the old one, so username sign-in would fail (#262). Write the Auth
+  /// email once it differs, then show it. A load for another user, or an email the screen changed
+  /// meanwhile, is left alone.
+  ///
+  /// The write re-sends the username, so it runs only while that username is still the saved one:
+  /// a save of a new name during the reload would otherwise be undone on the server.
+  func syncStoredEmail(forUserId loadedUserId: String) async {
+    let storedEmail = loadedEmail
+    guard let syncedEmail = await emailChange.syncStoredEmailIfNeeded(
+      userId: loadedUserId,
+      storedEmail: storedEmail,
+      currentUsername: { [self] in
+        usernameToSync(forUserId: loadedUserId, storedEmail: storedEmail)
+      }
+    ) else { return }
+    guard userId == loadedUserId, loadedEmail == storedEmail else { return }
+    loadedEmail = syncedEmail
+    if email == storedEmail {
+      email = syncedEmail
+    }
+  }
+
+  /// The saved username to send with the email sync, or `nil` when the sync no longer applies: the
+  /// signed-in user changed, the screen changed the stored email, or a save is in flight.
+  private func usernameToSync(forUserId loadedUserId: String, storedEmail: String) -> String? {
+    guard userId == loadedUserId, loadedEmail == storedEmail, !isLoading else { return nil }
+    return loadedUsername
   }
 
   /// Applies the user document's `profileImageURL`. Internal, not private, so a test can reach
@@ -278,24 +329,17 @@ class ProfileModel: ObservableObject {
     do {
       let normalizedUsername = username.trimmingCharacters(in: .whitespacesAndNewlines)
 
-      // Validate email format
-      guard email.contains("@") else {
-        alertMessage = String(localized: "profile.error.invalidEmail")
-        showingAlert = true
-        return
-      }
-
-      _ = try await usernameService.claimUsername(
+      // The email is not edited here (#262): it changes through `emailChange`, and only the email
+      // Auth has may reach the profile. The stored one is sent back unchanged.
+      try await usernameClaimer.claimUsername(
         normalizedUsername,
-        email: email,
-        isAnonymous: Auth.auth().currentUser?.isAnonymous
+        email: loadedEmail.isEmpty ? nil : loadedEmail
       )
 
-      try await commitProfileUpdate(username: normalizedUsername, email: email)
+      try await commitProfileUpdate(username: normalizedUsername)
 
       username = normalizedUsername
       loadedUsername = normalizedUsername
-      loadedEmail = email
       didSave = true
 
       isEditing = false
@@ -312,14 +356,13 @@ class ProfileModel: ObservableObject {
     }
   }
 
-  private func commitProfileUpdate(username: String, email: String) async throws {
+  private func commitProfileUpdate(username: String) async throws {
     let db = Firestore.firestore()
     let batch = db.batch()
     let userRef = db.collection("users").document(userId)
 
     batch.updateData([
       "username": username,
-      "email": email,
       "updatedAt": FieldValue.serverTimestamp(),
     ], forDocument: userRef)
 

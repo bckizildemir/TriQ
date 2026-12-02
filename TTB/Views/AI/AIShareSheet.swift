@@ -10,6 +10,7 @@ import SwiftUI
 struct AIShareSheet: View {
     let query: AIQuery
     @Environment(\.toastCenter) private var toastCenter
+    @Environment(\.analytics) private var analytics
     @Environment(\.dismiss) private var dismiss
     @State private var shareText = ""
     @State private var includeResponses = true
@@ -115,12 +116,14 @@ struct AIShareSheet: View {
     }
     
     private func shareToActivityView() {
+        analytics.capture(.cardShared)
         showingActivityView = true
     }
     
     private func copyToClipboard() {
         UIPasteboard.general.string = generateShareText()
-        
+        analytics.capture(.cardShared)
+
         // Show success feedback
         let impactFeedback = UIImpactFeedbackGenerator(style: .medium)
         impactFeedback.impactOccurred()

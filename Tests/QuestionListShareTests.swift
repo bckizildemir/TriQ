@@ -31,7 +31,7 @@ final class QuestionListShareTests: XCTestCase {
         XCTAssertNil(share?.ownerAnswerSnapshots["imageURLs"])
         XCTAssertEqual(share?.recipientCardMode(for: "q1"), .comparison)
         XCTAssertEqual(share?.recipientCardMode(for: "q2"), .answerCard)
-        XCTAssertEqual(share?.shareURL?.absoluteString, "https://ttbp-9d652.web.app/share/lists/abc")
+        XCTAssertEqual(share?.shareURL?.absoluteString, "https://triq.web.app/share/lists/abc")
     }
 
     func testMalformedRecipientCountersFailClosed() throws {
@@ -81,11 +81,11 @@ final class QuestionListShareTests: XCTestCase {
     func testCanonicalShareURLUsesPublicHTTPSLink() {
         XCTAssertEqual(
             QuestionListShare.shareURL(for: "share-code")?.absoluteString,
-            "https://ttbp-9d652.web.app/share/lists/share-code"
+            "https://triq.web.app/share/lists/share-code"
         )
         XCTAssertEqual(
             QuestionListShare.shareURL(for: "share code")?.absoluteString,
-            "https://ttbp-9d652.web.app/share/lists/share%20code"
+            "https://triq.web.app/share/lists/share%20code"
         )
     }
 
@@ -206,7 +206,7 @@ final class QuestionListShareTests: XCTestCase {
 
         XCTAssertEqual(
             payload.text,
-            "@Berke shared \"Friends\" with 3 questions on TTB.\nhttps://ttbp-9d652.web.app/share/lists/share-code"
+            "@Berke shared \"Friends\" with 3 questions on TriQ.\nhttps://triq.web.app/share/lists/share-code"
         )
         XCTAssertEqual(payload.url, url)
     }
@@ -252,7 +252,7 @@ final class QuestionListShareTests: XCTestCase {
         XCTAssertEqual(store.ownedShares.first?.questionIds, ["q1", "q2"])
         XCTAssertEqual(
             result.shareURL.absoluteString,
-            "https://ttbp-9d652.web.app/share/lists/\(result.shareCode)"
+            "https://triq.web.app/share/lists/\(result.shareCode)"
         )
         XCTAssertNotEqual(result.shareCode, "local-share")
     }
@@ -274,7 +274,7 @@ final class QuestionListShareTests: XCTestCase {
         let result = try await store.createShare(for: list, includeOwnerAnswers: true)
 
         // The live path leaves ownedShares for the Firestore listener to populate with the real
-        // document; it must not optimistically insert a "TTB user"-named placeholder the way the
+        // document; it must not optimistically insert a "TriQ user"-named placeholder the way the
         // local/fixture path does.
         XCTAssertNil(store.ownedShare(withID: result.shareId))
     }
@@ -449,7 +449,7 @@ final class QuestionListShareTests: XCTestCase {
         XCTAssertEqual(store.ownedShare(withID: share.id)?.isLinkEnabled, true)
         XCTAssertEqual(
             result.shareURL.absoluteString,
-            "https://ttbp-9d652.web.app/share/lists/\(result.shareCode)"
+            "https://triq.web.app/share/lists/\(result.shareCode)"
         )
     }
 
@@ -615,7 +615,7 @@ private final class FakeLiveQuestionListShareService: QuestionListShareServicing
         QuestionListShareCreationResult(
             shareId: "live-share-1",
             shareCode: "live-code-1",
-            shareURL: URL(string: "https://ttbp-9d652.web.app/share/lists/live-code-1")!
+            shareURL: URL(string: "https://triq.web.app/share/lists/live-code-1")!
         )
     }
 

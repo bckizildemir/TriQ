@@ -31,6 +31,20 @@ extension User {
         }
     }
 
+    /// Used by `LiveProfileEmailChanger`: Firebase mails a link to `newEmail`, and the Auth email
+    /// changes only after the user opens it.
+    nonisolated(nonsending) func sendEmailVerificationAsync(beforeUpdatingEmail newEmail: String) async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            sendEmailVerification(beforeUpdatingEmail: newEmail) { error in
+                if let error {
+                    continuation.resume(throwing: error)
+                } else {
+                    continuation.resume(returning: ())
+                }
+            }
+        }
+    }
+
     /// Used by `LiveAccountDeletionOperations` to find out whether the account still exists.
     nonisolated(nonsending) func reloadAsync() async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in

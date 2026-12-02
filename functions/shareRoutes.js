@@ -3,7 +3,7 @@ const { isDocId } = require("./firestoreIds");
 const LIST_SHARE_ROUTE_PREFIX = "/share/lists";
 const LEGACY_LIST_SHARE_ROUTE_PREFIX = "/l";
 const QUESTION_ROUTE_PREFIX = "/q";
-const PUBLIC_HOST = "https://ttbp-9d652.web.app";
+const PUBLIC_HOST = "https://triq.web.app";
 
 // A malformed escape ("%E0") makes decodeURIComponent throw, and a decoded "%2F" would turn one
 // path segment into a Firestore sub-path. Either way the URL names no document.

@@ -96,7 +96,7 @@ struct QuestionListFirestoreMappingTests {
         ))
 
         #expect(recipient.recipientId == "doc")
-        #expect(recipient.recipientDisplayName == "TTB user")
+        #expect(recipient.recipientDisplayName == "TriQ user")
         #expect(recipient.status == .unknown)
         #expect(recipient.latestReplyAnswerSnapshots.isEmpty)
         #expect(recipient.repliedAt == nil)

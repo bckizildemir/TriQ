@@ -61,6 +61,11 @@ final class AppEnvironment: ObservableObject {
     let deepLinkRouter: AppDeepLinkRouter
     let toastCenter: ToastCenter
 
+    /// Anonymous product analytics: the service (no-op unless this is a Release build with a key and
+    /// the user has allowed it) and the consent model the prompt screens and the Profile toggle use.
+    let analytics: any AnalyticsService
+    let analyticsConsent: AnalyticsConsentModel
+
     /// The badge listener every screen used to build for itself. `HomeView`'s guard covered one of
     /// four construction sites; `ProfileView`, `AnswersContentView`, and `MostAnsweredView` built
     /// theirs with none, so a harness that reached any of the three opened a live Firestore
@@ -116,6 +121,8 @@ final class AppEnvironment: ObservableObject {
         notificationService: NotificationService,
         deepLinkRouter: AppDeepLinkRouter,
         toastCenter: ToastCenter = ToastCenter(),
+        analytics: any AnalyticsService = NoOpAnalyticsService(),
+        analyticsConsent: AnalyticsConsentModel? = nil,
         favoriteStore: FavoriteStore? = nil,
         services: AppEnvironmentServices = .none,
         badgeModel: BadgeModel? = nil,
@@ -135,6 +142,13 @@ final class AppEnvironment: ObservableObject {
         self.notificationService = notificationService
         self.deepLinkRouter = deepLinkRouter
         self.toastCenter = toastCenter
+        self.analytics = analytics
+        // A harness gets a model that never raises the consent prompt over the screen under test.
+        self.analyticsConsent = analyticsConsent ?? AnalyticsConsentModel(
+            store: AnalyticsConsentStore(userDefaults: UserDefaults(suiteName: "analytics.harness") ?? .standard),
+            service: analytics,
+            asksUser: false
+        )
         // A background list create outlives its sheet, so its failure reaches the user as a toast.
         questionListStore.creationFailureHandler = { [toastCenter] failure in
             toastCenter.showError(
@@ -163,17 +177,21 @@ final class AppEnvironment: ObservableObject {
         #if DEBUG
         liveBuildCount += 1
         #endif
+        let consentStore = AnalyticsConsentStore()
+        let analytics = AnalyticsServiceFactory.make(consentStore: consentStore)
         return AppEnvironment(
             authModel: AuthModel(),
             questionModel: QuestionModel(),
             answerModel: AnswerModel(),
             guestFavoriteModel: GuestFavoriteModel(),
-            questionListStore: QuestionListStore(),
-            sharedQuestionListStore: SharedQuestionListStore(),
+            questionListStore: QuestionListStore(analytics: analytics),
+            sharedQuestionListStore: SharedQuestionListStore(analytics: analytics),
             profileModel: ProfileModel(),
             categoryModel: CategoryModel(),
             notificationService: NotificationService.shared,
             deepLinkRouter: AppDeepLinkRouter(),
+            analytics: analytics,
+            analyticsConsent: AnalyticsConsentModel(store: consentStore, service: analytics),
             services: AppEnvironmentServices(
                 aiService: AIService(),
                 answerImageSuggestionService: AnswerImageSuggestionService(),

@@ -89,6 +89,7 @@ struct MostAnsweredQuestionCard: View {
 
     @EnvironmentObject private var favoriteStore: FavoriteStore
     @Environment(\.toastCenter) private var toastCenter
+    @Environment(\.analytics) private var analytics
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isFavorite: Bool {
@@ -322,6 +323,8 @@ struct MostAnsweredQuestionCard: View {
         .accessibilityLabel(String(localized: "common.share"))
         .accessibilityIdentifier("question-card-share-\(sourceID)-\(item.question.id)")
         .buttonStyle(.plain)
+        // ShareLink reports no completion, so this counts the tap that opens the share sheet.
+        .simultaneousGesture(TapGesture().onEnded { analytics.capture(.cardShared) })
     }
 
     private var favoriteButton: some View {
@@ -348,7 +351,7 @@ struct MostAnsweredQuestionCard: View {
         // On the tap, not on `isFavorite`: a server snapshot or a rollback stays silent.
         Haptics.playLightImpact(for: "favorite-tap")
         Task {
-            await toastCenter.toggleFavorite(item.question, using: favoriteStore)
+            await toastCenter.toggleFavorite(item.question, using: favoriteStore, analytics: analytics)
         }
     }
 

@@ -47,6 +47,7 @@ updates:
     allow:
       - dependency-name: "github.com/firebase/firebase-ios-sdk"
       - dependency-name: "github.com/kean/nuke"
+      - dependency-name: "github.com/posthog/posthog-ios"
     groups:
       swift-packages:
         update-types: [minor, patch]

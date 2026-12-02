@@ -3,7 +3,9 @@ import UIKit
 
 struct OnboardingFlowView: View {
   @ObservedObject var viewModel: OnboardingViewModel
+  @EnvironmentObject private var analyticsConsent: AnalyticsConsentModel
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.analytics) private var analytics
 
   var body: some View {
     VStack(spacing: 24) {
@@ -130,6 +132,8 @@ struct OnboardingFlowView: View {
       valueContent
     case .sharing:
       sharingContent
+    case .analytics:
+      analyticsContent
     case .permissions:
       permissionsContent
     }
@@ -236,6 +240,18 @@ struct OnboardingFlowView: View {
     .frame(maxWidth: .infinity, alignment: .leading)
   }
 
+  private var analyticsContent: some View {
+    VStack(alignment: .leading, spacing: 20) {
+      titleBlock(
+        title: OnboardingContent.analyticsTitle,
+        body: OnboardingContent.analyticsBody
+      )
+
+      AnalyticsConsentDetailsView()
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
   private var permissionsContent: some View {
     VStack(alignment: .leading, spacing: 14) {
       titleBlock(
@@ -273,6 +289,16 @@ struct OnboardingFlowView: View {
         handlePrimaryAction()
       }
       .accessibilityIdentifier("onboarding-continue-button")
+
+      if viewModel.currentStep == .analytics {
+        Button(String(localized: "onboarding.analytics.notNow")) {
+          viewModel.goToNextStep()
+        }
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(.secondary)
+        .frame(minHeight: 44)
+        .accessibilityIdentifier("onboarding-analytics-not-now-button")
+      }
 
       if viewModel.currentStep.isFinalStep {
         legalConsent
@@ -378,7 +404,14 @@ struct OnboardingFlowView: View {
 
   private func handlePrimaryAction() {
     if viewModel.currentStep.isFinalStep {
-      Task { await viewModel.completeOnboarding() }
+      let analytics = analytics
+      Task {
+        await viewModel.completeOnboarding()
+        if !viewModel.shouldShowOnboarding { analytics.capture(.onboardingCompleted) }
+      }
+    } else if viewModel.currentStep == .analytics {
+      analyticsConsent.allow()
+      viewModel.goToNextStep()
     } else {
       viewModel.goToNextStep()
     }
@@ -401,4 +434,11 @@ struct OnboardingFlowView: View {
 
 #Preview {
   OnboardingFlowView(viewModel: OnboardingViewModel())
+    .environmentObject(
+      AnalyticsConsentModel(
+        store: AnalyticsConsentStore(userDefaults: UserDefaults(suiteName: "analytics.preview") ?? .standard),
+        service: NoOpAnalyticsService(),
+        asksUser: false
+      )
+    )
 }

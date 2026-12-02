@@ -4,6 +4,7 @@ struct AIView: View {
     @EnvironmentObject private var questionModel: QuestionModel
     @EnvironmentObject private var authModel: AuthModel
     @EnvironmentObject private var guestFavoriteModel: GuestFavoriteModel
+    @Environment(\.analytics) private var analytics
     @StateObject private var trioModel: TrioPromptModel
     @State private var showingCreateQuestion = false
     @State private var presentedQuestion: ExpandedQuestionState?
@@ -125,11 +126,13 @@ struct AIView: View {
             return
         }
 
+        analytics.capture(.trioComposerOpened)
         showingCreateQuestion = true
     }
 
     private func publishPrompt() async -> Bool {
         if let _ = await trioModel.publish(using: questionModel) {
+            analytics.capture(.trioCreated)
             trioModel.clearSuggestions()
             trioModel.ideaText = ""
             return true

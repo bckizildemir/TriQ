@@ -46,6 +46,9 @@ struct OnboardingContent {
     ]
   }
 
+  static var analyticsTitle: String { String(localized: "onboarding.analytics.title") }
+  static var analyticsBody: String { String(localized: "analytics.consent.body") }
+
   static var valueTitle: String { String(localized: "onboarding.value.title") }
   static var valueBody: String { String(localized: "onboarding.value.body") }
   static var valueHighlights: [String] {

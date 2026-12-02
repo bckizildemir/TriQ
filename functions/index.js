@@ -141,8 +141,8 @@ exports.questionSharePage = onRequest({ region: REGION }, async (request, respon
   const questionId = questionIdFromPath(request.path || request.originalUrl || request.url || "");
   if (!questionId || questionId === "demo") {
     response.status(200).send(renderQuestionSharePage({
-      title: "TTB",
-      description: "Her gun uc cevaplik bir soru. TTB'de kendi trio'nu olustur.",
+      title: "TriQ",
+      description: "Her gun uc cevaplik bir soru. TriQ'de kendi trio'nu olustur.",
       questionText: "Kendini en cok hangi uc yerde evinde hissediyorsun?",
       category: "Gunluk yasam",
       questionUrl: canonicalQuestionUrl(questionId || "demo"),
@@ -156,10 +156,10 @@ exports.questionSharePage = onRequest({ region: REGION }, async (request, respon
     const snapshot = await db.collection("questions").doc(questionId).get();
     if (!snapshot.exists) {
       response.status(404).send(renderQuestionSharePage({
-        title: "Soru bulunamadi - TTB",
-        description: "Bu TTB sorusu bulunamadi veya artik yayinda degil.",
+        title: "Soru bulunamadi - TriQ",
+        description: "Bu TriQ sorusu bulunamadi veya artik yayinda degil.",
         questionText: "Soru bulunamadi.",
-        category: "TTB",
+        category: "TriQ",
         questionUrl: canonicalQuestionUrl(questionId),
         appUrl: appQuestionUrl(questionId),
       }));
@@ -169,10 +169,10 @@ exports.questionSharePage = onRequest({ region: REGION }, async (request, respon
     const question = snapshot.data() || {};
     if (!isShareableQuestion(question)) {
       response.status(404).send(renderQuestionSharePage({
-        title: "Soru yayinda degil - TTB",
+        title: "Soru yayinda degil - TriQ",
         description: "Bu soru henuz paylasima acik degil.",
         questionText: "Bu soru henuz paylasima acik degil.",
-        category: "TTB",
+        category: "TriQ",
         questionUrl: canonicalQuestionUrl(questionId),
         appUrl: appQuestionUrl(questionId),
       }));
@@ -184,20 +184,20 @@ exports.questionSharePage = onRequest({ region: REGION }, async (request, respon
     // uncached because a share can be revoked.
     response.set("Cache-Control", "public, max-age=300, s-maxage=600");
     response.status(200).send(renderQuestionSharePage({
-      title: `${questionText} - TTB`,
-      description: "Bu soruyu TTB'de uc cevapla yanitla.",
+      title: `${questionText} - TriQ`,
+      description: "Bu soruyu TriQ'de uc cevapla yanitla.",
       questionText,
-      category: question.category || "TTB",
+      category: question.category || "TriQ",
       questionUrl: canonicalQuestionUrl(questionId),
       appUrl: appQuestionUrl(questionId),
     }));
   } catch (error) {
     logger.error("Failed to render question share page", { questionId, error });
     response.status(500).send(renderQuestionSharePage({
-      title: "TTB",
+      title: "TriQ",
       description: "Soru sayfasi su anda yuklenemedi.",
       questionText: "Soru sayfasi su anda yuklenemedi.",
-      category: "TTB",
+      category: "TriQ",
       questionUrl: canonicalQuestionUrl(questionId),
       appUrl: appQuestionUrl(questionId),
     }));
@@ -551,7 +551,8 @@ exports.claimUsername = onCall({ region: REGION, enforceAppCheck: true }, async 
     db,
     user: { uid: request.auth?.uid },
     username: request.data?.username,
-    email: request.data?.email || request.auth?.token?.email || "",
+    // The ID token's email is the one Auth has, so it wins over the client's copy (#262).
+    email: request.auth?.token?.email || request.data?.email || "",
     isAnonymous: typeof request.data?.isAnonymous === "boolean"
       ? request.data.isAnonymous
       : signInProvider === "anonymous",
@@ -579,6 +580,9 @@ exports.resolveUsername = onCall({ region: REGION, enforceAppCheck: true }, asyn
   return resolveUsername({
     db,
     username: request.data?.username,
+    // The current Auth email, not the registry copy, which is stale after "change email" (#262).
+    getAuthEmail: async (uid) => (await admin.auth().getUser(uid)).email,
+    logger,
   });
 });
 
@@ -615,10 +619,10 @@ async function renderListSharePageResponse(shareCode, response) {
 
     if (!shareSnapshot) {
       response.status(404).send(renderListSharePageForList({
-        title: "Liste bulunamadi - TTB",
-        description: "Bu TTB soru listesi bulunamadi veya artik paylasima acik degil.",
+        title: "Liste bulunamadi - TriQ",
+        description: "Bu TriQ soru listesi bulunamadi veya artik paylasima acik degil.",
         listName: "Liste bulunamadi",
-        ownerDisplayName: "TTB",
+        ownerDisplayName: "TriQ",
         questionCount: 0,
         includesAnswers: false,
         shareUrl: canonicalListShareUrl(shareCode),
@@ -631,10 +635,10 @@ async function renderListSharePageResponse(shareCode, response) {
     const active = share.status === "active" && share.isLinkEnabled === true;
     if (!active) {
       response.status(404).send(renderListSharePageForList({
-        title: "Liste paylasima kapali - TTB",
-        description: "Bu TTB soru listesi artik yeni alicilar kabul etmiyor.",
-        listName: share.listName || "TTB soru listesi",
-        ownerDisplayName: share.ownerDisplayName || "TTB",
+        title: "Liste paylasima kapali - TriQ",
+        description: "Bu TriQ soru listesi artik yeni alicilar kabul etmiyor.",
+        listName: share.listName || "TriQ soru listesi",
+        ownerDisplayName: share.ownerDisplayName || "TriQ",
         questionCount: Array.isArray(share.questionIds) ? share.questionIds.length : 0,
         includesAnswers: share.includeOwnerAnswers === true,
         shareUrl: canonicalListShareUrl(shareCode),
@@ -646,10 +650,10 @@ async function renderListSharePageResponse(shareCode, response) {
     const questionPreviewResult = await questionPreviewsForListShare(db, share.questionIds, 3);
 
     response.status(200).send(renderListSharePageForList({
-      title: `${share.listName || "Soru listesi"} - TTB`,
-      description: `${share.ownerDisplayName || "Bir TTB kullanicisi"} sana ${Array.isArray(share.questionIds) ? share.questionIds.length : 0} soruluk bir liste gonderdi.`,
-      listName: share.listName || "TTB soru listesi",
-      ownerDisplayName: share.ownerDisplayName || "TTB user",
+      title: `${share.listName || "Soru listesi"} - TriQ`,
+      description: `${share.ownerDisplayName || "Bir TriQ kullanicisi"} sana ${Array.isArray(share.questionIds) ? share.questionIds.length : 0} soruluk bir liste gonderdi.`,
+      listName: share.listName || "TriQ soru listesi",
+      ownerDisplayName: share.ownerDisplayName || "TriQ user",
       questionCount: Array.isArray(share.questionIds) ? share.questionIds.length : 0,
       includesAnswers: share.includeOwnerAnswers === true,
       shareUrl: canonicalListShareUrl(shareCode),
@@ -660,10 +664,10 @@ async function renderListSharePageResponse(shareCode, response) {
   } catch (error) {
     logger.error("Failed to render list share page", { shareCode, error });
     response.status(500).send(renderListSharePageForList({
-      title: "TTB",
+      title: "TriQ",
       description: "Liste sayfasi su anda yuklenemedi.",
-      listName: "TTB soru listesi",
-      ownerDisplayName: "TTB",
+      listName: "TriQ soru listesi",
+      ownerDisplayName: "TriQ",
       questionCount: 0,
       includesAnswers: false,
       shareUrl: canonicalListShareUrl(shareCode),
@@ -684,7 +688,7 @@ function isShareableQuestion(question) {
 
 function localizedQuestionText(question) {
   const localizedTexts = question.localizedTexts || {};
-  return localizedTexts.tr || localizedTexts.en || question.text || "TTB sorusu";
+  return localizedTexts.tr || localizedTexts.en || question.text || "TriQ sorusu";
 }
 
 function renderQuestionSharePage({
@@ -715,7 +719,7 @@ function renderQuestionSharePage({
     <meta property="og:description" content="${escapedDescription}">
     <meta property="og:type" content="article">
     <meta property="og:url" content="${escapedQuestionUrl}">
-    <meta property="og:image" content="https://ttbp-9d652.web.app/assets/launch-logo.png">
+    <meta property="og:image" content="https://triq.web.app/assets/launch-logo.png">
     <meta name="twitter:card" content="summary">
     <meta name="theme-color" content="#F7F1E8">
     <link rel="canonical" href="${escapedQuestionUrl}">
@@ -811,7 +815,7 @@ function renderQuestionSharePage({
     <main>
       <a class="brand" href="/">
         <img src="/assets/launch-logo.png" alt="">
-        <span>TTB</span>
+        <span>TriQ</span>
       </a>
       <section class="panel">
         <div class="category">${escapedCategory}</div>
@@ -819,7 +823,7 @@ function renderQuestionSharePage({
         <p>${escapedDescription}</p>
         <div class="actions">
           <a class="button" href="${escapedAppUrl}">${escapeHtml(appCopy)}</a>
-          <a class="button secondary" href="/">TTB'yi kesfet</a>
+          <a class="button secondary" href="/">TriQ'yi kesfet</a>
         </div>
       </section>
     </main>
@@ -856,7 +860,7 @@ function renderListSharePage({
     <meta property="og:description" content="${escapedDescription}">
     <meta property="og:type" content="article">
     <meta property="og:url" content="${escapedShareUrl}">
-    <meta property="og:image" content="https://ttbp-9d652.web.app/assets/launch-logo.png">
+    <meta property="og:image" content="https://triq.web.app/assets/launch-logo.png">
     <meta name="twitter:card" content="summary">
     <meta name="theme-color" content="#F7F1E8">
     <link rel="canonical" href="${escapedShareUrl}">
@@ -938,14 +942,14 @@ function renderListSharePage({
   </head>
   <body>
     <main>
-      <a class="brand" href="https://ttbp-9d652.web.app/">
+      <a class="brand" href="https://triq.web.app/">
         <img src="/assets/launch-logo.png" alt="">
-        <span>TTB</span>
+        <span>TriQ</span>
       </a>
       <section class="panel">
         <div class="meta">${escapedOwnerDisplayName} · ${questionCount} soru · ${escapeHtml(answerCopy)}</div>
         <h1>${escapedListName}</h1>
-        <p>Bu soru listesini TTB uygulamasinda kabul ederek yanitlayabilir ve cevaplarini geri gonderebilirsin.</p>
+        <p>Bu soru listesini TriQ uygulamasinda kabul ederek yanitlayabilir ve cevaplarini geri gonderebilirsin.</p>
         <a class="button" href="${escapedAppUrl}">Uygulamada ac</a>
       </section>
     </main>

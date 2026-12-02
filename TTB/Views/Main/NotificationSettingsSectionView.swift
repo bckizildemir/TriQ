@@ -2,6 +2,7 @@ import SwiftUI
 
 struct NotificationSettingsSectionView: View {
     @EnvironmentObject private var notificationService: NotificationService
+    @Environment(\.analytics) private var analytics
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -58,6 +59,7 @@ struct NotificationSettingsSectionView: View {
                     }
 
                     await notificationService.updateContentUpdatesEnabled(newValue)
+                    analytics.capture(.notificationsToggled(enabled: newValue))
                 }
             }
         )

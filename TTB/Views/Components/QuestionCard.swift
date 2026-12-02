@@ -21,6 +21,7 @@ struct QuestionCard: View {
   @EnvironmentObject private var guestFavoriteModel: GuestFavoriteModel
   @EnvironmentObject private var questionListStore: QuestionListStore
   @Environment(\.toastCenter) private var toastCenter
+  @Environment(\.analytics) private var analytics
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   @State private var isShowingQuestionLists = false
@@ -330,7 +331,7 @@ struct QuestionCard: View {
     // A UIKit generator, because on Favorites the unstarred card leaves in this same update.
     Haptics.playLightImpact(for: "favorite-tap")
     Task {
-      await toastCenter.toggleFavorite(question, using: favoriteStore)
+      await toastCenter.toggleFavorite(question, using: favoriteStore, analytics: analytics)
     }
   }
 
@@ -348,6 +349,8 @@ struct QuestionCard: View {
     .accessibilityLabel(String(localized: "common.share"))
     .accessibilityIdentifier("question-card-share-\(sourceID)-\(question.id)")
     .buttonStyle(.plain)
+    // ShareLink reports no completion, so this counts the tap that opens the share sheet.
+    .simultaneousGesture(TapGesture().onEnded { analytics.capture(.cardShared) })
   }
 
   private var cardBackground: some View {

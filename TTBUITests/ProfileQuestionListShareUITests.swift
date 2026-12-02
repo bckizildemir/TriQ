@@ -24,7 +24,7 @@ extension ProfileQuestionListShareUITests {
         XCTAssertTrue(questionListsRow.waitForExistence(timeout: 5))
         questionListsRow.tap()
 
-        let ownedList = app.descendants(matching: .any)["question-list-row-ui-test-profile-list"]
+        let ownedList = app.descendants(matching: .any)["question-list-row"]
         XCTAssertTrue(ownedList.waitForExistence(timeout: 5))
         XCTAssertTrue(waitUntil(timeout: 5) { ownedList.isHittable })
         ownedList.tap()

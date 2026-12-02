@@ -186,6 +186,19 @@ struct AppRootBehaviourModifier: ViewModifier {
             .onChange(of: guestFavoriteModel.migrationSuccessMessage) { _, message in
                 showMigrationSuccess(message)
             }
+            // Analytics: the link type only, never the link, the question id or the share code.
+            .onChange(of: deepLinkRouter.sharedQuestion) { _, link in
+                if link != nil { environment.analytics.capture(.deepLinkOpened(type: .question)) }
+            }
+            .onChange(of: deepLinkRouter.sharedQuestionList) { _, link in
+                if link != nil { environment.analytics.capture(.deepLinkOpened(type: .questionList)) }
+            }
+            .onChange(of: authModel.isDeletingAccount) { wasDeleting, isDeleting in
+                // A refused deletion shows an error; only a finished one counts.
+                guard wasDeleting, !isDeleting, !authModel.errorState.isShowing else { return }
+                environment.analytics.capture(.accountDeleted)
+                environment.analytics.resetIdentity()
+            }
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
                 Task {
                     await refreshNotificationRegistration()

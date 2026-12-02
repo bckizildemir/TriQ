@@ -9,13 +9,19 @@ nonisolated final class CategoryQuestionsExpansionUITests: XCTestCase {
     private let fullscreenSaveID = "question-card-fullscreen-save"
     private let fullscreenShareID = "question-card-fullscreen-share"
     private let fullscreenFavoriteID = "question-card-fullscreen-favorite"
-    private let managerSuggestionID = "question-card-quick-suggestion-my manager"
-    private let dadSuggestionID = "question-card-quick-suggestion-my dad"
-    private let closeFriendSuggestionID = "question-card-quick-suggestion-a close friend"
-    private let teacherSuggestionID = "question-card-quick-suggestion-my teacher"
+    // The chips' identifiers are positions (analytics reads them), so a chip is found by its text.
+    private let managerSuggestionText = "my manager"
+    private let dadSuggestionText = "my dad"
+    private let closeFriendSuggestionText = "a close friend"
+    private let teacherSuggestionText = "my teacher"
 
     override func setUpWithError() throws {
         continueAfterFailure = false
+    }
+
+    @MainActor
+    private func quickSuggestionButton(_ text: String, in app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label ==[c] %@", text)).firstMatch
     }
 }
 
@@ -116,10 +122,10 @@ extension CategoryQuestionsExpansionUITests {
         let firstInput = inputElement(in: app, index: 0)
         firstInput.tap()
 
-        let managerSuggestion = app.buttons[managerSuggestionID]
-        let dadSuggestion = app.buttons[dadSuggestionID]
-        let closeFriendSuggestion = app.buttons[closeFriendSuggestionID]
-        let teacherSuggestion = app.buttons[teacherSuggestionID]
+        let managerSuggestion = quickSuggestionButton(managerSuggestionText, in: app)
+        let dadSuggestion = quickSuggestionButton(dadSuggestionText, in: app)
+        let closeFriendSuggestion = quickSuggestionButton(closeFriendSuggestionText, in: app)
+        let teacherSuggestion = quickSuggestionButton(teacherSuggestionText, in: app)
 
         XCTAssertTrue(managerSuggestion.waitForExistence(timeout: 2))
         XCTAssertTrue(dadSuggestion.waitForExistence(timeout: 2))
@@ -159,7 +165,7 @@ extension CategoryQuestionsExpansionUITests {
         firstInput.typeText("Custom mentor")
         firstInput.tap()
 
-        let managerSuggestion = app.buttons[managerSuggestionID]
+        let managerSuggestion = quickSuggestionButton(managerSuggestionText, in: app)
         XCTAssertTrue(managerSuggestion.waitForExistence(timeout: 2))
         managerSuggestion.tap()
 

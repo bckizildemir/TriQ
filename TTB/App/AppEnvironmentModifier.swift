@@ -14,6 +14,8 @@ struct AppEnvironmentModifier: ViewModifier {
             .environment(\.answerImageSuggestionService, environment.answerImageSuggestionService)
             .environment(\.answerDraftStore, environment.answerDraftStore)
             .environment(\.sheetDismissDelay, environment.sheetDismissDelay)
+            .environment(\.analytics, environment.analytics)
+            .environmentObject(environment.analyticsConsent)
             .environmentObject(environment.authModel)
             .environmentObject(environment.questionModel)
             .environmentObject(environment.answerModel)

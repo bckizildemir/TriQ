@@ -167,6 +167,7 @@ struct QuestionListShareSheet: View {
     @EnvironmentObject private var authModel: AuthModel
     @EnvironmentObject private var sharedQuestionListStore: SharedQuestionListStore
     @Environment(\.toastCenter) private var toastCenter
+    @Environment(\.analytics) private var analytics
 
     let list: QuestionList
 
@@ -235,12 +236,12 @@ struct QuestionListShareSheet: View {
     }
 
     private var currentSenderDisplayName: String {
-        guard let result else { return "TTB user" }
+        guard let result else { return "TriQ user" }
         if let ownerDisplayName = sharedQuestionListStore.ownedShare(withID: result.shareId)?.ownerDisplayName {
             return ownerDisplayName
         }
         let username = authModel.username.trimmingCharacters(in: .whitespacesAndNewlines)
-        return username.isEmpty ? "TTB user" : username
+        return username.isEmpty ? "TriQ user" : username
     }
 
     private func shareList() {
@@ -277,11 +278,13 @@ struct QuestionListShareSheet: View {
         case .cancelled:
             break
         case .copied:
+            analytics.capture(.listShared)
             toastCenter.showSuccess(
                 title: String(localized: "toast.copied"),
                 accessibilityIdentifier: "question-list-copy-link-toast"
             )
         case .shared:
+            analytics.capture(.listShared)
             toastCenter.showSuccess(
                 title: String(localized: "toast.listShared"),
                 accessibilityIdentifier: "question-list-share-toast"
@@ -416,7 +419,7 @@ struct QuestionListSharesHubView: View {
                                         showsUnreadDot: false
                                     )
                                 }
-                                .accessibilityIdentifier("shared-list-received-row-\(acceptedShare.id)")
+                                .accessibilityIdentifier("shared-list-received-row")
                             }
                         }
                     }
@@ -447,7 +450,7 @@ struct QuestionListSharesHubView: View {
         } label: {
             sentShareRowContent(for: share)
         }
-        .accessibilityIdentifier("shared-list-sent-row-\(share.id)")
+        .accessibilityIdentifier("shared-list-sent-row")
     }
 
     private func sentShareRowContent(for share: QuestionListShare) -> some View {
@@ -1220,7 +1223,7 @@ struct SharedQuestionComparisonCard: View {
 
 private struct SharedQuestionListRow: View {
     let title: String
-    let subtitle: String
+    let subtitle: LocalizedStringKey
     let iconName: String
     let badgeText: String
     let showsUnreadDot: Bool

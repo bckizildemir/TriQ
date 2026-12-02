@@ -135,7 +135,7 @@ test("create allows sharing an empty question list", async () => {
   });
 
   assert.equal(created.shareCode, "empty code");
-  assert.equal(created.shareURL, "https://ttbp-9d652.web.app/share/lists/empty%20code");
+  assert.equal(created.shareURL, "https://triq.web.app/share/lists/empty%20code");
   const share = db.getDocument(`questionListShares/${created.shareId}`);
   assert.deepEqual(share.questionIds, []);
   assert.deepEqual(share.ownerAnswerSnapshots, {});
@@ -442,8 +442,8 @@ test("owner can disable and regenerate a share link", async () => {
   });
 
   assert.equal(regenerated.shareCode, "new code");
-  assert.equal(regenerated.shareURL, "https://ttbp-9d652.web.app/share/lists/new%20code");
-  assert.equal(db.getDocument("questionListShares/share-1").ownerDisplayName, "TTB user");
+  assert.equal(regenerated.shareURL, "https://triq.web.app/share/lists/new%20code");
+  assert.equal(db.getDocument("questionListShares/share-1").ownerDisplayName, "TriQ user");
   await assert.rejects(
     () => previewQuestionListShare({ db, user: {}, data: { shareCode: "old-code" } }),
     (error) => error.code === "not-found"

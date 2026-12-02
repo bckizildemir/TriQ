@@ -3,6 +3,7 @@ import SwiftUI
 
 struct GuestUpgradeView: View {
   @EnvironmentObject var authModel: AuthModel
+  @Environment(\.analytics) private var analytics
   @Environment(\.dismiss) private var dismiss
 
   @State private var username = ""
@@ -158,6 +159,7 @@ struct GuestUpgradeView: View {
       return
     }
     await authModel.linkAnonymousAccount(email: email, password: password, username: username)
+    if !authModel.errorState.isShowing { analytics.capture(.signUpCompleted) }
   }
 }
 

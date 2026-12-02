@@ -167,7 +167,8 @@ struct QuestionListsContentView: View {
                         } label: {
                             QuestionListRowView(list: list)
                         }
-                        .accessibilityIdentifier("question-list-row-\(list.id)")
+                        // No id in the identifier: tap autocapture sends it as the element label.
+                        .accessibilityIdentifier("question-list-row")
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                             Button(String(localized: "common.delete"), systemImage: "trash", role: .destructive) {
                                 listToDelete = list
@@ -254,20 +255,12 @@ private struct QuestionListRowView: View {
                     .font(.body.weight(.semibold))
                     .foregroundStyle(.primary)
 
-                Text(questionCountText)
+                Text("\(list.questionIds.count) questions")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
         }
         .padding(.vertical, 4)
-    }
-
-    private var questionCountText: String {
-        String(
-            format: String(localized: "questionLists.row.count"),
-            locale: AppLocalization.currentLocale,
-            list.questionIds.count
-        )
     }
 }
 
@@ -825,13 +818,7 @@ struct QuestionListSelectionSheet: View {
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(list.name)
                                             .foregroundStyle(.primary)
-                                        Text(
-                                            String(
-                                                format: String(localized: "questionLists.row.count"),
-                                                locale: AppLocalization.currentLocale,
-                                                list.questionIds.count
-                                            )
-                                        )
+                                        Text("\(list.questionIds.count) questions")
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                     }

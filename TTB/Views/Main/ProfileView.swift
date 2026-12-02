@@ -602,6 +602,7 @@ private enum ProfileSheet: Identifiable {
 // MARK: - Profile View
 struct ProfileView: View {
   @EnvironmentObject var authModel: AuthModel
+  @Environment(\.analytics) private var analytics
   @EnvironmentObject var categoryModel: CategoryModel
   @EnvironmentObject var guestFavoriteModel: GuestFavoriteModel
   @Environment(\.dismiss) private var dismiss
@@ -692,6 +693,7 @@ struct ProfileView: View {
     guestUpgradeSection
     ContentSectionView()
     NotificationSettingsSectionView()
+    AnalyticsSettingsSectionView()
 
     if model.isAdmin {
       AdminToolsView()
@@ -759,16 +761,18 @@ struct ProfileView: View {
 
   @ViewBuilder
   private var settingsSection: some View {
-    if authModel.isAnonymous {
+    switch ProfileSignOutDecision(isAnonymous: authModel.isAnonymous) {
+    case .confirmGuestDataLoss:
       GuestSettingsSectionView(
-        onSignOut: { await model.signOut() },
+        onSignOut: signOutAndRecord,
+        onCreateAccount: { guestFavoriteModel.requestGuestUpgrade() },
         onDeleteAccount: handleDeleteAccountRequest,
         actionsDisabled: actionsDisabled
       )
-    } else {
+    case .immediate:
       SettingsSectionView(
         onEditProfile: { activeSheet = .editProfile },
-        onSignOut: { await model.signOut() },
+        onSignOut: signOutAndRecord,
         actionsDisabled: actionsDisabled
       )
     }
@@ -1014,6 +1018,11 @@ struct ProfileView: View {
     activeSheet = nil
   }
 
+  private func signOutAndRecord() async {
+    await model.signOut()
+    if !model.showingAlert { analytics.capture(.logout) }
+  }
+
   private func deleteCurrentAccount(password: String?) async {
     await authModel.deleteAccount(password: password)
   }
@@ -1158,10 +1167,12 @@ struct GuestUpgradeBannerView: View {
 
 struct GuestSettingsSectionView: View {
   let onSignOut: () async -> Void
+  let onCreateAccount: () -> Void
   let onDeleteAccount: () -> Void
   let actionsDisabled: Bool
 
   @State private var showingDeleteConfirmation = false
+  @State private var showingSignOutConfirmation = false
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
@@ -1169,7 +1180,7 @@ struct GuestSettingsSectionView: View {
 
       VStack(spacing: 0) {
         Button {
-          signOut()
+          showingSignOutConfirmation = true
         } label: {
           SettingsRowView(
             icon: "rectangle.portrait.and.arrow.right",
@@ -1181,6 +1192,14 @@ struct GuestSettingsSectionView: View {
         }
         .buttonStyle(ScaleButtonStyle())
         .disabled(actionsDisabled)
+        .alert(String(localized: "profile.guest.signOut.title"), isPresented: $showingSignOutConfirmation) {
+          Button(String(localized: "profile.guest.signOut.createAccount"), action: onCreateAccount)
+            .keyboardShortcut(.defaultAction)
+          Button(String(localized: "profile.guest.signOut.confirm"), role: .destructive, action: signOut)
+          Button(String(localized: "common.cancel"), role: .cancel) {}
+        } message: {
+          Text(String(localized: "profile.guest.signOut.message"))
+        }
 
         Divider()
           .padding(.leading, 76)

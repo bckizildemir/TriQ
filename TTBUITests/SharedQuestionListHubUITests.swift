@@ -15,7 +15,7 @@ extension SharedQuestionListHubUITests {
         let app = launchHarness()
         openSharedSegment(in: app)
 
-        let sentRow = app.descendants(matching: .any)["shared-list-sent-row-ui-test-share"]
+        let sentRow = findSentRow(in: app, titled: "Shared Fixture")
         XCTAssertTrue(sentRow.waitForExistence(timeout: 5))
         sentRow.tap()
 
@@ -29,7 +29,7 @@ extension SharedQuestionListHubUITests {
         let app = launchHarness()
         openSharedSegment(in: app)
 
-        let sentRow = app.descendants(matching: .any)["shared-list-sent-row-ui-test-compare-share"]
+        let sentRow = findSentRow(in: app, titled: "Compare Fixture")
         XCTAssertTrue(sentRow.waitForExistence(timeout: 5))
         sentRow.tap()
 
@@ -49,6 +49,13 @@ extension SharedQuestionListHubUITests {
         ]
         app.launch()
         return app
+    }
+
+    /// The row identifier carries no share id (tap autocapture sends it), so the row is found by its title.
+    private func findSentRow(in app: XCUIApplication, titled title: String) -> XCUIElement {
+        app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "shared-list-sent-row", title))
+            .firstMatch
     }
 
     private func openSharedSegment(in app: XCUIApplication) {
