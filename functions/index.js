@@ -551,7 +551,8 @@ exports.claimUsername = onCall({ region: REGION, enforceAppCheck: true }, async 
     db,
     user: { uid: request.auth?.uid },
     username: request.data?.username,
-    email: request.data?.email || request.auth?.token?.email || "",
+    // The ID token's email is the one Auth has, so it wins over the client's copy (#262).
+    email: request.auth?.token?.email || request.data?.email || "",
     isAnonymous: typeof request.data?.isAnonymous === "boolean"
       ? request.data.isAnonymous
       : signInProvider === "anonymous",
@@ -579,6 +580,9 @@ exports.resolveUsername = onCall({ region: REGION, enforceAppCheck: true }, asyn
   return resolveUsername({
     db,
     username: request.data?.username,
+    // The current Auth email, not the registry copy, which is stale after "change email" (#262).
+    getAuthEmail: async (uid) => (await admin.auth().getUser(uid)).email,
+    logger,
   });
 });
 
