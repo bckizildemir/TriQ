@@ -67,10 +67,27 @@ struct SentShareStatusTests {
 /// Disable, regenerate and revoke each ask first; the menu enables them under the same rules the
 /// server applies.
 struct OwnedShareLinkActionTests {
-    @Test func everyLinkActionHasAConfirmation() {
-        // The three actions are the whole set: a new case must decide its own confirmation.
-        #expect(OwnedShareLinkAction.allCases == [.disable, .regenerate, .revoke])
-        #expect(Set(OwnedShareLinkAction.allCases.map(\.id)).count == 3)
+    @Test(arguments: OwnedShareLinkAction.allCases)
+    func everyLinkActionHasItsOwnConfirmationText(action: OwnedShareLinkAction) {
+        for resource in [action.confirmationTitle, action.confirmationMessage, action.confirmationActionTitle] {
+            let key = "\(resource.key)"
+            let text = String(localized: resource)
+
+            #expect(!text.isEmpty)
+            // A symbol key missing from the catalog resolves to itself. (The action title is an English
+            // key that may equal its English text, so only symbol keys can be checked this way.)
+            if key.hasPrefix("listShare.") {
+                #expect(text != key, "\(key) is not in the catalog")
+            }
+        }
+    }
+
+    @Test func confirmationsDifferPerAction() {
+        let titles = OwnedShareLinkAction.allCases.map { "\($0.confirmationTitle.key)" }
+        let messages = OwnedShareLinkAction.allCases.map { "\($0.confirmationMessage.key)" }
+
+        #expect(Set(titles).count == OwnedShareLinkAction.allCases.count)
+        #expect(Set(messages).count == OwnedShareLinkAction.allCases.count)
     }
 
     @Test func revokeAndRegenerateAreDestructiveDisableIsNot() {

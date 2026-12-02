@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+@testable import TTB
 
 /// Question list sharing was English-only for Turkish users: 38 catalog keys had no text at all, and
 /// several strings were typed as `String` and never reached the catalog. Nothing in the app fails
@@ -53,25 +54,12 @@ struct ListSharingCatalogTests {
     private static let symbolKeys = [
         "listShare.badge.open",
         "listShare.badge.replied",
-        "listShare.badge.awaiting",
-        "listShare.badge.compare",
-        "listShare.badge.linkOff",
-        "listShare.badge.revoked",
-        "listShare.status.active",
-        "listShare.status.disabled",
-        "listShare.status.revoked",
         "listShare.scope.lists",
         "listShare.scope.shared",
         "listShare.column.you",
         "listShare.fallback.sentShare",
         "listShare.fallback.senderName",
         "listShare.sheet.shareButton",
-        "listShare.disable.confirmTitle",
-        "listShare.disable.confirmMessage",
-        "listShare.regenerate.confirmTitle",
-        "listShare.regenerate.confirmMessage",
-        "listShare.revoke.confirmTitle",
-        "listShare.revoke.confirmMessage",
         "listShare.waiting.title",
         "listShare.waiting.body",
         "listShare.error.invalidResponse",
@@ -87,7 +75,18 @@ struct ListSharingCatalogTests {
         #"%@ shared "%@" with %lld questions on TriQ."#
     ]
 
-    @Test(arguments: literalKeys + symbolKeys, ["en", "tr"])
+    /// Read from the types that own them, so a new status or link action cannot ship without text.
+    private static let derivedKeys: [String] = {
+        let statusKeys = SentShareStatus.allCases.flatMap { [$0.badgeTitle, $0.linkStatusTitle] }
+        let actionKeys = OwnedShareLinkAction.allCases.flatMap {
+            [$0.confirmationTitle, $0.confirmationMessage, $0.confirmationActionTitle]
+        }
+        return (statusKeys + actionKeys).map { "\($0.key)" }
+    }()
+
+    private static let allKeys = Array(Set(literalKeys + symbolKeys + derivedKeys)).sorted()
+
+    @Test(arguments: allKeys, ["en", "tr"])
     func listSharingKeyHasTextInEveryLanguage(key: String, language: String) throws {
         let strings = try #require(try catalog()["strings"] as? [String: Any])
         let entry = try #require(strings[key] as? [String: Any], "\(key) is not in Localizable.xcstrings")
@@ -105,7 +104,7 @@ struct ListSharingCatalogTests {
         for language in ["en", "tr"] {
             let localization = try #require(localizations[language] as? [String: Any])
             let value = try #require((localization["stringUnit"] as? [String: Any])?["value"] as? String)
-            let marker = language == "en" ? "stop working" : "çalışmaz"
+            let marker = language == "en" ? "stop working" : "artık çalışmaz"
             #expect(value.contains(marker), "\(language) delete message does not mention shared links: \(value)")
         }
     }

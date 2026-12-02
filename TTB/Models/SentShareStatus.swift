@@ -5,7 +5,7 @@ import Foundation
 ///
 /// The order of the checks is the meaning: a revoked share is dead whatever its link flag says, and a
 /// switched-off link is shown before anyone is counted.
-enum SentShareStatus: Equatable {
+enum SentShareStatus: CaseIterable, Equatable {
     case revoked
     case linkOff
     case awaiting

@@ -95,9 +95,10 @@ final class QuestionListShareTests: XCTestCase {
             code: 0,
             userInfo: [NSLocalizedDescriptionKey: "Owners cannot accept their own share link."]
         )
+        // Expected texts come from the catalog, so the test holds in any run language.
         XCTAssertEqual(
             QuestionListShareService.userFacingMessage(for: ownLinkError),
-            "You cannot accept your own shared list link."
+            String(localized: "listShare.error.ownLink")
         )
 
         let disabledLinkError = NSError(
@@ -107,13 +108,13 @@ final class QuestionListShareTests: XCTestCase {
         )
         XCTAssertEqual(
             QuestionListShareService.userFacingMessage(for: disabledLinkError),
-            "This shared list link is no longer accepting recipients."
+            String(localized: "listShare.error.noLongerAccepting")
         )
 
         let networkError = URLError(.notConnectedToInternet)
         XCTAssertEqual(
             QuestionListShareService.userFacingMessage(for: networkError),
-            "The shared list could not be reached. Check your connection and try again."
+            String(localized: "listShare.error.network")
         )
     }
 
@@ -204,9 +205,15 @@ final class QuestionListShareTests: XCTestCase {
             url: url
         )
 
+        // The sentence is looked up from the catalog, so the expected one is too: the test holds in
+        // any run language. The link stays on its own last line.
+        let handle = "@Berke"
+        let listName = "Friends"
+        let questionCount = 3
+        let sentence = String(localized: "\(handle) shared \"\(listName)\" with \(questionCount) questions on TriQ.")
         XCTAssertEqual(
             payload.text,
-            "@Berke shared \"Friends\" with 3 questions on TriQ.\nhttps://triq.web.app/share/lists/share-code"
+            "\(sentence)\nhttps://triq.web.app/share/lists/share-code"
         )
         XCTAssertEqual(payload.url, url)
     }

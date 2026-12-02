@@ -1,4 +1,4 @@
-import SwiftUI
+import Foundation
 
 /// A change the sender can make to a share's link. Each one reaches people who already hold the
 /// link, so each one is confirmed first, the same way the receiver's "Remove shared list" is.
@@ -30,7 +30,7 @@ enum OwnedShareLinkAction: String, Identifiable, CaseIterable {
         }
     }
 
-    var confirmationTitle: LocalizedStringKey {
+    var confirmationTitle: LocalizedStringResource {
         switch self {
         case .disable:
             "listShare.disable.confirmTitle"
@@ -42,7 +42,7 @@ enum OwnedShareLinkAction: String, Identifiable, CaseIterable {
     }
 
     /// One line on what happens to the people who have the link.
-    var confirmationMessage: LocalizedStringKey {
+    var confirmationMessage: LocalizedStringResource {
         switch self {
         case .disable:
             "listShare.disable.confirmMessage"
@@ -54,7 +54,7 @@ enum OwnedShareLinkAction: String, Identifiable, CaseIterable {
     }
 
     /// The same words as the menu item that opened the confirmation.
-    var confirmationActionTitle: LocalizedStringKey {
+    var confirmationActionTitle: LocalizedStringResource {
         switch self {
         case .disable:
             "Disable Link"
