@@ -19,13 +19,13 @@ actor QuestionListShareService {
         var errorDescription: String? {
             switch self {
             case .invalidResponse:
-                return "Question list share returned an invalid response."
+                return String(localized: "listShare.error.invalidResponse")
             case .missingUser:
-                return "You need a permanent account to use shared question lists."
+                return String(localized: "listShare.error.missingUser")
             case .ownerCannotAccept:
-                return "Owners cannot accept their own share link."
+                return String(localized: "listShare.error.ownerCannotAccept")
             case .shareNotAcceptingRecipients:
-                return "This share link is not accepting recipients."
+                return String(localized: "listShare.error.notAccepting")
             case .localShareUnavailable:
                 return "Local shared list fixture is unavailable."
             }
@@ -49,7 +49,7 @@ actor QuestionListShareService {
         .lowercased()
 
         if searchableMessage.contains("owners cannot accept") {
-            return "You cannot accept your own shared list link."
+            return String(localized: "listShare.error.ownLink")
         }
 
         if searchableMessage.contains("local shared list fixture is unavailable") {
@@ -59,18 +59,18 @@ actor QuestionListShareService {
         if searchableMessage.contains("permanent account")
             || searchableMessage.contains("permission-denied")
             || searchableMessage.contains("permission denied") {
-            return "Sign in with a permanent account to accept shared question lists."
+            return String(localized: "Sign in with a permanent account to accept shared question lists.")
         }
 
         if searchableMessage.contains("authentication is required")
             || searchableMessage.contains("unauthenticated") {
-            return "Sign in to accept this shared list."
+            return String(localized: "listShare.error.signIn")
         }
 
         if searchableMessage.contains("recipient limit")
             || searchableMessage.contains("resource-exhausted")
             || searchableMessage.contains("resource exhausted") {
-            return "This shared list has reached its recipient limit."
+            return String(localized: "listShare.error.limit")
         }
 
         if searchableMessage.contains("not accepting recipients")
@@ -78,11 +78,11 @@ actor QuestionListShareService {
             || searchableMessage.contains("not found")
             || searchableMessage.contains("failed-precondition")
             || searchableMessage.contains("failed precondition") {
-            return "This shared list link is no longer accepting recipients."
+            return String(localized: "listShare.error.noLongerAccepting")
         }
 
         if nsError.domain == NSURLErrorDomain {
-            return "The shared list could not be reached. Check your connection and try again."
+            return String(localized: "listShare.error.network")
         }
 
         return error.localizedDescription
