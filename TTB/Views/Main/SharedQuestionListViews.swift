@@ -733,6 +733,7 @@ struct OwnedQuestionListShareDetailView: View {
                 ShareLink(
                     item: url,
                     subject: Text(share.listName),
+                    // The message is the sentence only: `item` is the link, shown by the sheet itself.
                     message: Text(
                         QuestionListShareActivityPayload.make(
                             senderDisplayName: share.ownerDisplayName,
