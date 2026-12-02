@@ -1,885 +1,334 @@
 <!doctype html>
 <html lang="tr">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>TriQ - Uc cevaplik kisisel arsiv</title>
-    <meta
-      name="description"
-      content="TriQ, her soruya uc kisa cevap vererek kendine ait sade bir kisisel arsiv olusturdugun mobil uygulama."
-    >
-    <meta property="og:title" content="TriQ">
-    <meta
-      property="og:description"
-      content="Uc kisa cevap. Tek sade arsiv. TriQ ile gunluk sorulara cevap ver, favorilerini biriktir, zamanla kendine geri don."
-    >
-    <meta property="og:type" content="website">
-    <meta property="og:image" content="/assets/launch-logo.png">
-    <meta name="theme-color" content="#F7F1E8" media="(prefers-color-scheme: light)">
-    <meta name="theme-color" content="#050506" media="(prefers-color-scheme: dark)">
-    <link rel="icon" href="/assets/launch-logo.png">
-    <script>
-      (() => {
-        try {
-          const storedTheme = localStorage.getItem("ttb-theme");
-          const systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-          document.documentElement.dataset.theme = storedTheme || (systemDark ? "dark" : "light");
-        } catch {
-          document.documentElement.dataset.theme = "light";
-        }
-      })();
-    </script>
-    <style>
-      :root {
-        color-scheme: light;
-        --page: #f7f1e8;
-        --page-soft: #fffaf2;
-        --surface: #ffffff;
-        --surface-muted: #f1e8dc;
-        --ink: #202124;
-        --muted: #67625b;
-        --line: #ded4c6;
-        --accent: #0a84ff;
-        --accent-2: #db35f5;
-        --shadow: 0 28px 80px rgb(37 29 18 / 0.16);
-        --screen-shadow: 0 32px 90px rgb(25 18 10 / 0.18);
-      }
-
-      html[data-theme="dark"] {
-        color-scheme: dark;
-        --page: #050506;
-        --page-soft: #101113;
-        --surface: #17181a;
-        --surface-muted: #202124;
-        --ink: #f5f5f7;
-        --muted: #a7a299;
-        --line: #303033;
-        --accent: #1495ff;
-        --accent-2: #df3cff;
-        --shadow: 0 28px 90px rgb(0 0 0 / 0.5);
-        --screen-shadow: 0 32px 100px rgb(0 0 0 / 0.54);
-      }
-
-      * {
-        box-sizing: border-box;
-      }
-
-      html {
-        scroll-behavior: smooth;
-      }
-
-      body {
-        margin: 0;
-        min-height: 100vh;
-        overflow-x: hidden;
-        background: var(--page);
-        color: var(--ink);
-        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-        font-size: 1rem;
-        letter-spacing: 0;
-      }
-
-      a {
-        color: inherit;
-      }
-
-      img {
-        display: block;
-        max-width: 100%;
-      }
-
-      figure {
-        margin: 0;
-      }
-
-      .shell {
-        width: min(1160px, calc(100% - 32px));
-        margin: 0 auto;
-      }
-
-      .site-header {
-        position: sticky;
-        top: 0;
-        z-index: 10;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 16px;
-        padding: 14px 0;
-        background: color-mix(in srgb, var(--page) 88%, transparent);
-        backdrop-filter: blur(20px);
-      }
-
-      .brand {
-        display: inline-flex;
-        align-items: center;
-        gap: 10px;
-        min-height: 44px;
-        color: var(--ink);
-        text-decoration: none;
-        font-weight: 800;
-        font-size: 1.05rem;
-      }
-
-      .brand img {
-        width: 36px;
-        height: 36px;
-        border-radius: 8px;
-      }
-
-      .header-actions {
-        display: inline-flex;
-        align-items: center;
-        gap: 10px;
-      }
-
-      .nav-links {
-        display: none;
-        align-items: center;
-        gap: 18px;
-        color: var(--muted);
-        font-size: 0.95rem;
-      }
-
-      .nav-links a {
-        display: inline-flex;
-        align-items: center;
-        min-height: 44px;
-        text-decoration: none;
-      }
-
-      .theme-toggle {
-        display: inline-grid;
-        place-items: center;
-        width: 44px;
-        height: 44px;
-        border: 1px solid var(--line);
-        border-radius: 999px;
-        background: color-mix(in srgb, var(--surface) 78%, transparent);
-        color: var(--ink);
-        cursor: pointer;
-        box-shadow: 0 10px 30px rgb(0 0 0 / 0.06);
-      }
-
-      .theme-toggle svg {
-        width: 19px;
-        height: 19px;
-      }
-
-      .theme-icon-dark,
-      html[data-theme="dark"] .theme-icon-light {
-        display: none;
-      }
-
-      html[data-theme="dark"] .theme-icon-dark {
-        display: block;
-      }
-
-      .hero {
-        display: grid;
-        grid-template-columns: 1fr;
-        gap: 34px;
-        align-items: center;
-        padding: 22px 0 62px;
-      }
-
-      .hero-copy {
-        max-width: 660px;
-      }
-
-      .eyebrow {
-        margin: 0 0 14px;
-        color: var(--accent);
-        font-size: 0.9rem;
-        font-weight: 800;
-      }
-
-      h1 {
-        margin: 0;
-        max-width: 10ch;
-        font-size: clamp(3.6rem, 17vw, 7.5rem);
-        line-height: 0.92;
-        font-weight: 900;
-        letter-spacing: 0;
-      }
-
-      .lead {
-        margin: 22px 0 0;
-        max-width: 37rem;
-        color: var(--muted);
-        font-size: clamp(1.12rem, 4.5vw, 1.38rem);
-        line-height: 1.45;
-      }
-
-      .hero-links {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 12px;
-        margin-top: 30px;
-      }
-
-      .button {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 10px;
-        min-height: 48px;
-        padding: 0 18px;
-        border: 1px solid var(--ink);
-        border-radius: 10px;
-        background: transparent;
-        color: var(--ink);
-        text-decoration: none;
-        font-weight: 760;
-        text-align: center;
-      }
-
-      .button.primary {
-        border-color: var(--accent);
-        background: var(--accent);
-        color: #ffffff;
-      }
-
-      .button[aria-disabled="true"] {
-        border-color: color-mix(in srgb, var(--ink) 18%, transparent);
-        color: color-mix(in srgb, var(--ink) 48%, transparent);
-        cursor: not-allowed;
-      }
-
-      .hero-showcase {
-        display: flex;
-        justify-content: center;
-        min-height: 660px;
-      }
-
-      .phone-frame {
-        width: min(390px, 100%);
-        aspect-ratio: 916 / 1744;
-        border-radius: 52px;
-        overflow: hidden;
-        background: #000000;
-        box-shadow: var(--screen-shadow);
-      }
-
-      .phone-frame img,
-      .screenshot-frame img {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-      }
-
-      section {
-        padding: 58px 0;
-        border-top: 1px solid var(--line);
-      }
-
-      .section-heading {
-        max-width: 720px;
-        margin-bottom: 28px;
-      }
-
-      .section-heading h2 {
-        margin: 0;
-        font-size: clamp(2rem, 9vw, 3.15rem);
-        line-height: 1;
-        letter-spacing: 0;
-      }
-
-      .section-heading p {
-        margin: 14px 0 0;
-        color: var(--muted);
-        line-height: 1.55;
-      }
-
-      .feature-grid,
-      .proof-grid,
-      .faq-grid {
-        display: grid;
-        grid-template-columns: 1fr;
-        gap: 20px;
-      }
-
-      .feature-card {
-        min-width: 0;
-      }
-
-      .screenshot-stage {
-        display: grid;
-        place-items: center;
-        min-height: 560px;
-        padding: 22px;
-        border: 1px solid var(--line);
-        border-radius: 10px;
-        background:
-          radial-gradient(circle at 50% 10%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 38%),
-          color-mix(in srgb, var(--surface) 56%, transparent);
-      }
-
-      .screenshot-frame {
-        width: min(284px, 100%);
-        aspect-ratio: 916 / 1744;
-        overflow: hidden;
-        border-radius: 39px;
-        background: #000000;
-        box-shadow: var(--shadow);
-      }
-
-      .feature-card h3,
-      .proof h3,
-      .faq h3 {
-        margin: 16px 0 8px;
-        font-size: 1.12rem;
-      }
-
-      .feature-card p,
-      .proof p,
-      .faq p {
-        margin: 0;
-        color: var(--muted);
-        line-height: 1.55;
-      }
-
-      .proof,
-      .faq,
-      .download-band {
-        padding: 18px;
-        border: 1px solid var(--line);
-        border-radius: 10px;
-        background: color-mix(in srgb, var(--surface) 56%, transparent);
-      }
-
-      .proof h3,
-      .faq h3 {
-        margin-top: 0;
-      }
-
-      .download-band {
-        display: grid;
-        grid-template-columns: 1fr;
-        gap: 22px;
-        align-items: center;
-      }
-
-      .download-band h2 {
-        margin: 0 0 10px;
-        font-size: clamp(1.8rem, 7vw, 2.8rem);
-        line-height: 1.05;
-      }
-
-      .download-band p {
-        margin: 0;
-        color: var(--muted);
-        line-height: 1.55;
-      }
-
-      .download-actions {
-        display: grid;
-        grid-template-columns: 1fr;
-        gap: 12px;
-        width: min(100%, 460px);
-      }
-
-      .store-actions {
-        display: grid;
-        grid-template-columns: 1fr;
-        gap: 12px;
-      }
-
-      .store-action {
-        display: grid;
-        gap: 6px;
-        justify-items: center;
-        min-width: 0;
-      }
-
-      .app-store-badge {
-        width: auto;
-        height: 40px;
-      }
-
-      .store-note {
-        color: var(--muted);
-        font-size: 0.78rem;
-        font-weight: 760;
-      }
-
-      .google-play-badge {
-        width: auto;
-        height: 40px;
-      }
-
-      .site-footer {
-        display: grid;
-        grid-template-columns: 1fr;
-        gap: 16px;
-        padding: 28px 0 40px;
-        color: var(--muted);
-        font-size: 0.9rem;
-      }
-
-      .footer-links {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 12px 18px;
-      }
-
-      .footer-links a {
-        display: inline-flex;
-        align-items: center;
-        min-height: 44px;
-      }
-
-      @media (min-width: 520px) {
-        .store-actions {
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-      }
-
-      @media (min-width: 768px) {
-        .nav-links {
-          display: flex;
-        }
-
-        .hero {
-          grid-template-columns: minmax(0, 1.02fr) minmax(330px, 0.98fr);
-          gap: 44px;
-          padding: 34px 0 74px;
-        }
-
-        h1 {
-          font-size: clamp(4.8rem, 8vw, 7.5rem);
-        }
-
-        .feature-grid {
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 26px;
-        }
-
-        .proof-grid,
-        .faq-grid {
-          grid-template-columns: repeat(3, 1fr);
-          gap: 22px;
-        }
-
-        .download-band {
-          grid-template-columns: 1fr auto;
-          padding: 26px;
-        }
-
-        .site-footer {
-          grid-template-columns: 1fr auto;
-          align-items: center;
-        }
-      }
-
-      @media (min-width: 1120px) {
-        .hero {
-          gap: 54px;
-        }
-
-        .hero-showcase {
-          min-height: 760px;
-        }
-
-        .phone-frame {
-          width: 410px;
-        }
-
-        .feature-grid {
-          grid-template-columns: repeat(4, minmax(0, 1fr));
-          gap: 26px;
-        }
-
-        .screenshot-stage {
-          min-height: 520px;
-          padding: 20px;
-        }
-
-        .screenshot-frame {
-          width: min(245px, 100%);
-        }
-      }
-
-      @media (max-width: 390px) {
-        .shell {
-          width: min(100% - 24px, 1160px);
-        }
-
-        .hero-showcase {
-          min-height: 610px;
-        }
-      }
-    </style>
-  </head>
-  <body>
-    <header class="site-header shell">
-      <a class="brand" href="/" aria-label="TriQ ana sayfa" data-i18n-attr="aria-label:brandLabel">
-        <img src="/assets/launch-logo.png" alt="">
-        <span>TriQ</span>
-      </a>
-      <div class="header-actions">
-        <nav class="nav-links" aria-label="Sayfa bolumleri" data-i18n-attr="aria-label:navLabel">
-          <a href="#features" data-i18n="navFeatures">Ozellikler</a>
-          <a href="#download" data-i18n="navDownload">Betaya katil</a>
-          <a href="#faq" data-i18n="navFaq">SSS</a>
-        </nav>
-        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Koyu moda gec" data-i18n-attr="aria-label:themeToggleLabel">
-          <svg class="theme-icon-light" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M12 4V2M12 22v-2M4 12H2M22 12h-2M5.64 5.64 4.22 4.22M19.78 19.78l-1.42-1.42M18.36 5.64l1.42-1.42M4.22 19.78l1.42-1.42" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-            <circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="2"/>
-          </svg>
-          <svg class="theme-icon-dark" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M20.5 14.3A7.6 7.6 0 0 1 9.7 3.5 8.6 8.6 0 1 0 20.5 14.3Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
-          </svg>
-        </button>
-      </div>
-    </header>
-
-    <main>
-      <div class="shell hero">
-        <div class="hero-copy">
-          <p class="eyebrow" data-i18n="heroEyebrow">Sade gunluk cevap alani</p>
-          <h1>TriQ</h1>
-          <p class="lead" data-i18n="heroLead">
-            Hayatini uc kisa cevapla yakala, favorilerini biriktir ve zamanla kendine ait sade bir arsiv olustur.
-          </p>
-        </div>
-
-        <div class="hero-showcase" aria-label="TriQ uygulama ana ekran goruntusu" data-i18n-attr="aria-label:heroScreenshotLabel">
-          <figure class="phone-frame">
-            <img src="/assets/screens/home.png" alt="TriQ ana ekraninda gunluk sorular" data-i18n-attr="alt:screenHomeAlt" fetchpriority="high">
-          </figure>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TriQ - Üç cevaplık kişisel arşiv</title>
+<meta name="description" content="TriQ, her soruya üç kısa cevap vererek kendine ait sade bir kişisel arşiv oluşturduğun mobil uygulama.">
+<link rel="canonical" href="https://triq.web.app/">
+<meta property="og:site_name" content="TriQ">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://triq.web.app/">
+<meta property="og:title" content="TriQ">
+<meta property="og:description" content="TriQ, her soruya üç kısa cevap vererek kendine ait sade bir kişisel arşiv oluşturduğun mobil uygulama.">
+<meta property="og:image" content="https://triq.web.app/assets/launch-logo.png">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#f6f3ec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16181c" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/assets/launch-logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;800;900&amp;display=swap" rel="stylesheet">
+<script>
+  (() => {
+    const root = document.documentElement;
+    root.classList.add("js");
+    try {
+      const stored = localStorage.getItem("triq-theme");
+      root.dataset.theme = stored || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    } catch (e) { root.dataset.theme = "light"; }
+  })();
+</script>
+<link rel="stylesheet" href="/assets/site.css">
+<style>
+  /* hero */
+  .hero { max-width: 640px; margin: 0 auto; padding: 30px 0 8px; text-align: center; }
+  .eyebrow { margin: 0 0 10px; font-weight: 800; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: var(--blue); }
+  h1 { margin: 0 0 14px; font-weight: 900; font-size: clamp(36px, 7vw, 60px); line-height: 1.04; letter-spacing: -.025em; text-wrap: balance; }
+  h1 em { font-style: normal; color: var(--blue); }
+  .lead { margin: 0 auto 24px; max-width: 30em; color: var(--muted); font-size: 19px; }
+  .hero-cta { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; }
+
+  /* the stack of example cards: static, three cards, slightly rotated and offset */
+  .stk-wrap { max-width: 540px; margin: 0 auto; padding: 128px 10px 0; }
+  .stk { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .qc {
+    grid-area: 1 / 1; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 30px; padding: 22px 20px 22px;
+    box-shadow: 0 1px 0 rgba(0, 0, 0, .03), 0 22px 40px -28px rgba(40, 30, 15, .4); transform: translateY(var(--y)) rotate(var(--r));
+  }
+  :root[data-theme="dark"] .qc { box-shadow: 0 1px 0 rgba(255, 255, 255, .04), 0 22px 40px -26px rgba(0, 0, 0, .7); }
+  .qc[data-p="0"] { --y: 0px; --r: -1.2deg; z-index: 3; }
+  .qc[data-p="1"] { --y: -52px; --r: 3deg; z-index: 2; }
+  .qc[data-p="2"] { --y: -104px; --r: -4deg; z-index: 1; }
+  .qc[data-p="1"] > *, .qc[data-p="2"] > * { opacity: 0; }   /* back cards stay plain sheets */
+  .qc .tag { margin: 0 0 6px; font-size: 13px; font-weight: 800; color: var(--muted); }
+  .qc .dq { margin: 0 0 16px; font-weight: 900; font-size: 25px; line-height: 1.2; }
+  .fr { display: flex; align-items: center; gap: 12px; margin-bottom: 9px; padding: 6px 14px 6px 8px; background: var(--field); border-radius: 18px; }
+  .fr:last-child { margin-bottom: 0; }
+  .fr .num { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--blue); color: var(--on-accent); font-weight: 900; }
+  .fr .ans { padding: 10px 0; font-size: 17px; font-weight: 600; }
+
+  /* sections */
+  .sec { padding: 64px 0 10px; }
+  .sec:first-of-type { padding-top: 56px; }
+  h2.h { margin: 0 0 22px; font-weight: 900; font-size: clamp(28px, 4.2vw, 38px); line-height: 1.1; letter-spacing: -.02em; text-wrap: balance; }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .steps li { padding: 22px; background: var(--card); border: 1px solid var(--line); border-radius: 24px; }
+  .steps b { color: var(--blue); font-size: 14px; letter-spacing: .08em; }
+  .steps h3 { margin: 6px 0 4px; font-size: 21px; font-weight: 900; }
+  .steps p { margin: 0; color: var(--muted); font-size: 16px; }
+
+  .share { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); gap: 56px; align-items: center; }
+  .share .eyebrow { margin-bottom: 10px; }
+  .share h2.h { font-size: clamp(32px, 4.8vw, 46px); margin-bottom: 14px; }
+  .share .lead2 { margin: 0 0 8px; max-width: 32em; color: var(--muted); font-size: 19px; }
+  .share ol { display: grid; gap: 16px; margin: 24px 0 0; padding: 0; list-style: none; }
+  .share li { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 14px; align-items: start; }
+  .share li b { display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--line); border-radius: 50%; background: var(--field); color: var(--blue); font-weight: 900; font-size: 15px; }
+  .share li h3 { margin: 4px 0 2px; font-size: 18px; font-weight: 900; line-height: 1.25; }
+  .share li p { margin: 0; color: var(--muted); font-size: 16px; line-height: 1.5; }
+  .share .note { margin: 26px 0 0; padding: 2px 0 2px 16px; border-left: 3px solid var(--blue); color: var(--muted); font-size: 15.5px; line-height: 1.5; }
+  .share .vis { justify-self: center; width: min(270px, 100%); }
+
+  .phone { overflow: hidden; border: 7px solid var(--frame); border-radius: 34px; background: #f2f2f7; box-shadow: 0 30px 60px -28px rgba(0, 0, 0, .45); }
+  .phone img { width: 100%; height: auto; aspect-ratio: 585 / 1266; object-fit: cover; }
+
+  .band { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: center; padding: 24px 28px; background: var(--card); border: 1px solid var(--line); border-radius: 24px; }
+  .band h2, .band h3 { margin: 0 0 4px; font-size: 22px; font-weight: 900; }
+  .band p { margin: 0; max-width: 40em; color: var(--muted); font-size: 16px; }
+  .seg { display: inline-flex; padding: 4px; background: var(--field); border: 1px solid var(--line); border-radius: 999px; font-weight: 800; font-size: 14px; }
+  .seg span { padding: 7px 16px; border-radius: 999px; color: var(--muted); }
+  .seg span:first-child { background: var(--blue); color: var(--on-accent); }
+
+  .shots { display: grid; grid-template-columns: repeat(3, minmax(0, 230px)); gap: 24px; justify-content: center; margin: 0; padding: 0; list-style: none; }
+  .shots figure { margin: 0; }
+  .shots figcaption { margin-top: 12px; text-align: center; color: var(--muted); font-size: 15px; }
+
+  dl.feats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px 36px; margin: 0; text-align: left; }
+  dl.feats dt { margin-bottom: 4px; font-weight: 900; font-size: 19px; }
+  dl.feats dt::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 9px; border-radius: 50%; background: var(--blue); }
+  dl.feats dd { margin: 0; color: var(--muted); font-size: 16px; }
+
+  .beta { padding-bottom: 8px; }
+
+  @media (max-width: 860px) {
+    .steps, dl.feats { grid-template-columns: 1fr; }
+    .share { grid-template-columns: 1fr; gap: 34px; }
+    .share .vis { width: min(250px, 72vw); }
+    .band { grid-template-columns: 1fr; padding: 22px; }
+    .shots { grid-template-columns: repeat(3, 58vw); justify-content: start; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 8px; }
+    .shots figure { scroll-snap-align: center; }
+  }
+  @media (max-width: 420px) {
+    .stk-wrap { padding-left: 4px; padding-right: 4px; }
+    .qc .dq { font-size: 22px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="TriQ ana sayfa" data-ia="aria-label:brand_label"><img src="/assets/launch-logo.png" alt="" width="38" height="38">TriQ</a>
+    <div class="header-actions">
+      <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme">
+        <svg class="theme-icon-light" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4V2M12 22v-2M4 12H2M22 12h-2M5.64 5.64 4.22 4.22M19.78 19.78l-1.42-1.42M18.36 5.64l1.42-1.42M4.22 19.78l1.42-1.42" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="2"/></svg>
+        <svg class="theme-icon-dark" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20.5 14.3A7.6 7.6 0 0 1 9.7 3.5 8.6 8.6 0 1 0 20.5 14.3Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+      <a class="btn small" href="#beta" data-i="join">Betaya katıl</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <p class="eyebrow rv" data-i="tag">Üç cevaplık sorular</p>
+      <h1 class="rv" style="--d:50ms" data-i="h1" data-html>Her soruya <em>üç</em> cevap.</h1>
+      <p class="lead rv" style="--d:100ms" data-i="lead">TriQ küçük, kişisel bir arşiv. Üç cevap ver, önemli olanı sakla, sonra kendine geri dön.</p>
+      <div class="hero-cta rv" style="--d:140ms"><a class="btn primary" href="mailto:bckizildemir@icloud.com?subject=TTB%20TestFlight%20Beta&amp;body=Hi%2C%20I%20would%20like%20to%20join%20the%20TTB%20TestFlight%20beta." data-i="cta">TestFlight beta iste</a></div>
+      <div class="stk-wrap rv" style="--d:180ms">
+        <div class="stk" role="img" aria-label="Örnek bir soru kartı: Hatırlamak istediğin 3 şey nedir? 1. eve yürüyüş, 2. uzun bir telefon, 3. yağmur kokusu." data-ia="aria-label:stk_alt">
+          <div class="qc" data-p="0" aria-hidden="true">
+            <p class="tag" data-i="today">Günün Sorusu</p>
+            <h2 class="dq" data-i="q_c">Hatırlamak istediğin 3 şey nedir?</h2>
+            <div class="fr"><span class="num">1</span><span class="ans" data-i="a_c1">eve yürüyüş</span></div>
+            <div class="fr"><span class="num">2</span><span class="ans" data-i="a_c2">uzun bir telefon</span></div>
+            <div class="fr"><span class="num">3</span><span class="ans" data-i="a_c3">yağmur kokusu</span></div>
+          </div>
+          <div class="qc" data-p="1" aria-hidden="true">
+            <p class="tag" data-i="today">Günün Sorusu</p>
+            <h2 class="dq" data-i="q_a">Dışarı çıkmayı keyifli yapan 3 şey nedir?</h2>
+            <div class="fr"><span class="num">1</span><span class="ans" data-i="a_a1">iyi bir arkadaş</span></div>
+            <div class="fr"><span class="num">2</span><span class="ans" data-i="a_a2">değişebilen bir plan</span></div>
+            <div class="fr"><span class="num">3</span><span class="ans" data-i="a_a3">temiz hava</span></div>
+          </div>
+          <div class="qc" data-p="2" aria-hidden="true"></div>
         </div>
       </div>
+    </section>
 
-      <section id="features">
-        <div class="shell">
-          <div class="section-heading">
-            <h2 data-i18n="featuresTitle">Kesfet, favorile ve TriQ'yi kendin yap.</h2>
-            <p data-i18n="featuresIntro">
-              Gunluk sorulara cevap ver, sevdiklerini sakla, cevap arsivini buyut ve rozetlerle kendi ritmini takip et.
-            </p>
-          </div>
+    <section class="sec" id="how"><h2 class="h rv" data-i="how_h">Nasıl çalışır</h2>
+      <ol class="steps">
+        <li class="rv"><b>01</b><h3 data-i="s1_t">Bir soru seç</h3><p data-i="s1_d">Her gün yeni bir soru var, kategorilerde de seçecek daha çoğu.</p></li>
+        <li class="rv" style="--d:70ms"><b>02</b><h3 data-i="s2_t">Üç cevap ver</h3><p data-i="s2_d">Üç kısa cevap yaz, hızlı bir öneri al ya da Görsel Bul ile bir görsel ekle.</p></li>
+        <li class="rv" style="--d:140ms"><b>03</b><h3 data-i="s3_t">Sakla</h3><p data-i="s3_d">Favorilerini yıldızla, soruları paylaşabileceğin listelerde topla, rozetlerin ve istatistiklerin büyüsün.</p></li>
+      </ol>
+    </section>
 
-          <div class="feature-grid">
-            <article class="feature-card">
-              <div class="screenshot-stage">
-                <figure class="screenshot-frame">
-                  <img src="/assets/screens/home.png" alt="TriQ ana ekraninda gunluk sorular" data-i18n-attr="alt:screenHomeAlt" loading="lazy">
-                </figure>
-              </div>
-              <h3 data-i18n="screenHomeTitle">Ana ekran</h3>
-              <p data-i18n="screenHomeBody">Gunluk ve kategori bazli sorular tek akista gorunur.</p>
-            </article>
-
-            <article class="feature-card">
-              <div class="screenshot-stage">
-                <figure class="screenshot-frame">
-                  <img src="/assets/screens/question-detail.png" alt="TriQ soru detayi ve cevap giris alanlari" data-i18n-attr="alt:screenDetailAlt" loading="lazy">
-                </figure>
-              </div>
-              <h3 data-i18n="screenDetailTitle">Soru detayi</h3>
-              <p data-i18n="screenDetailBody">Uc cevaplik alan, hizli oneriler, paylasim ve favori kontrolleri bir aradadir.</p>
-            </article>
-
-            <article class="feature-card">
-              <div class="screenshot-stage">
-                <figure class="screenshot-frame">
-                  <img src="/assets/screens/answers.png" alt="TriQ cevap arsivi ekraninda kayitli cevaplar" data-i18n-attr="alt:screenAnswersAlt" loading="lazy">
-                </figure>
-              </div>
-              <h3 data-i18n="screenAnswersTitle">Cevap arsivi</h3>
-              <p data-i18n="screenAnswersBody">Eski cevaplarin ve gorsellerin tek yerde saklanir.</p>
-            </article>
-
-            <article class="feature-card">
-              <div class="screenshot-stage">
-                <figure class="screenshot-frame">
-                  <img src="/assets/screens/favs.png" alt="TriQ favoriler ekraninda yildizlanan sorular" data-i18n-attr="alt:screenFavsAlt" loading="lazy">
-                </figure>
-              </div>
-              <h3 data-i18n="screenFavsTitle">Favoriler</h3>
-              <p data-i18n="screenFavsBody">Geri donmek istedigin sorular yildizlanmis bir listede kalir.</p>
-            </article>
-
-            <article class="feature-card">
-              <div class="screenshot-stage">
-                <figure class="screenshot-frame">
-                  <img src="/assets/screens/most-answered-all-time.png" alt="TriQ en cok cevaplanan sorular ekrani" data-i18n-attr="alt:screenBestAlt" loading="lazy">
-                </figure>
-              </div>
-              <h3 data-i18n="screenBestTitle">En cok cevaplananlar</h3>
-              <p data-i18n="screenBestBody">Toplulugun daha cok cevapladigi sorulari bugun ve tum zamanlar olarak kesfet.</p>
-            </article>
-
-            <article class="feature-card">
-              <div class="screenshot-stage">
-                <figure class="screenshot-frame">
-                  <img src="/assets/screens/create-q-1.png" alt="TriQ Trio ekraninda AI soru varyasyonlari" data-i18n-attr="alt:screenCreateOneAlt" loading="lazy">
-                </figure>
-              </div>
-              <h3 data-i18n="screenCreateOneTitle">Trio varyasyonlari</h3>
-              <p data-i18n="screenCreateOneBody">Kisa bir fikirden uc cevaplik yeni soru onerileri uretilir.</p>
-            </article>
-
-            <article class="feature-card">
-              <div class="screenshot-stage">
-                <figure class="screenshot-frame">
-                  <img src="/assets/screens/create-q-2.png" alt="TriQ Trio ekraninda paylasilabilir soru hazirligi" data-i18n-attr="alt:screenCreateTwoAlt" loading="lazy">
-                </figure>
-              </div>
-              <h3 data-i18n="screenCreateTwoTitle">Soru paylasimi</h3>
-              <p data-i18n="screenCreateTwoBody">Secilen soru kategoriyle birlikte paylasima hazir hale gelir.</p>
-            </article>
-
-            <article class="feature-card">
-              <div class="screenshot-stage">
-                <figure class="screenshot-frame">
-                  <img src="/assets/screens/badges.png" alt="TriQ rozetler ve ilerleme ekrani" data-i18n-attr="alt:screenBadgesAlt" loading="lazy">
-                </figure>
-              </div>
-              <h3 data-i18n="screenBadgesTitle">Rozetler</h3>
-              <p data-i18n="screenBadgesBody">Cevap ritmin kategori ve seri rozetleriyle gorunur olur.</p>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      <section id="proof">
-        <div class="shell">
-          <div class="section-heading">
-            <h2 data-i18n="proofTitle">Once sakin, durust bir beta.</h2>
-            <p data-i18n="proofIntro">Henuz rating, Product Hunt rozeti veya kullanici sayisi uydurmuyoruz. Ilk surum guven ve sadelik uzerine kurulu.</p>
-          </div>
-          <div class="proof-grid">
-            <article class="proof">
-              <h3 data-i18n="proofBetaTitle">Erken beta</h3>
-              <p data-i18n="proofBetaBody">TestFlight davetleri kontrollu ilerler; geri bildirim dogrudan urune yansir.</p>
-            </article>
-            <article class="proof">
-              <h3 data-i18n="proofPrivacyTitle">Gizlilik bilinci</h3>
-              <p data-i18n="proofPrivacyBody">Cevaplarin kisisel oldugu varsayimiyla tasarlanir; gereksiz pazarlama iddiasi eklenmez.</p>
-            </article>
-            <article class="proof">
-              <h3 data-i18n="proofDailyTitle">Kisa gunluk ritim</h3>
-              <p data-i18n="proofDailyBody">Uygulama kalabalik bir sosyal ag degil; kisa cevaplara donen sade bir alan.</p>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      <section id="download">
-        <div class="shell download-band">
-          <div>
-            <h2 data-i18n="downloadTitle">Betaya katil.</h2>
-            <p data-i18n="downloadBody">TriQ'yi yayindan once dene ve uygulamayi iyilestirmemize yardim et. Varsayilan mail uygulaman hazir konu satiriyla acilir.</p>
-          </div>
-          <div class="download-actions" aria-label="Beta ve magaza baglantilari" data-i18n-attr="aria-label:downloadActionsLabel">
-            <a class="button primary" href="mailto:bckizildemir@icloud.com?subject=TTB%20TestFlight%20Beta&body=Hi%2C%20I%20would%20like%20to%20join%20the%20TTB%20TestFlight%20beta.">
-              <span data-i18n="testFlightCta">TestFlight beta iste</span>
-            </a>
-            <div class="store-actions">
-              <div class="store-action" aria-disabled="true">
-                <img
-                  class="app-store-badge"
-                  src="/assets/badges/app-store/app-store-tr-black.svg"
-                  alt="Download on the App Store"
-                  data-app-store-badge
-                >
-                <span class="store-note" data-i18n="comingSoon">Yakinda</span>
-              </div>
-              <div class="store-action" aria-disabled="true">
-                <img
-                  class="google-play-badge"
-                  src="/assets/badges/google-play/google-play-tr.svg"
-                  alt="Google Play'den alin"
-                  data-google-play-badge
-                >
-                <span class="store-note" data-i18n="comingLater">iOS sonrasi</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section id="faq">
-        <div class="shell">
-          <div class="section-heading">
-            <h2 data-i18n="faqTitle">SSS</h2>
-            <p data-i18n="faqIntro">Beta, platform ve gizlilikle ilgili temel cevaplar.</p>
-          </div>
-          <div class="faq-grid">
-            <article class="faq">
-              <h3 data-i18n="faqBetaTitle">Betaya nasil girerim?</h3>
-              <p data-i18n="faqBetaBody">TestFlight istegi gonder. Davet linki hazir oldugunda mail uzerinden paylasilir.</p>
-            </article>
-            <article class="faq">
-              <h3 data-i18n="faqIosTitle">Sadece iPhone mu?</h3>
-              <p data-i18n="faqIosBody">Ilk odak iPhone. Play Store plani iPhone deneyimi oturduktan sonra netlesecek.</p>
-            </article>
-            <article class="faq">
-              <h3 data-i18n="faqPrivacyTitle">Cevaplarim ne olur?</h3>
-              <p data-i18n="faqPrivacyBody">TriQ kisisel cevaplar icin tasarlanir. Nihai gizlilik ve kullanim metinleri yayin oncesi guncellenecek.</p>
-            </article>
-          </div>
-        </div>
-      </section>
-    </main>
-
-    <footer class="site-footer shell">
-      <span data-i18n="footerNote">TriQ - Uc cevaplik sade kisisel arsiv.</span>
-      <div class="footer-links">
-        <a href="/privacy.html" data-i18n="footerPrivacy">Gizlilik</a>
-        <a href="/terms.html" data-i18n="footerTerms">Sartlar</a>
-        <a href="mailto:bckizildemir@icloud.com?subject=TTB%20Support" data-i18n="footerSupport">Destek</a>
+    <section class="sec" id="sharing"><div class="share rv">
+      <div class="txt">
+        <p class="eyebrow" data-i="sh_eye">Soru listeleri</p>
+        <h2 class="h" data-i="sh_h">Önemli insanlara sor, üç cevapla.</h2>
+        <p class="lead2" data-i="sh_lead">Partnerin, bir arkadaşın ya da yeni tanıştığın biri için bir soru listesi hazırla. Bağlantıyla gönder. O cevaplar, cevaplarını sana geri yollar, ikiniz de diğerinin ne dediğini görürsünüz.</p>
+        <ol>
+          <li><b>1</b><div><h3 data-i="sh1_t">Bir liste hazırla</h3><p data-i="sh1_d">Sevdiğin soruları bir listede topla ya da herhangi bir karttan başlat.</p></div></li>
+          <li><b>2</b><div><h3 data-i="sh2_t">Bağlantıyla paylaş</h3><p data-i="sh2_d">Kendi yazılı cevaplarının eşlik edip etmeyeceğine sen karar verirsin; liste boş sorular olarak da gidebilir.</p></div></li>
+          <li><b>3</b><div><h3 data-i="sh3_t">O cevaplar</h3><p data-i="sh3_d">Arkadaşın bağlantıyı açar, listeyi hesabıyla kabul eder ve kendi TriQ'sunda cevaplar.</p></div></li>
+          <li><b>4</b><div><h3 data-i="sh4_t">İkiniz de cevapları görürsünüz</h3><p data-i="sh4_d">Cevaplarını geri yollar, seninkini ve onunkini yan yana görürsün. Yeni bir yanıt öncekinin yerini alır.</p></div></li>
+        </ol>
+        <p class="note" data-i="sh_note">Kontrol sende: bağlantıyı istediğin an kapatırsın, kimsenin kayıtlı cevapları silinmez. Davet ettiğin kişiler birbirini görmez.</p>
       </div>
-    </footer>
+      <div class="vis"><div class="phone"><img src="/assets/screens/app-lists.jpg" alt="TriQ'da Filmler adlı bir listenin göründüğü Soru Listeleri ekranı" data-ia="alt:alt_lists" width="585" height="1266" loading="lazy"></div></div>
+    </div></section>
 
-    <script>
-      const translations = {
-        en: {
-          brandLabel: "TriQ home",
-          navLabel: "Page sections",
-          navFeatures: "Features",
-          navDownload: "Join Beta",
-          navFaq: "FAQ",
-          themeToggleLabel: "Switch theme",
-          heroEyebrow: "A quiet daily answer space",
-          heroLead: "Capture your life in three short answers, collect your favorites, and build a simple personal archive over time.",
-          heroScreenshotLabel: "TriQ app home screen screenshot",
-          featuresTitle: "Browse, favorite, and make TriQ yours.",
-          featuresIntro: "Answer daily questions, save the ones you love, grow your answer archive, and follow your own rhythm with badges.",
-          screenHomeAlt: "TriQ home screen with daily questions",
-          screenHomeTitle: "Home",
-          screenHomeBody: "Daily and category questions appear in one direct flow.",
-          screenDetailAlt: "TriQ question detail with answer fields",
-          screenDetailTitle: "Question detail",
-          screenDetailBody: "Three answer fields, quick suggestions, sharing, and favorite controls stay together.",
-          screenAnswersAlt: "TriQ answer archive with saved answers",
-          screenAnswersTitle: "Answer archive",
-          screenAnswersBody: "Past answers and images stay saved in one place.",
-          screenFavsAlt: "TriQ favorites screen with starred questions",
-          screenFavsTitle: "Favorites",
-          screenFavsBody: "Questions you want to revisit stay in a starred list.",
-          screenBestAlt: "TriQ most answered questions screen",
-          screenBestTitle: "Most answered",
-          screenBestBody: "Explore questions the community answered more often today and all time.",
-          screenCreateOneAlt: "TriQ Trio screen with AI question variations",
-          screenCreateOneTitle: "Trio variations",
-          screenCreateOneBody: "Turn a short idea into new three-answer question suggestions.",
-          screenCreateTwoAlt: "TriQ Trio screen preparing a shareable question",
-          screenCreateTwoTitle: "Question sharing",
-          screenCreateTwoBody: "Prepare the selected question with its category for sharing.",
-          screenBadgesAlt: "TriQ badges and progress screen",
-          screenBadgesTitle: "Badges",
-          screenBadgesBody: "Your answer rhythm becomes visible through category and series badges.",
-          proofTitle: "A calm, honest beta first.",
-          proofIntro: "No invented ratings, Product Hunt badges, or user counts. The first version is built around trust and simplicity.",
-          proofBetaTitle: "Early beta",
-          proofBetaBody: "TestFlight invites stay controlled; feedback can go straight into the product.",
-          proofPrivacyTitle: "Privacy-conscious",
-          proofPrivacyBody: "Answers are treated as personal by default; the page avoids unnecessary marketing claims.",
-          proofDailyTitle: "Short daily rhythm",
-          proofDailyBody: "This is not a crowded social network; it is a quiet place for short answers.",
-          downloadTitle: "Join the beta.",
-          downloadBody: "Try TriQ before release and help us improve the experience. Your default mail app opens with the subject already filled in.",
-          downloadActionsLabel: "Beta and store links",
-          testFlightCta: "Request TestFlight beta",
-          comingSoon: "Coming soon",
-          comingLater: "After iPhone",
-          faqTitle: "FAQ",
-          faqIntro: "Basic answers about beta, platform, and privacy.",
-          faqBetaTitle: "How do I join the beta?",
-          faqBetaBody: "Send a TestFlight request. The invite link will be shared by email when ready.",
-          faqIosTitle: "iPhone only?",
-          faqIosBody: "The first focus is iPhone. Play Store timing will be clearer after the iPhone experience settles.",
-          faqPrivacyTitle: "What happens to my answers?",
-          faqPrivacyBody: "TriQ is designed for personal answers. Final privacy and terms pages will be updated before launch.",
-          footerNote: "TriQ - A simple personal archive in three answers.",
-          footerPrivacy: "Privacy",
-          footerTerms: "Terms",
-          footerSupport: "Support"
-        }
-      };
+    <section class="sec"><div class="band rv">
+      <div><h3 data-i="oth_h">Başkalarının ne cevapladığını gör</h3><p data-i="oth_p">En Çok Cevaplananlar, en çok cevaplanan soruları bugün ve tüm zamanlar için sıralar. Paylaşılan bir listede de arkadaşının cevapları seninkilerin hemen yanında durur.</p></div>
+      <div class="seg" aria-hidden="true"><span data-i="oth_today">Bugün</span><span data-i="oth_all">Tüm Zamanlar</span></div>
+    </div></section>
 
-      const preferredLanguage = navigator.language && navigator.language.toLowerCase().startsWith("en") ? "en" : "tr";
-      const activeTranslations = translations[preferredLanguage];
+    <section class="sec" id="screens"><h2 class="h rv" data-i="scr_h">Nasıl görünüyor</h2>
+      <div class="shots" role="group" tabindex="0" aria-label="Uygulama ekran görüntüleri" data-ia="aria-label:scr_label">
+        <figure class="rv"><div class="phone"><img src="/assets/screens/app-home.jpg" alt="TriQ ana ekranı: günün sorusu ve üç boş cevap alanı" data-ia="alt:alt1" width="585" height="1266" loading="lazy"></div><figcaption data-i="cap1">Günün sorusu, üç boşluk</figcaption></figure>
+        <figure class="rv" style="--d:80ms"><div class="phone"><img src="/assets/screens/app-editor.jpg" alt="Soru düzenleyici: iki cevap yazılmış, ikinci alan boş" data-ia="alt:alt2" width="585" height="1266" loading="lazy"></div><figcaption data-i="cap2">Cevaplarını yaz, istersen bir boşluk bırak</figcaption></figure>
+        <figure class="rv" style="--d:160ms"><div class="phone"><img src="/assets/screens/app-saved.jpg" alt="Kaydettikten sonra TriQ ana ekranı: Günün Soruları kartında 1. ve 3. alanda kayıtlı cevap" data-ia="alt:alt3" width="585" height="1266" loading="lazy"></div><figcaption data-i="cap3">Ana ekranında kaydedilmiş bir kart</figcaption></figure>
+      </div>
+    </section>
 
-      const applyTranslations = () => {
-        if (!activeTranslations) {
-          return;
-        }
+    <section class="sec" id="features"><h2 class="h rv" data-i="feat_h">İhtiyacın olan her şey, fazlası yok</h2>
+      <dl class="feats">
+          <div class="rv" style="--d:0ms"><dt data-i="f1">Soru kartları</dt><dd data-i="f1d">Bir soru, üç cevap alanı. Aç ve yaz.</dd></div>
+          <div class="rv" style="--d:60ms"><dt data-i="f2">Hızlı cevaplar</dt><dd data-i="f2d">Tutabileceğin, değiştirebileceğin ya da yok sayabileceğin kısa öneriler.</dd></div>
+          <div class="rv" style="--d:120ms"><dt data-i="f3">Görsel Bul</dt><dd data-i="f3d">Bir görsel ara ya da kitaplığından seç, cevaba ekle.</dd></div>
+          <div class="rv" style="--d:0ms"><dt data-i="f4">Paylaşılabilir listeler</dt><dd data-i="f4d">Soruları listelerde topla, bağlantıyla paylaş.</dd></div>
+          <div class="rv" style="--d:60ms"><dt data-i="f5">Trio oluşturucu</dt><dd data-i="f5d">Kısa bir fikirden başla, denemek için yeni üç cevaplık sorular al.</dd></div>
+          <div class="rv" style="--d:120ms"><dt data-i="f6">En Çok Cevaplananlar</dt><dd data-i="f6d">En çok cevaplanan soruları bugün ve tüm zamanlar için gör.</dd></div>
+          <div class="rv" style="--d:0ms"><dt data-i="f7">Favoriler</dt><dd data-i="f7d">Geri dönmek istediğin soruları yıldızla.</dd></div>
+          <div class="rv" style="--d:60ms"><dt data-i="f8">Rozetler ve istatistikler</dt><dd data-i="f8d">Ritmini rozetlerde ve sade sayılarda gör.</dd></div>
+          <div class="rv" style="--d:120ms"><dt data-i="f9">Misafir ya da hesap</dt><dd data-i="f9d">Misafir olarak başla. Hesabı ancak istersen aç.</dd></div>
+      </dl>
+    </section>
 
-        document.documentElement.lang = preferredLanguage;
+    <section class="sec beta" id="beta"><div class="band rv">
+      <div><h2 data-i="beta_h">Betaya katıl.</h2><p data-i="beta_p">TriQ'yu yayından önce dene, uygulamayı geliştirmemize yardım et. Varsayılan mail uygulaman hazır konu satırıyla açılır.</p></div>
+      <a class="btn primary" href="mailto:bckizildemir@icloud.com?subject=TTB%20TestFlight%20Beta&amp;body=Hi%2C%20I%20would%20like%20to%20join%20the%20TTB%20TestFlight%20beta." data-i="cta">TestFlight beta iste</a>
+    </div></section>
+  </main>
 
-        document.querySelectorAll("[data-i18n]").forEach((node) => {
-          const key = node.getAttribute("data-i18n");
-          if (activeTranslations[key]) {
-            node.textContent = activeTranslations[key];
-          }
-        });
+  <footer class="foot">
+    <span>© TriQ</span>
+    <a href="/privacy.html" data-i="f_priv">Gizlilik</a>
+    <a href="/terms.html" data-i="f_terms">Şartlar</a>
+    <a href="mailto:bckizildemir@icloud.com?subject=TTB%20Support" data-i="f_sup">Destek</a>
+  </footer>
+</div>
 
-        document.querySelectorAll("[data-i18n-attr]").forEach((node) => {
-          const pairs = node.getAttribute("data-i18n-attr").split(",");
-          pairs.forEach((pair) => {
-            const [attribute, key] = pair.split(":").map((value) => value.trim());
-            if (attribute && key && activeTranslations[key]) {
-              node.setAttribute(attribute, activeTranslations[key]);
-            }
-          });
-        });
-      };
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
-      const updateStoreBadge = () => {
-        const badge = document.querySelector("[data-app-store-badge]");
-        const googlePlayBadge = document.querySelector("[data-google-play-badge]");
-        const locale = document.documentElement.lang === "en" ? "us" : "tr";
-        const googleLocale = document.documentElement.lang === "en" ? "en" : "tr";
+  /* English copy. The Turkish copy is the page itself, so the page reads in full without script. */
+  const en = {
+  "title": "TriQ - Answers in threes",
+  "desc": "TriQ is a mobile app where every question gets three short answers and you build a simple personal archive of your own.",
+  "brand_label": "TriQ home",
+  "join": "Join the beta",
+  "tag": "Answers in Threes",
+  "h1": "Every question gets <em>three</em> answers.",
+  "lead": "TriQ is a small personal archive. Answer in threes, keep what matters, and come back to yourself later.",
+  "cta": "Request TestFlight beta",
+  "stk_alt": "Example of a question card: What are 3 things you want to remember? 1. the walk home, 2. a long phone call, 3. the smell of rain.",
+  "today": "Today's Question",
+  "q_a": "What are 3 things that make going out enjoyable?",
+  "a_a1": "good company",
+  "a_a2": "a plan that can change",
+  "a_a3": "fresh air",
+  "q_c": "What are 3 things you want to remember?",
+  "a_c1": "the walk home",
+  "a_c2": "a long phone call",
+  "a_c3": "the smell of rain",
+  "how_h": "How it works",
+  "s1_t": "Pick a question",
+  "s1_d": "Every day has a fresh question, and the categories have more to pick from.",
+  "s2_t": "Give it three answers",
+  "s2_d": "Type three short answers, take a quick suggestion, or attach an image with Find Image.",
+  "s3_t": "Keep it",
+  "s3_d": "Star favorites, collect questions in lists you can share, and watch badges and statistics grow.",
+  "sh_eye": "Question lists",
+  "sh_h": "Ask the people who matter, three answers at a time.",
+  "sh_lead": "Build a list of questions for your partner, a friend, or someone you are just getting to know. Send it with a link. They answer, send their answers back, and you both see what the other said.",
+  "sh1_t": "Build a list",
+  "sh1_d": "Collect your favorite questions in a list, or start one from any card.",
+  "sh2_t": "Share it with a link",
+  "sh2_d": "You choose whether your own text answers go along, or whether the list travels as empty questions.",
+  "sh3_t": "They answer",
+  "sh3_d": "Your friend opens the link, accepts the list with their account, and answers in their own TriQ.",
+  "sh4_t": "You both see the answers",
+  "sh4_d": "They send their answers back and you see yours and theirs side by side. A new reply replaces the last one.",
+  "sh_note": "Yours to control: turn the link off whenever you like, and nobody's saved answers are deleted. People you invite never see each other.",
+  "alt_lists": "The Question Lists sheet in TriQ with a list called Movies",
+  "oth_h": "See what other people answered",
+  "oth_p": "Best Of ranks the most answered questions, today and all time. And in a shared list, your friend's answers sit right next to yours.",
+  "oth_today": "Today",
+  "oth_all": "All Time",
+  "scr_h": "What it looks like",
+  "scr_label": "App screenshots",
+  "alt1": "TriQ home screen with today's question and three empty answer slots",
+  "alt2": "The question editor: two answers typed in, the second slot still empty",
+  "alt3": "TriQ home after saving: the Today's Questions card shows a saved answer in slots 1 and 3",
+  "cap1": "Today's question, three slots",
+  "cap2": "Type your answers, leave a slot open",
+  "cap3": "A saved card on your home screen",
+  "feat_h": "Everything you need, nothing you do not",
+  "f1": "Question cards",
+  "f1d": "One question, three answer slots, open it and write.",
+  "f2": "Quick answers",
+  "f2d": "Short suggestions you can keep, change or ignore.",
+  "f3": "Find Image",
+  "f3d": "Search for a picture, or pick one from your library, and attach it to an answer.",
+  "f4": "Lists you can share",
+  "f4d": "Collect questions in lists and share them with a link.",
+  "f5": "Trio composer",
+  "f5d": "Start from a short idea and get new three-answer questions to try.",
+  "f6": "Best Of",
+  "f6d": "See the most answered questions, today and all time.",
+  "f7": "Favorites",
+  "f7d": "Star the questions you want to come back to.",
+  "f8": "Badges and statistics",
+  "f8d": "See your rhythm in badges and simple numbers.",
+  "f9": "Guest or account",
+  "f9d": "Start as a guest. Create an account only when you want one.",
+  "beta_h": "Join the beta.",
+  "beta_p": "Try TriQ before release and help us improve the app. Your default mail app opens with the subject already filled in.",
+  "f_priv": "Privacy",
+  "f_terms": "Terms",
+  "f_sup": "Support"
+};
+  const useEn = navigator.language && navigator.language.toLowerCase().startsWith("en");
+  const root = document.documentElement;
+  const isDark = () => root.dataset.theme === "dark";
+  const toggle = $("[data-theme-toggle]");
+  const labelTheme = () => toggle.setAttribute("aria-label", useEn ? (isDark() ? "Switch to light mode" : "Switch to dark mode") : (isDark() ? "Açık moda geç" : "Koyu moda geç"));
 
-        if (badge) {
-          badge.src = `/assets/badges/app-store/app-store-${locale}-black.svg`;
-        }
+  if (useEn) {
+    root.lang = "en";
+    document.title = en.title;
+    $$('meta[name="description"], meta[property="og:description"]').forEach(m => m.setAttribute("content", en.desc));
+    $$("[data-i]").forEach(el => { const v = en[el.dataset.i]; if (v) el["html" in el.dataset ? "innerHTML" : "textContent"] = v; });
+    $$("[data-ia]").forEach(el => el.dataset.ia.split(",").forEach(pair => { const [a, k] = pair.split(":"); if (en[k]) el.setAttribute(a, en[k]); }));
+  }
+  labelTheme();
+  toggle.addEventListener("click", () => {
+    const next = isDark() ? "light" : "dark";
+    root.dataset.theme = next;
+    try { localStorage.setItem("triq-theme", next); } catch (e) { /* the change still holds for this visit */ }
+    labelTheme();
+  });
 
-        if (googlePlayBadge) {
-          googlePlayBadge.src = `/assets/badges/google-play/google-play-${googleLocale}.svg`;
-          googlePlayBadge.alt = document.documentElement.lang === "en" ? "Get it on Google Play" : "Google Play'den alin";
-        }
-      };
-
-      const updateThemeToggle = () => {
-        const toggle = document.querySelector("[data-theme-toggle]");
-        if (!toggle) {
-          return;
-        }
-
-        const isDark = document.documentElement.dataset.theme === "dark";
-        const trLabel = isDark ? "Acik moda gec" : "Koyu moda gec";
-        const enLabel = isDark ? "Switch to light mode" : "Switch to dark mode";
-        toggle.setAttribute("aria-label", document.documentElement.lang === "en" ? enLabel : trLabel);
-      };
-
-      const setupThemeToggle = () => {
-        const toggle = document.querySelector("[data-theme-toggle]");
-        if (!toggle) {
-          return;
-        }
-
-        toggle.addEventListener("click", () => {
-          const nextTheme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-          document.documentElement.dataset.theme = nextTheme;
-          try {
-            localStorage.setItem("ttb-theme", nextTheme);
-          } catch {
-            // Ignore storage failures and keep the in-page theme change.
-          }
-          updateThemeToggle();
-        });
-      };
-
-      applyTranslations();
-      updateStoreBadge();
-      updateThemeToggle();
-      setupThemeToggle();
-    </script>
-  </body>
+  /* reveal on scroll, once */
+  const items = $$(".rv");
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -8% 0px", threshold: 0.05 });
+    items.forEach(el => io.observe(el));
+  } else items.forEach(el => el.classList.add("in"));
+})();
+</script>
+</body>
 </html>
