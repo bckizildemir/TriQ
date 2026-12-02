@@ -396,12 +396,60 @@ struct AppDeepLinkRouterTests {
 
     // MARK: - Phase from the root's facts
 
-    @Test func phaseFollowsLoadingThenOnboardingThenConsentThenIdle() {
-        typealias Phase = AppDeepLinkRouter.OnboardingPhase
+    private typealias Phase = AppDeepLinkRouter.OnboardingPhase
 
-        #expect(Phase(isLoading: true, shouldShowOnboarding: false, needsConsentDecision: true) == .loading)
-        #expect(Phase(isLoading: false, shouldShowOnboarding: true, needsConsentDecision: true) == .running)
-        #expect(Phase(isLoading: false, shouldShowOnboarding: false, needsConsentDecision: true) == .settling)
-        #expect(Phase(isLoading: false, shouldShowOnboarding: false, needsConsentDecision: false) == .idle)
+    private func phase(
+        loading: Bool = false,
+        onboarding: Bool = false,
+        needsConsent: Bool,
+        promptOnScreen: Bool
+    ) -> Phase {
+        Phase(
+            isLoading: loading,
+            shouldShowOnboarding: onboarding,
+            needsConsentDecision: needsConsent,
+            isConsentPromptOnScreen: promptOnScreen
+        )
+    }
+
+    @Test func phaseFollowsLoadingThenOnboardingThenConsentThenIdle() {
+        #expect(phase(loading: true, needsConsent: true, promptOnScreen: false) == .loading)
+        #expect(phase(onboarding: true, needsConsent: true, promptOnScreen: false) == .running)
+        #expect(phase(needsConsent: true, promptOnScreen: false) == .settling)
+        #expect(phase(needsConsent: false, promptOnScreen: false) == .idle)
+    }
+
+    @Test func phaseStaysSettlingWhileAnAnsweredPromptIsStillLeavingTheScreen() {
+        // The answer lowers `needsConsentDecision` at once; the prompt is on screen until UIKit
+        // has finished dismissing it.
+        #expect(phase(needsConsent: false, promptOnScreen: true) == .settling)
+    }
+
+    @Test func onboardingAndLoadingOutrankAPromptStillOnScreen() {
+        #expect(phase(loading: true, needsConsent: false, promptOnScreen: true) == .loading)
+        #expect(phase(onboarding: true, needsConsent: false, promptOnScreen: true) == .running)
+    }
+
+    @Test func heldListOpensOnlyAfterTheAnsweredPromptHasLeft() {
+        // The view-level sequence of #279 after Skip: the consent prompt shows, the user answers,
+        // UIKit dismisses it, and only then may the held invite present.
+        let router = AppDeepLinkRouter()
+        router.onboardingPhase = phase(onboarding: true, needsConsent: true, promptOnScreen: false)
+        router.handle(listURL)
+
+        router.onboardingPhase = phase(needsConsent: true, promptOnScreen: false)
+        router.onboardingPhase = phase(needsConsent: true, promptOnScreen: true)
+
+        // Answered: `needsDecision` is false, the prompt is still being dismissed.
+        router.onboardingPhase = phase(needsConsent: false, promptOnScreen: true)
+
+        #expect(router.sharedQuestionList == nil)
+        #expect(router.heldQuestionList?.shareCode == "list-code")
+
+        // The sheet's `onDismiss` ran.
+        router.onboardingPhase = phase(needsConsent: false, promptOnScreen: false)
+
+        #expect(router.sharedQuestionList?.shareCode == "list-code")
+        #expect(router.heldQuestionList == nil)
     }
 }

@@ -10,12 +10,15 @@ struct AuthenticatedRootView: View {
   @EnvironmentObject private var deepLinkRouter: AppDeepLinkRouter
   @EnvironmentObject private var analyticsConsent: AnalyticsConsentModel
   @StateObject private var onboardingViewModel = OnboardingViewModel()
+  /// Set by `MainTabView` while its consent prompt is on screen, including while it leaves.
+  @State private var isConsentPromptOnScreen = false
 
   private var onboardingPhase: AppDeepLinkRouter.OnboardingPhase {
     AppDeepLinkRouter.OnboardingPhase(
       isLoading: onboardingViewModel.isLoading,
       shouldShowOnboarding: onboardingViewModel.shouldShowOnboarding,
-      needsConsentDecision: analyticsConsent.needsDecision
+      needsConsentDecision: analyticsConsent.needsDecision,
+      isConsentPromptOnScreen: isConsentPromptOnScreen
     )
   }
 
@@ -30,7 +33,7 @@ struct AuthenticatedRootView: View {
       } else if onboardingViewModel.shouldShowOnboarding {
         OnboardingFlowView(viewModel: onboardingViewModel)
       } else {
-        MainTabView()
+        MainTabView(isConsentPromptOnScreen: $isConsentPromptOnScreen)
       }
     }
     .onChange(of: onboardingViewModel.isLoading, initial: true) { _, newValue in
@@ -43,6 +46,9 @@ struct AuthenticatedRootView: View {
     // reset: a full-screen question cover removes this view while onboarding is still on screen.
     // `AppRootView` resets the phase when the user really leaves the authenticated root.
     .onChange(of: onboardingPhase, initial: true) { _, phase in
+      DeepLinkLog.logger.notice(
+        "root phase=\(String(describing: phase), privacy: .public) loading=\(onboardingViewModel.isLoading, privacy: .public) onboarding=\(onboardingViewModel.shouldShowOnboarding, privacy: .public) needsConsent=\(analyticsConsent.needsDecision, privacy: .public) promptOnScreen=\(isConsentPromptOnScreen, privacy: .public)"
+      )
       deepLinkRouter.onboardingPhase = phase
     }
     .task(id: rootTaskID) {

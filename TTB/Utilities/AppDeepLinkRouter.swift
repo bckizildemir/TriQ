@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 struct SharedQuestionDeepLink: Identifiable, Equatable {
     let questionId: String
@@ -34,6 +35,11 @@ final class AppDeepLinkRouter: ObservableObject {
     }
     @Published var sharedQuestionList: SharedQuestionListDeepLink? {
         didSet {
+            if oldValue != sharedQuestionList {
+                let code = DeepLinkLog.shortCode(sharedQuestionList?.shareCode ?? oldValue?.shareCode ?? "")
+                let verb = sharedQuestionList == nil ? "cleared" : "set"
+                DeepLinkLog.logger.notice("list sheet item \(verb, privacy: .public) code=\(code, privacy: .public)")
+            }
             promotePendingLinkIfIdle(closed: oldValue.map(PendingLink.questionList))
         }
     }
@@ -56,16 +62,24 @@ final class AppDeepLinkRouter: ObservableObject {
         /// prompt, a `.sheet` of `MainTabView`. UIKit lets a root controller present one modal at a
         /// time, so a list sheet released in the same moment races that prompt, and the one that
         /// loses is dropped (or taken along when the other closes). The invite waits until the
-        /// prompt has been answered and is on its way out.
+        /// prompt has been answered AND has finished leaving the screen: the answer lowers
+        /// `needsConsentDecision` at once, but UIKit is still dismissing the prompt for a moment, and
+        /// a sheet presented in that moment is refused or carried off with it.
         case settling
 
-        /// The phase the signed-in root is in, from the three facts it knows.
-        init(isLoading: Bool, shouldShowOnboarding: Bool, needsConsentDecision: Bool) {
+        /// The phase the signed-in root is in, from the facts it knows. `isConsentPromptOnScreen`
+        /// stays true from the prompt appearing until its dismissal has completed.
+        init(
+            isLoading: Bool,
+            shouldShowOnboarding: Bool,
+            needsConsentDecision: Bool,
+            isConsentPromptOnScreen: Bool
+        ) {
             if isLoading {
                 self = .loading
             } else if shouldShowOnboarding {
                 self = .running
-            } else if needsConsentDecision {
+            } else if needsConsentDecision || isConsentPromptOnScreen {
                 self = .settling
             } else {
                 self = .idle
@@ -79,6 +93,9 @@ final class AppDeepLinkRouter: ObservableObject {
     var onboardingPhase = OnboardingPhase.idle {
         didSet {
             guard oldValue != onboardingPhase else { return }
+            DeepLinkLog.logger.notice(
+                "phase \(String(describing: oldValue), privacy: .public) -> \(String(describing: self.onboardingPhase), privacy: .public)"
+            )
             switch onboardingPhase {
             case .idle:
                 releaseHeldQuestionList()
@@ -118,6 +135,7 @@ final class AppDeepLinkRouter: ObservableObject {
     /// then the user signed up) closes and waits, so Accept is never live over onboarding.
     private func holdOpenQuestionList() {
         guard let openList = sharedQuestionList else { return }
+        DeepLinkLog.logger.notice("hold: open list sheet code=\(DeepLinkLog.shortCode(openList.shareCode), privacy: .public)")
         heldQuestionList = openList
         sharedQuestionList = nil
     }
@@ -127,7 +145,11 @@ final class AppDeepLinkRouter: ObservableObject {
         heldQuestionList = nil
         // A link parked behind an open screen arrived after the held one (a link only parks while
         // something is open, and a list is only held while nothing was), so the newest wins.
-        guard pendingLink == nil else { return }
+        guard pendingLink == nil else {
+            DeepLinkLog.logger.notice("release: held list dropped, a newer link is parked")
+            return
+        }
+        DeepLinkLog.logger.notice("release: held list code=\(DeepLinkLog.shortCode(link.shareCode), privacy: .public)")
         present(.questionList(link))
     }
 
@@ -156,6 +178,9 @@ final class AppDeepLinkRouter: ObservableObject {
         case .questionList(let deepLink):
             // Every route to the screen (a fresh link, a promoted pending one) ends here.
             if isOnboardingActive {
+                DeepLinkLog.logger.notice(
+                    "hold: list link code=\(DeepLinkLog.shortCode(deepLink.shareCode), privacy: .public) phase=\(String(describing: self.onboardingPhase), privacy: .public)"
+                )
                 heldQuestionList = deepLink
             } else {
                 sharedQuestionList = deepLink

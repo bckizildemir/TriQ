@@ -13,7 +13,17 @@ struct MainTabView: View {
     @State private var selectedTab: TabSelection = .home
     @State private var isShowingAITabDisclosure = false
     private let aiTabDisclosureStore = AITabDisclosureStore()
-    
+
+    /// True from the consent prompt appearing until its dismissal has completed. Answering lowers
+    /// `needsDecision` at once, but UIKit is still dismissing the prompt then; the signed-in root
+    /// reads this to keep a list invite waiting until the prompt is really gone. A harness that
+    /// has no such root passes nothing.
+    @Binding private var isConsentPromptOnScreen: Bool
+
+    init(isConsentPromptOnScreen: Binding<Bool> = .constant(false)) {
+        _isConsentPromptOnScreen = isConsentPromptOnScreen
+    }
+
     var body: some View {
         TabView(selection: $selectedTab) {
             Tab(String(localized: "main.tabs.home"), systemImage: "lanyardcard.fill", value: TabSelection.home) {
@@ -56,9 +66,22 @@ struct MainTabView: View {
             isPresented: Binding(
                 get: { shouldShowAnalyticsPrompt },
                 set: { _ in }
-            )
+            ),
+            onDismiss: {
+                DeepLinkLog.logger.notice("consent prompt dismissed")
+                isConsentPromptOnScreen = false
+            }
         ) {
             AnalyticsConsentPromptView()
+                .onAppear {
+                    DeepLinkLog.logger.notice("consent prompt appeared")
+                    isConsentPromptOnScreen = true
+                }
+        }
+        // The tab view leaving (a guest linking an account rebuilds it) takes the prompt with it
+        // without an `onDismiss`, so the flag must not stay raised.
+        .onDisappear {
+            isConsentPromptOnScreen = false
         }
         .onAppear {
             // The opaque bar is for before iOS 26; iOS 26 keeps the Liquid Glass bar.
