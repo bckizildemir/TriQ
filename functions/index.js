@@ -66,17 +66,12 @@ const {
   purgeOwnAnswersForAccountDeletion,
 } = require("./accountDeletion");
 const {
-  appListShareUrl,
   appQuestionUrl,
-  canonicalListShareUrl,
   canonicalQuestionUrl,
   listShareCodeFromPath,
   questionIdFromPath,
 } = require("./shareRoutes");
-const {
-  questionPreviewsForListShare,
-  renderListSharePage: renderListSharePageForList,
-} = require("./listSharePage");
+const { listSharePageForCode } = require("./listSharePage");
 
 admin.initializeApp();
 
@@ -610,70 +605,12 @@ function aiFunctionContext(request) {
 }
 
 async function renderListSharePageResponse(shareCode, response) {
-  try {
-    const snapshot = await db.collection("questionListShares")
-      .where("shareCode", "==", shareCode)
-      .limit(1)
-      .get();
-    const shareSnapshot = snapshot.docs[0];
-
-    if (!shareSnapshot) {
-      response.status(404).send(renderListSharePageForList({
-        title: "Liste bulunamadi - TriQ",
-        description: "Bu TriQ soru listesi bulunamadi veya artik paylasima acik degil.",
-        listName: "Liste bulunamadi",
-        ownerDisplayName: "TriQ",
-        questionCount: 0,
-        includesAnswers: false,
-        shareUrl: canonicalListShareUrl(shareCode),
-        appUrl: appListShareUrl(shareCode),
-      }));
-      return;
-    }
-
-    const share = shareSnapshot.data() || {};
-    const active = share.status === "active" && share.isLinkEnabled === true;
-    if (!active) {
-      response.status(404).send(renderListSharePageForList({
-        title: "Liste paylasima kapali - TriQ",
-        description: "Bu TriQ soru listesi artik yeni alicilar kabul etmiyor.",
-        listName: share.listName || "TriQ soru listesi",
-        ownerDisplayName: share.ownerDisplayName || "TriQ",
-        questionCount: Array.isArray(share.questionIds) ? share.questionIds.length : 0,
-        includesAnswers: share.includeOwnerAnswers === true,
-        shareUrl: canonicalListShareUrl(shareCode),
-        appUrl: appListShareUrl(shareCode),
-      }));
-      return;
-    }
-
-    const questionPreviewResult = await questionPreviewsForListShare(db, share.questionIds, 3);
-
-    response.status(200).send(renderListSharePageForList({
-      title: `${share.listName || "Soru listesi"} - TriQ`,
-      description: `${share.ownerDisplayName || "Bir TriQ kullanicisi"} sana ${Array.isArray(share.questionIds) ? share.questionIds.length : 0} soruluk bir liste gonderdi.`,
-      listName: share.listName || "TriQ soru listesi",
-      ownerDisplayName: share.ownerDisplayName || "TriQ user",
-      questionCount: Array.isArray(share.questionIds) ? share.questionIds.length : 0,
-      includesAnswers: share.includeOwnerAnswers === true,
-      shareUrl: canonicalListShareUrl(shareCode),
-      appUrl: appListShareUrl(shareCode),
-      questionPreviews: questionPreviewResult.previews,
-      overflowCount: questionPreviewResult.overflowCount,
-    }));
-  } catch (error) {
-    logger.error("Failed to render list share page", { shareCode, error });
-    response.status(500).send(renderListSharePageForList({
-      title: "TriQ",
-      description: "Liste sayfasi su anda yuklenemedi.",
-      listName: "TriQ soru listesi",
-      ownerDisplayName: "TriQ",
-      questionCount: 0,
-      includesAnswers: false,
-      shareUrl: canonicalListShareUrl(shareCode),
-      appUrl: appListShareUrl(shareCode),
-    }));
+  const page = await listSharePageForCode(db, shareCode);
+  if (page.error) {
+    logger.error("Failed to render list share page", { shareCode, error: page.error });
   }
+  response.set(page.headers);
+  response.status(page.status).send(page.html);
 }
 
 function isShareableQuestion(question) {
@@ -825,132 +762,6 @@ function renderQuestionSharePage({
           <a class="button" href="${escapedAppUrl}">${escapeHtml(appCopy)}</a>
           <a class="button secondary" href="/">TriQ'yi kesfet</a>
         </div>
-      </section>
-    </main>
-  </body>
-</html>`;
-}
-
-function renderListSharePage({
-  title,
-  description,
-  listName,
-  ownerDisplayName,
-  questionCount,
-  includesAnswers,
-  shareUrl,
-  appUrl,
-}) {
-  const escapedTitle = escapeHtml(title);
-  const escapedDescription = escapeHtml(description);
-  const escapedListName = escapeHtml(listName);
-  const escapedOwnerDisplayName = escapeHtml(ownerDisplayName);
-  const escapedShareUrl = escapeHtml(shareUrl);
-  const escapedAppUrl = escapeHtml(appUrl || shareUrl);
-  const answerCopy = includesAnswers ? "Gonderenin cevaplari dahil" : "Sorular bos gonderildi";
-
-  return `<!doctype html>
-<html lang="tr">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>${escapedTitle}</title>
-    <meta name="description" content="${escapedDescription}">
-    <meta property="og:title" content="${escapedTitle}">
-    <meta property="og:description" content="${escapedDescription}">
-    <meta property="og:type" content="article">
-    <meta property="og:url" content="${escapedShareUrl}">
-    <meta property="og:image" content="https://triq.web.app/assets/launch-logo.png">
-    <meta name="twitter:card" content="summary">
-    <meta name="theme-color" content="#F7F1E8">
-    <link rel="canonical" href="${escapedShareUrl}">
-    <link rel="icon" href="/assets/launch-logo.png">
-    <style>
-      :root {
-        --paper: #f7f1e8;
-        --ink: #202124;
-        --muted: #65625d;
-        --line: #ddd4c7;
-        --accent: #326a5f;
-        --card: #fffaf2;
-      }
-      * { box-sizing: border-box; }
-      body {
-        margin: 0;
-        min-height: 100vh;
-        display: grid;
-        place-items: center;
-        padding: 28px;
-        background: var(--paper);
-        color: var(--ink);
-        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-        letter-spacing: 0;
-      }
-      main { width: min(680px, 100%); }
-      .brand {
-        display: inline-flex;
-        align-items: center;
-        gap: 10px;
-        color: inherit;
-        text-decoration: none;
-        font-weight: 850;
-      }
-      .brand img {
-        width: 38px;
-        height: 38px;
-        border-radius: 9px;
-      }
-      .panel {
-        margin-top: 28px;
-        padding: clamp(24px, 6vw, 46px);
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        background: var(--card);
-      }
-      .meta {
-        color: var(--muted);
-        font-size: 0.95rem;
-        font-weight: 760;
-      }
-      h1 {
-        margin: 18px 0 0;
-        font-size: clamp(2.1rem, 8vw, 4.4rem);
-        line-height: 0.98;
-        letter-spacing: 0;
-      }
-      p {
-        margin: 18px 0 0;
-        color: var(--muted);
-        font-size: 1.08rem;
-        line-height: 1.55;
-      }
-      .button {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-height: 48px;
-        margin-top: 30px;
-        padding: 0 18px;
-        border: 1px solid var(--accent);
-        border-radius: 8px;
-        background: var(--accent);
-        color: white;
-        font-weight: 760;
-        text-decoration: none;
-      }
-    </style>
-  </head>
-  <body>
-    <main>
-      <a class="brand" href="https://triq.web.app/">
-        <img src="/assets/launch-logo.png" alt="">
-        <span>TriQ</span>
-      </a>
-      <section class="panel">
-        <div class="meta">${escapedOwnerDisplayName} · ${questionCount} soru · ${escapeHtml(answerCopy)}</div>
-        <h1>${escapedListName}</h1>
-        <p>Bu soru listesini TriQ uygulamasinda kabul ederek yanitlayabilir ve cevaplarini geri gonderebilirsin.</p>
-        <a class="button" href="${escapedAppUrl}">Uygulamada ac</a>
       </section>
     </main>
   </body>

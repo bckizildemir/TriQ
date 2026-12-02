@@ -2,13 +2,45 @@ const { appListShareUrl, canonicalListShareUrl } = require("./shareRoutes");
 
 const LOGO_PATH = "/assets/launch-logo.png";
 const LOGO_URL = `https://triq.web.app${LOGO_PATH}`;
-const TESTFLIGHT_URL = "https://testflight.apple.com/join/zc6p4XqX";
+const HOME_URL = "https://triq.web.app/";
+
+// The one place the install target and the support address live. The owner has not given an App Store
+// URL or a support address yet, so the install button defaults to the TestFlight invite and the support
+// line stays hidden until TRIQ_SUPPORT_EMAIL is set. Set TRIQ_INSTALL_URL (an https URL) at the App Store
+// release; neither value is hard-coded anywhere else in the page.
+const DEFAULT_INSTALL_URL = "https://testflight.apple.com/join/zc6p4XqX";
+
+function installUrlFromEnv(value) {
+  const candidate = String(value || "").trim();
+  return /^https:\/\/[^\s"'<>]+$/.test(candidate) ? candidate : DEFAULT_INSTALL_URL;
+}
+
+function supportEmailFromEnv(value) {
+  const candidate = String(value || "").trim();
+  return /^[^\s@"'<>]+@[^\s@"'<>]+\.[^\s@"'<>]+$/.test(candidate) ? candidate : "";
+}
+
+const SHARE_PAGE_CONFIG = Object.freeze({
+  installUrl: installUrlFromEnv(process.env.TRIQ_INSTALL_URL),
+  supportEmail: supportEmailFromEnv(process.env.TRIQ_SUPPORT_EMAIL),
+});
+
+// Headers for every list page: the page belongs to whoever holds the link, so keep it out of search
+// indexes and caches (a share can be revoked at any time).
+const LIST_PAGE_HEADERS = Object.freeze({
+  "X-Robots-Tag": "noindex, nofollow",
+  "Cache-Control": "private, no-store",
+});
+
+// A list can hold 500 questions. Looking at the first few dozen is enough to find the few shareable
+// ones a preview needs, and keeps a link with only hidden questions from costing 500 reads.
+const PREVIEW_SCAN_LIMIT = 50;
 
 async function questionPreviewsForListShare(db, questionIds, limit = 3) {
   const previews = [];
   const ids = normalizedQuestionIds(questionIds);
 
-  for (const questionId of ids) {
+  for (const questionId of ids.slice(0, PREVIEW_SCAN_LIMIT)) {
     if (previews.length >= limit) {
       break;
     }
@@ -36,44 +68,68 @@ async function questionPreviewsForListShare(db, questionIds, limit = 3) {
   };
 }
 
-function renderListSharePage({
-  title,
-  description,
-  listName,
-  ownerDisplayName,
-  questionCount,
-  includesAnswers,
-  shareUrl,
-  appUrl,
-  questionPreviews = [],
-  overflowCount = 0,
-}) {
-  const escapedTitle = escapeHtml(title);
-  const escapedDescription = escapeHtml(description);
-  const escapedListName = escapeHtml(listName);
-  const escapedOwnerDisplayName = escapeHtml(ownerDisplayName);
-  const escapedShareUrl = escapeHtml(shareUrl);
-  const escapedAppUrl = escapeHtml(appUrl || shareUrl);
-  const answerCopy = includesAnswers ? "Gonderenin cevaplari kabulden sonra uygulamada gorunur" : "Sorular bos gonderildi";
-  const previewMarkup = renderQuestionPreviews(questionPreviews, overflowCount);
+// Looks up a share by its code and returns what the HTTP handler sends: { status, html, headers }.
+// A link that is unknown, disabled, or revoked gets the same generic page, so the page never names a
+// list that is no longer shared.
+async function listSharePageForCode(db, shareCode) {
+  const shareUrl = canonicalListShareUrl(shareCode);
+  const appUrl = appListShareUrl(shareCode);
 
-  return `<!doctype html>
-<html lang="tr">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>${escapedTitle}</title>
-    <meta name="description" content="${escapedDescription}">
-    <meta property="og:title" content="${escapedTitle}">
-    <meta property="og:description" content="${escapedDescription}">
-    <meta property="og:type" content="article">
-    <meta property="og:url" content="${escapedShareUrl}">
-    <meta property="og:image" content="${LOGO_URL}">
-    <meta name="twitter:card" content="summary">
-    <meta name="theme-color" content="#F7F1E8">
-    <link rel="canonical" href="${escapedShareUrl}">
-    <link rel="icon" href="${LOGO_PATH}">
-    <style>
+  try {
+    const snapshot = await db.collection("questionListShares")
+      .where("shareCode", "==", shareCode)
+      .limit(1)
+      .get();
+    const shareSnapshot = snapshot.docs[0];
+    const share = shareSnapshot ? shareSnapshot.data() || {} : null;
+    const active = share !== null && share.status === "active" && share.isLinkEnabled === true;
+
+    if (!active) {
+      return {
+        status: 404,
+        html: renderListUnavailablePage({ kind: "unavailable" }),
+        headers: LIST_PAGE_HEADERS,
+      };
+    }
+
+    const questionCount = normalizedQuestionIds(share.questionIds).length;
+    const ownerDisplayName = displayOwnerName(share.ownerDisplayName);
+    const listName = share.listName || "TriQ soru listesi";
+    const questionPreviewResult = await questionPreviewsForListShare(db, share.questionIds, 3);
+
+    return {
+      status: 200,
+      html: renderListSharePage({
+        title: `${listName} - TriQ`,
+        description: `${ownerDisplayName} sana ${questionCount} soruluk bir liste gönderdi.`,
+        listName,
+        ownerDisplayName,
+        questionCount,
+        includesAnswers: share.includeOwnerAnswers === true,
+        shareUrl,
+        appUrl,
+        questionPreviews: questionPreviewResult.previews,
+        overflowCount: questionPreviewResult.overflowCount,
+      }),
+      headers: LIST_PAGE_HEADERS,
+    };
+  } catch (error) {
+    return {
+      status: 500,
+      html: renderListUnavailablePage({ kind: "error" }),
+      headers: LIST_PAGE_HEADERS,
+      error,
+    };
+  }
+}
+
+// The stored fallback name is the English "TriQ user"; a Turkish page says it in Turkish.
+function displayOwnerName(value) {
+  const name = typeof value === "string" ? value.trim() : "";
+  return name && name !== "TriQ user" ? name : "Bir TriQ kullanıcısı";
+}
+
+const PAGE_STYLES = `
       :root {
         --paper: #f7f1e8;
         --ink: #202124;
@@ -160,6 +216,7 @@ function renderListSharePage({
       .actions {
         display: flex;
         flex-wrap: wrap;
+        align-items: center;
         gap: 12px;
         margin-top: 30px;
       }
@@ -181,23 +238,131 @@ function renderListSharePage({
         background: transparent;
         color: var(--ink);
       }
+      .fine {
+        margin-top: 14px;
+        font-size: 0.9rem;
+      }
+      .fine a { color: var(--accent); }`;
+
+function supportMarkup(config) {
+  if (!config.supportEmail) {
+    return "";
+  }
+  const email = escapeHtml(config.supportEmail);
+  return `<p class="fine">Destek: <a href="mailto:${email}">${email}</a></p>`;
+}
+
+function renderListSharePage({
+  title,
+  description,
+  listName,
+  ownerDisplayName,
+  questionCount,
+  includesAnswers,
+  shareUrl,
+  appUrl,
+  questionPreviews = [],
+  overflowCount = 0,
+  config = SHARE_PAGE_CONFIG,
+}) {
+  const escapedTitle = escapeHtml(title);
+  const escapedDescription = escapeHtml(description);
+  const escapedListName = escapeHtml(listName);
+  const escapedOwnerDisplayName = escapeHtml(ownerDisplayName);
+  const escapedShareUrl = escapeHtml(shareUrl);
+  // The universal link is the page's own https address: with the app installed, iOS routes it to the
+  // app (/share/lists/** and /l/** are in the app-site association). ttbp:// stays as a visible fallback
+  // for browsers that keep a same-site link inside the page.
+  const escapedOpenUrl = escapeHtml(shareUrl);
+  const escapedFallbackUrl = escapeHtml(appUrl || shareUrl);
+  const escapedInstallUrl = escapeHtml(config.installUrl);
+  const answerCopy = includesAnswers
+    ? "Gönderenin cevapları kabulden sonra uygulamada görünür"
+    : "Gönderenin cevapları olmadan paylaşıldı";
+  const previewMarkup = renderQuestionPreviews(questionPreviews, overflowCount);
+
+  return `<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title>${escapedTitle}</title>
+    <meta name="description" content="${escapedDescription}">
+    <meta property="og:title" content="${escapedTitle}">
+    <meta property="og:description" content="${escapedDescription}">
+    <meta property="og:type" content="article">
+    <meta property="og:locale" content="tr_TR">
+    <meta property="og:url" content="${escapedShareUrl}">
+    <meta property="og:image" content="${LOGO_URL}">
+    <meta name="twitter:card" content="summary">
+    <meta name="theme-color" content="#F7F1E8">
+    <link rel="canonical" href="${escapedShareUrl}">
+    <link rel="icon" href="${LOGO_PATH}">
+    <style>${PAGE_STYLES}
     </style>
   </head>
   <body>
     <main>
-      <a class="brand" href="https://triq.web.app/">
+      <a class="brand" href="${HOME_URL}">
         <img src="${LOGO_PATH}" alt="">
         <span>TriQ</span>
       </a>
       <section class="panel">
         <div class="meta">${escapedOwnerDisplayName} · ${questionCount} soru · ${escapeHtml(answerCopy)}</div>
         <h1>${escapedListName}</h1>
-        <p>Bu soru listesini TriQ uygulamasinda kabul ederek yanitlayabilir ve cevaplarini geri gonderebilirsin.</p>
+        <p>Bu soru listesini TriQ uygulamasında kabul ederek yanıtlayabilir ve cevaplarını geri gönderebilirsin. TriQ, her soruya üç kısa cevap verdiğin bir uygulama.</p>
         ${previewMarkup}
         <div class="actions">
-          <a class="button" href="${escapedAppUrl}">Uygulamada ac</a>
-          <a class="button secondary" href="${TESTFLIGHT_URL}">TestFlight ile yukle</a>
+          <a class="button" id="install-link" href="${escapedInstallUrl}">TriQ'yu indir</a>
+          <a class="button secondary" id="open-in-app-link" href="${escapedOpenUrl}">Uygulamada aç</a>
         </div>
+        <p class="fine">Uygulama açılmadıysa <a id="open-in-app-fallback-link" href="${escapedFallbackUrl}">bu bağlantıyı dene</a>.</p>
+        ${supportMarkup(config)}
+      </section>
+    </main>
+  </body>
+</html>`;
+}
+
+// One generic page for every list that cannot be shown: an unknown code, a disabled link, a revoked
+// share, or a server error. It takes no list data on purpose, so it cannot name the list or its owner.
+function renderListUnavailablePage({ kind = "unavailable", config = SHARE_PAGE_CONFIG } = {}) {
+  const isError = kind === "error";
+  const title = isError ? "TriQ" : "Liste kullanılamıyor - TriQ";
+  const heading = isError ? "Sayfa şu anda yüklenemedi" : "Bu liste kullanılamıyor";
+  const body = isError
+    ? "Liste sayfası şu anda yüklenemedi. Biraz sonra tekrar dene."
+    : "Bu bağlantı artık geçerli değil. Listeyi sana gönderen kişiden yeni bir bağlantı isteyebilirsin.";
+  const escapedInstallUrl = escapeHtml(config.installUrl);
+
+  return `<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title>${escapeHtml(title)}</title>
+    <meta name="description" content="${escapeHtml(body)}">
+    <meta name="theme-color" content="#F7F1E8">
+    <link rel="icon" href="${LOGO_PATH}">
+    <style>${PAGE_STYLES}
+    </style>
+  </head>
+  <body>
+    <main>
+      <a class="brand" href="${HOME_URL}">
+        <img src="${LOGO_PATH}" alt="">
+        <span>TriQ</span>
+      </a>
+      <section class="panel">
+        <h1>${escapeHtml(heading)}</h1>
+        <p>${escapeHtml(body)}</p>
+        <div class="actions">
+          <a class="button" id="install-link" href="${escapedInstallUrl}">TriQ'yu indir</a>
+          <a class="button secondary" href="${HOME_URL}">TriQ'yu keşfet</a>
+        </div>
+        ${supportMarkup(config)}
       </section>
     </main>
   </body>
@@ -259,8 +424,14 @@ function escapeHtml(value) {
 }
 
 module.exports = {
+  LIST_PAGE_HEADERS,
+  SHARE_PAGE_CONFIG,
   appListShareUrl,
   canonicalListShareUrl,
+  installUrlFromEnv,
+  listSharePageForCode,
   questionPreviewsForListShare,
   renderListSharePage,
+  renderListUnavailablePage,
+  supportEmailFromEnv,
 };

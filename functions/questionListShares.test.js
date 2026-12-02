@@ -6,6 +6,7 @@ const {
   createQuestionListShare,
   disableQuestionListShare,
   leaveQuestionListShare,
+  markQuestionListShareReplySeen,
   previewQuestionListShare,
   regenerateQuestionListShareLink,
   revokeQuestionListShare,
@@ -85,6 +86,9 @@ test("preview returns only summary metadata while create snapshots text answers"
     recipientCap: 25,
     acceptedRecipientCount: 0,
     isAccepted: false,
+    previewQuestions: [],
+    previewOverflowCount: 1,
+    isOwner: false,
   });
   assert.equal(Object.hasOwn(preview, "ownerAnswerSnapshots"), false);
   assert.equal(Object.hasOwn(preview, "questionIds"), false);
@@ -114,6 +118,145 @@ test("preview refreshes stored owner display names", async () => {
 
   assert.equal(preview.ownerDisplayName, "NewName");
   assert.equal(db.getDocument("questionListShares/share-1").ownerDisplayName, "NewName");
+});
+
+function previewShareDocuments(extra = {}) {
+  const documents = {
+    "users/owner": { username: "Berke" },
+    "questionListShares/share-1": {
+      ownerId: "owner",
+      ownerDisplayName: "Berke",
+      listName: "Friends",
+      questionIds: ["q1", "q2", "q3", "q4", "q5", "q6", "q7", "q8"],
+      shareCode: "code-1",
+      includeOwnerAnswers: true,
+      ownerAnswerSnapshots: { q1: ["secret owner answer", "", ""] },
+      recipientCap: 25,
+      acceptedRecipientCount: 0,
+      status: "active",
+      isLinkEnabled: true,
+    },
+    "questions/q1": { source: "seeded", localizedTexts: { tr: "Birinci?" }, category: "Daily" },
+    "questions/q2": { source: "userCreated", moderationStatus: "rejected", text: "Hidden?" },
+    "questions/q3": { source: "seeded", text: "Third?", category: "Work" },
+    "questions/q4": { source: "seeded", text: "Fourth?", category: "Life" },
+    "questions/q5": { source: "seeded", text: "Fifth?", category: "Life" },
+    "questions/q6": { source: "seeded", text: "Sixth?", category: "Life" },
+    "questions/q7": { source: "seeded", text: "Seventh?", category: "Life" },
+    "questions/q8": { source: "seeded", text: "Eighth?", category: "Life" },
+  };
+  return { ...documents, ...extra };
+}
+
+test("preview returns up to five shareable question texts, the overflow count and no answers", async () => {
+  const db = createFakeDb(previewShareDocuments());
+
+  const preview = await previewQuestionListShare({
+    db,
+    user: { uid: "stranger" },
+    data: { shareCode: "code-1" },
+  });
+
+  assert.deepEqual(preview.previewQuestions, [
+    { text: "Birinci?", category: "Daily" },
+    { text: "Third?", category: "Work" },
+    { text: "Fourth?", category: "Life" },
+    { text: "Fifth?", category: "Life" },
+    { text: "Sixth?", category: "Life" },
+  ]);
+  assert.equal(preview.questionCount, 8);
+  assert.equal(preview.previewOverflowCount, 3);
+  assert.equal(preview.isOwner, false);
+  // includeOwnerAnswers is reported, but no answer text or question id reaches a previewer.
+  assert.equal(preview.includeOwnerAnswers, true);
+  assert.doesNotMatch(JSON.stringify(preview), /secret owner answer|ownerAnswerSnapshots|"id"/);
+});
+
+test("preview flags the owner and never flags guests or other accounts", async () => {
+  const db = createFakeDb(previewShareDocuments());
+  const data = { shareCode: "code-1" };
+
+  assert.equal((await previewQuestionListShare({ db, user: { uid: "owner" }, data })).isOwner, true);
+  assert.equal((await previewQuestionListShare({ db, user: {}, data })).isOwner, false);
+  assert.equal((await previewQuestionListShare({ db, user: { uid: "other" }, data })).isOwner, false);
+});
+
+test("preview shows no questions for a link that is not claimable", async () => {
+  const db = createFakeDb(previewShareDocuments({
+    "questionListShares/share-1": {
+      ownerId: "owner",
+      listName: "Friends",
+      questionIds: ["q1"],
+      shareCode: "code-1",
+      status: "revoked",
+      isLinkEnabled: false,
+    },
+  }));
+
+  await assert.rejects(
+    () => previewQuestionListShare({ db, user: { uid: "stranger" }, data: { shareCode: "code-1" } }),
+    (error) => error.code === "failed-precondition"
+  );
+});
+
+test("owner can mark a recipient reply as seen", async () => {
+  const db = createFakeDb({
+    "questionListShares/share-1": { ownerId: "owner", status: "active" },
+    "questionListShares/share-1/recipients/r1": {
+      recipientId: "r1",
+      status: "accepted",
+      unreadByOwner: true,
+      latestReplyAnswerSnapshots: { q1: ["a", "", ""] },
+    },
+    "questionListShares/share-1/recipients/r2": { recipientId: "r2", unreadByOwner: true },
+  });
+
+  const result = await markQuestionListShareReplySeen({
+    db,
+    user: { uid: "owner", isAnonymous: false },
+    data: { shareId: "share-1", recipientId: "r1" },
+    createServerTimestamp: () => "seen-time",
+  });
+
+  assert.deepEqual(result, { success: true });
+  const recipient = db.getDocument("questionListShares/share-1/recipients/r1");
+  assert.equal(recipient.unreadByOwner, false);
+  assert.equal(recipient.seenByOwnerAt, "seen-time");
+  assert.equal(recipient.updatedAt, "seen-time");
+  assert.deepEqual(recipient.latestReplyAnswerSnapshots, { q1: ["a", "", ""] });
+  // Only the named recipient is cleared.
+  assert.equal(db.getDocument("questionListShares/share-1/recipients/r2").unreadByOwner, true);
+});
+
+test("marking a reply seen is refused for non-owners, guests, missing shares and bad ids", async () => {
+  const db = createFakeDb({
+    "questionListShares/share-1": { ownerId: "owner", status: "active" },
+    "questionListShares/share-1/recipients/r1": { recipientId: "r1", unreadByOwner: true },
+  });
+  const call = (user, data) => markQuestionListShareReplySeen({
+    db,
+    user,
+    data,
+    createServerTimestamp: () => "now",
+  });
+
+  await assert.rejects(
+    () => call({ uid: "r1", isAnonymous: false }, { shareId: "share-1", recipientId: "r1" }),
+    (error) => error.code === "permission-denied"
+  );
+  await assert.rejects(
+    () => call({ uid: "owner", isAnonymous: true }, { shareId: "share-1", recipientId: "r1" }),
+    (error) => error.code === "permission-denied"
+  );
+  await assert.rejects(
+    () => call({ uid: "owner", isAnonymous: false }, { shareId: "missing", recipientId: "r1" }),
+    (error) => error.code === "not-found"
+  );
+  await assert.rejects(
+    () => call({ uid: "owner", isAnonymous: false }, { shareId: "share-1" }),
+    (error) => error.code === "invalid-argument"
+  );
+  assert.equal(db.getDocument("questionListShares/share-1/recipients/r1").unreadByOwner, true);
 });
 
 test("create allows sharing an empty question list", async () => {

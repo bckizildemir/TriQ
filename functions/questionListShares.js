@@ -2,9 +2,11 @@ const crypto = require("node:crypto");
 const { HttpsError } = require("firebase-functions/v2/https");
 const { requiredDocId } = require("./firestoreIds");
 const { canonicalListShareUrl } = require("./shareRoutes");
+const { questionPreviewsForListShare } = require("./listSharePage");
 
 const DEFAULT_RECIPIENT_CAP = 25;
 const SHARE_CODE_BYTES = 16;
+const PREVIEW_QUESTION_LIMIT = 5;
 
 async function createQuestionListShare({
   db,
@@ -51,6 +53,14 @@ async function createQuestionListShare({
   return shareResponse(shareRef.id, shareCode);
 }
 
+// Response of previewQuestionListShare. The first eight fields are the original contract; old app builds
+// read only those, so none may be renamed or removed. Added (additive) for the receiver's Accept sheet:
+//   previewQuestions:     [{ text, category }], at most 5 shareable questions in list order. The same
+//                         texts the public share web page shows a stranger; never answers, never ids.
+//   previewOverflowCount: number of the list's questions not in previewQuestions (the page's "+N soru
+//                         daha"). The list's total is the existing questionCount.
+//   isOwner:              true when the caller is the user who made the share (false for guests).
+// includeOwnerAnswers only reports the owner's choice; no answer text is ever part of this response.
 async function previewQuestionListShare({ db, user, data }) {
   const shareCode = requiredDocId(data?.shareCode, "shareCode");
   const shareSnapshot = await shareSnapshotForCode(db, shareCode);
@@ -76,6 +86,12 @@ async function previewQuestionListShare({ db, user, data }) {
     throw new HttpsError("failed-precondition", "This share link is not accepting recipients.");
   }
 
+  const questionPreviewResult = await questionPreviewsForListShare(
+    db,
+    share.questionIds,
+    PREVIEW_QUESTION_LIMIT
+  );
+
   return {
     shareId: shareSnapshot.id,
     shareCode,
@@ -86,6 +102,9 @@ async function previewQuestionListShare({ db, user, data }) {
     recipientCap: numericOrDefault(share.recipientCap, DEFAULT_RECIPIENT_CAP),
     acceptedRecipientCount: numericOrDefault(share.acceptedRecipientCount, 0),
     isAccepted,
+    previewQuestions: questionPreviewResult.previews.map(({ text, category }) => ({ text, category })),
+    previewOverflowCount: questionPreviewResult.overflowCount,
+    isOwner: Boolean(user?.uid) && share.ownerId === user.uid,
   };
 }
 
