@@ -274,6 +274,66 @@
     "%lld%% Complete" : {
 
     },
+    "%@ shared \"%@\" with %lld questions on TriQ." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ shared \"%2$@\" with %#@arg3@ on TriQ."
+          },
+          "substitutions" : {
+            "arg3" : {
+              "argNum" : 3,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg question"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg questions"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ \"%2$@\" listesini TriQ'da %#@arg3@ ile paylaştı."
+          },
+          "substitutions" : {
+            "arg3" : {
+              "argNum" : 3,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg soru"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg soru"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "0/3" : {
 
     },
@@ -281,7 +341,20 @@
 
     },
     "Accept List" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accept List"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listeyi kabul et"
+          }
+        }
+      }
     },
     "admin.access.deniedBody" : {
 
@@ -7096,7 +7169,20 @@
       }
     },
     "Answers are included after you accept." : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Answers are included after you accept."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gönderenin cevapları kabul ettikten sonra görünür."
+          }
+        }
+      }
     },
     "Approve" : {
 
@@ -8793,6 +8879,550 @@
         }
       }
     },
+    "listShare.badge.awaiting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Awaiting"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bekleniyor"
+          }
+        }
+      }
+    },
+    "listShare.badge.compare" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compare"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Karşılaştır"
+          }
+        }
+      }
+    },
+    "listShare.badge.linkOff" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link off"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bağlantı kapalı"
+          }
+        }
+      }
+    },
+    "listShare.badge.open" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yanıt bekliyor"
+          }
+        }
+      }
+    },
+    "listShare.badge.replied" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replied"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yanıtlandı"
+          }
+        }
+      }
+    },
+    "listShare.badge.revoked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revoked"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İptal edildi"
+          }
+        }
+      }
+    },
+    "listShare.column.you" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sen"
+          }
+        }
+      }
+    },
+    "listShare.disable.confirmMessage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No one new can open this link. People who already accepted keep the list."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu bağlantıyla yeni biri listeyi açamaz. Zaten kabul edenler listeyi tutar."
+          }
+        }
+      }
+    },
+    "listShare.disable.confirmTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn off this link?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bağlantı kapatılsın mı?"
+          }
+        }
+      }
+    },
+    "listShare.error.invalidResponse" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Question list share returned an invalid response."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liste paylaşımı geçersiz bir yanıt döndürdü."
+          }
+        }
+      }
+    },
+    "listShare.error.limit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This shared list has reached its recipient limit."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu paylaşılan liste alıcı sınırına ulaştı."
+          }
+        }
+      }
+    },
+    "listShare.error.missingUser" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You need a permanent account to use shared question lists."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paylaşılan soru listelerini kullanmak için kalıcı bir hesap gerekir."
+          }
+        }
+      }
+    },
+    "listShare.error.network" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The shared list could not be reached. Check your connection and try again."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paylaşılan listeye ulaşılamadı. Bağlantını kontrol edip tekrar dene."
+          }
+        }
+      }
+    },
+    "listShare.error.noLongerAccepting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This shared list link is no longer accepting recipients."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu paylaşılan liste bağlantısı artık yeni alıcı kabul etmiyor."
+          }
+        }
+      }
+    },
+    "listShare.error.notAccepting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This share link is not accepting recipients."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu paylaşım bağlantısı yeni alıcı kabul etmiyor."
+          }
+        }
+      }
+    },
+    "listShare.error.ownerCannotAccept" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Owners cannot accept their own share link."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liste sahibi kendi paylaşım bağlantısını kabul edemez."
+          }
+        }
+      }
+    },
+    "listShare.error.ownLink" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You cannot accept your own shared list link."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kendi paylaştığın liste bağlantısını kabul edemezsin."
+          }
+        }
+      }
+    },
+    "listShare.error.signIn" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to accept this shared list."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu paylaşılan listeyi kabul etmek için giriş yap."
+          }
+        }
+      }
+    },
+    "listShare.fallback.senderName" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TriQ user"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TriQ kullanıcısı"
+          }
+        }
+      }
+    },
+    "listShare.fallback.sentShare" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sent Share"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gönderilen paylaşım"
+          }
+        }
+      }
+    },
+    "listShare.regenerate.confirmMessage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "People with the old link will no longer open this list. Send them the new link."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eski bağlantıya sahip olanlar bu listeyi artık açamaz. Yeni bağlantıyı onlara göndermen gerekir."
+          }
+        }
+      }
+    },
+    "listShare.regenerate.confirmTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create a new link?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yeni bağlantı oluşturulsun mu?"
+          }
+        }
+      }
+    },
+    "listShare.revoke.confirmMessage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "People with the link and everyone who accepted will lose this list. This cannot be undone."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bağlantıya sahip olanlar ve listeyi kabul edenler bu listeye erişemez. Bu geri alınamaz."
+          }
+        }
+      }
+    },
+    "listShare.revoke.confirmTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revoke this share?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paylaşım iptal edilsin mi?"
+          }
+        }
+      }
+    },
+    "listShare.scope.lists" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lists"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listeler"
+          }
+        }
+      }
+    },
+    "listShare.scope.shared" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shared"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paylaşılan"
+          }
+        }
+      }
+    },
+    "listShare.sheet.shareButton" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share link"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bağlantıyı paylaş"
+          }
+        }
+      }
+    },
+    "listShare.status.active" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link active"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bağlantı açık"
+          }
+        }
+      }
+    },
+    "listShare.status.disabled" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link disabled"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bağlantı kapalı"
+          }
+        }
+      }
+    },
+    "listShare.status.revoked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share revoked"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paylaşım iptal edildi"
+          }
+        }
+      }
+    },
+    "listShare.waiting.body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When someone accepts the list and answers, their answers show up here."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Biri listeyi kabul edip cevapladığında cevapları burada görünür."
+          }
+        }
+      }
+    },
+    "listShare.waiting.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for replies"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cevaplar bekleniyor"
+          }
+        }
+      }
+    },
     "onboarding.analytics.allow" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9644,7 +10274,20 @@
       }
     },
     "Compare with" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compare with"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şununla karşılaştır"
+          }
+        }
+      }
     },
     "content.placeholder.hello" : {
       "extractionState" : "manual",
@@ -9664,10 +10307,36 @@
       }
     },
     "Copy Link" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Link"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bağlantıyı kopyala"
+          }
+        }
+      }
     },
     "Create Account" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create Account"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hesap oluştur"
+          }
+        }
+      }
     },
     "Creator" : {
 
@@ -9676,10 +10345,36 @@
 
     },
     "Details" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Details"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayrıntılar"
+          }
+        }
+      }
     },
     "Disable Link" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disable Link"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bağlantıyı kapat"
+          }
+        }
+      }
     },
     "Double tap to select" : {
 
@@ -9946,7 +10641,20 @@
       }
     },
     "Include my text answers" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Include my text answers"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yazılı cevaplarımı ekle"
+          }
+        }
+      }
     },
     "keychain.error.unexpectedPasswordData" : {
       "extractionState" : "manual",
@@ -9983,7 +10691,20 @@
       }
     },
     "Lists you receive or send with others appear here." : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lists you receive or send with others appear here."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aldığın ve gönderdiğin listeler burada görünür."
+          }
+        }
+      }
     },
     "main.answers.emptyBody" : {
       "extractionState" : "manual",
@@ -10301,10 +11022,36 @@
 
     },
     "No Questions Yet" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Questions Yet"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Henüz soru yok"
+          }
+        }
+      }
     },
     "No Shared Lists" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Shared Lists"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paylaşılan liste yok"
+          }
+        }
+      }
     },
     "onboarding.button.continue" : {
       "extractionState" : "manual",
@@ -11327,7 +12074,20 @@
       }
     },
     "One link can be accepted by up to %lld permanent-account recipients. Empty lists can be shared and filled in later." : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One link can be accepted by up to %lld permanent-account recipients. Empty lists can be shared and filled in later."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir bağlantıyı kalıcı hesabı olan en fazla %lld kişi kabul edebilir. Boş listeler de paylaşılıp sonra doldurulabilir."
+          }
+        }
+      }
     },
     "Optional reason" : {
 
@@ -12764,10 +13524,36 @@
 
     },
     "Question list scope" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Question list scope"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liste türü"
+          }
+        }
+      }
     },
     "Question Lists" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Question Lists"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soru Listeleri"
+          }
+        }
+      }
     },
     "Question status" : {
 
@@ -13798,13 +14584,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This list will be deleted. Questions and answers will stay unchanged."
+            "value" : "This list will be deleted. Questions and answers will stay unchanged. If you shared this list, those links stop working and the people who accepted it lose it."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bu liste silinecek. Sorular ve cevaplar değişmeden kalacak."
+            "value" : "Bu liste silinecek. Sorular ve cevaplar değişmeden kalacak. Bu listeyi paylaştıysan bağlantılar çalışmaz olur ve listeyi kabul edenler listeye erişemez."
           }
         }
       }
@@ -14142,13 +14928,52 @@
 
     },
     "Received" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Received"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alınanlar"
+          }
+        }
+      }
     },
     "Recipient" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recipient"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alıcı"
+          }
+        }
+      }
     },
     "Regenerate Link" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regenerate Link"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bağlantıyı yenile"
+          }
+        }
+      }
     },
     "Reject" : {
 
@@ -14166,43 +14991,199 @@
 
     },
     "Remove Shared List" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove Shared List"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paylaşılan listeyi kaldır"
+          }
+        }
+      }
     },
     "Remove shared list?" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove shared list?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paylaşılan liste kaldırılsın mı?"
+          }
+        }
+      }
     },
     "Revoke Share" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revoke Share"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paylaşımı iptal et"
+          }
+        }
+      }
     },
     "Select a Recipient" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select a Recipient"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir alıcı seç"
+          }
+        }
+      }
     },
     "Selected" : {
 
     },
     "Send Answers" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send Answers"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cevapları gönder"
+          }
+        }
+      }
     },
     "Send answers?" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send answers?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cevaplar gönderilsin mi?"
+          }
+        }
+      }
     },
     "Sent" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sent"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gönderilenler"
+          }
+        }
+      }
     },
     "Share Details" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share Details"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paylaşım ayrıntıları"
+          }
+        }
+      }
     },
     "Share Link" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share Link"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bağlantıyı paylaş"
+          }
+        }
+      }
     },
     "Share List" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share List"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listeyi paylaş"
+          }
+        }
+      }
     },
     "Share Not Found" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share Not Found"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paylaşım bulunamadı"
+          }
+        }
+      }
     },
     "Share Options" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share Options"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paylaşım seçenekleri"
+          }
+        }
+      }
     },
     "share.answerLine" : {
       "extractionState" : "manual",
@@ -14239,13 +15220,52 @@
       }
     },
     "Shared List" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shared List"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paylaşılan liste"
+          }
+        }
+      }
     },
     "Shared List Not Found" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shared List Not Found"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paylaşılan liste bulunamadı"
+          }
+        }
+      }
     },
     "Sign in with a permanent account to accept shared question lists." : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in with a permanent account to accept shared question lists."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paylaşılan soru listelerini kabul etmek için kalıcı bir hesapla giriş yap."
+          }
+        }
+      }
     },
     "Source" : {
 
@@ -14254,19 +15274,84 @@
 
     },
     "The list questions are snapshotted now. If answers are included, only your current text answers are shared." : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The list questions are snapshotted now. If answers are included, only your current text answers are shared."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listedeki sorular şimdi kaydedilir. Cevaplar eklenirse yalnızca şu anki yazılı cevapların paylaşılır."
+          }
+        }
+      }
     },
     "This list was shared as empty questions." : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This list was shared as empty questions."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu liste cevapsız, yalnızca sorular olarak paylaşıldı."
+          }
+        }
+      }
     },
     "This removes the shared list from your account. The owner will no longer see future replies from you." : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This removes the shared list from your account. The owner will no longer see future replies from you."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu, paylaşılan listeyi hesabından kaldırır. Liste sahibi bundan sonra senin cevaplarını görmez."
+          }
+        }
+      }
     },
     "This shared list is empty. You can keep it accepted and answer questions after they are added to a future shared list." : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This shared list is empty. You can keep it accepted and answer questions after they are added to a future shared list."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu paylaşılan liste boş. Listeyi tutabilir, sorular ileride paylaşılacak bir listeye eklendiğinde cevaplayabilirsin."
+          }
+        }
+      }
     },
     "This shared list may have been revoked." : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This shared list may have been revoked."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu paylaşılan liste iptal edilmiş olabilir."
+          }
+        }
+      }
     },
     "toast.answersSent" : {
       "extractionState" : "manual",
@@ -14326,7 +15411,20 @@
 
     },
     "Your current answers for this shared list will be sent back to the list owner." : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your current answers for this shared list will be sent back to the list owner."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu paylaşılan liste için şu anki cevapların liste sahibine geri gönderilir."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
