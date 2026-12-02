@@ -181,6 +181,10 @@ struct QuestionListShareSheet: View {
         NavigationStack {
             Form {
                 Section {
+                    listHeader
+                }
+
+                Section {
                     Toggle("Include my text answers", isOn: $includeOwnerAnswers)
                     Text("The list questions are snapshotted now. If answers are included, only your current text answers are shared.")
                         .font(.footnote)
@@ -199,6 +203,9 @@ struct QuestionListShareSheet: View {
                     }
                 }
             }
+            .safeAreaInset(edge: .bottom) {
+                shareButton
+            }
             .navigationTitle("Share List")
             .accessibilityIdentifier("question-list-share-sheet")
             .toolbarTitleDisplayMode(.inline)
@@ -211,37 +218,66 @@ struct QuestionListShareSheet: View {
                     .accessibilityLabel(String(localized: "common.cancel"))
                     .accessibilityIdentifier("question-list-share-dismiss-button")
                 }
-
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(action: shareList) {
-                        if isCreating {
-                            ProgressView()
-                        } else {
-                            Label("Share List", systemImage: "square.and.arrow.up")
-                                .labelStyle(.iconOnly)
-                        }
-                    }
-                    .disabled(isCreating)
-                    .accessibilityLabel("Share List")
-                    .accessibilityIdentifier("question-list-share-toolbar-share-button")
-                    .background(
-                        QuestionListShareActivityAnchor(
-                            payload: $activityPayload,
-                            onFinish: activityDidFinish
-                        )
-                    )
-                }
             }
         }
     }
 
+    /// The list being shared: its name and how many questions the link will carry.
+    private var listHeader: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "list.bullet.rectangle")
+                .font(.title2)
+                .foregroundStyle(Color.accentColor)
+                .frame(width: 44, height: 44)
+                .background(Color.accentColor.opacity(0.12), in: .rect(cornerRadius: 10))
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(list.name)
+                    .font(.headline)
+
+                Text("\(list.questionIds.count) questions")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// The one action of this sheet. The spinner sits beside the label while the link is made, so
+    /// the button never changes size or loses its name.
+    private var shareButton: some View {
+        Button(action: shareList) {
+            HStack(spacing: 8) {
+                if isCreating {
+                    ProgressView()
+                }
+                Label("listShare.sheet.shareButton", systemImage: "square.and.arrow.up")
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.borderedProminent)
+        .controlSize(.large)
+        .disabled(isCreating)
+        .accessibilityIdentifier("question-list-share-toolbar-share-button")
+        .padding()
+        .background(.bar)
+        .background(
+            QuestionListShareActivityAnchor(
+                payload: $activityPayload,
+                onFinish: activityDidFinish
+            )
+        )
+    }
+
     private var currentSenderDisplayName: String {
-        guard let result else { return "TriQ user" }
+        let fallbackName = String(localized: "listShare.fallback.senderName")
+        guard let result else { return fallbackName }
         if let ownerDisplayName = sharedQuestionListStore.ownedShare(withID: result.shareId)?.ownerDisplayName {
             return ownerDisplayName
         }
         let username = authModel.username.trimmingCharacters(in: .whitespacesAndNewlines)
-        return username.isEmpty ? "TriQ user" : username
+        return username.isEmpty ? fallbackName : username
     }
 
     private func shareList() {
@@ -254,6 +290,9 @@ struct QuestionListShareSheet: View {
                     includeOwnerAnswers: includeOwnerAnswers
                 )
                 result = creationResult
+                // The spinner stops before the system share sheet is asked to appear: that sheet can
+                // be slow, or block the main thread (#277), and the link already exists.
+                isCreating = false
                 activityPayload = QuestionListShareActivityPayload.make(
                     senderDisplayName: currentSenderDisplayName,
                     listName: list.name,
@@ -261,6 +300,7 @@ struct QuestionListShareSheet: View {
                     url: creationResult.shareURL
                 )
             } catch {
+                isCreating = false
                 let message = QuestionListShareService.userFacingMessage(for: error)
                 errorMessage = message
                 toastCenter.showError(
@@ -268,7 +308,6 @@ struct QuestionListShareSheet: View {
                     accessibilityIdentifier: "question-list-share-error-toast"
                 )
             }
-            isCreating = false
         }
     }
 
@@ -415,7 +454,9 @@ struct QuestionListSharesHubView: View {
                                         title: acceptedShare.share.listName,
                                         subtitle: "\(UserHandleFormatter.handle(acceptedShare.share.ownerDisplayName)) · \(acceptedShare.share.questionIds.count) questions",
                                         iconName: "tray.and.arrow.down.fill",
-                                        badgeText: acceptedShare.recipient.repliedAt == nil ? "Open" : "Replied",
+                                        badgeTitle: acceptedShare.recipient.repliedAt == nil
+                                            ? "listShare.badge.open"
+                                            : "listShare.badge.replied",
                                         showsUnreadDot: false
                                     )
                                 }
@@ -458,15 +499,9 @@ struct QuestionListSharesHubView: View {
             title: share.listName,
             subtitle: "\(share.questionIds.count) questions",
             iconName: "paperplane.fill",
-            badgeText: badgeText(for: share),
+            badgeTitle: SentShareStatus(share: share).badgeTitle,
             showsUnreadDot: hasUnreadReply(in: share.id)
         )
-    }
-
-    private func badgeText(for share: QuestionListShare) -> String {
-        guard share.status == .active else { return "Revoked" }
-        guard share.isLinkEnabled else { return "Link off" }
-        return share.acceptedRecipientCount > 0 ? "Compare" : "Awaiting"
     }
 
     private func hasUnreadReply(in shareId: String) -> Bool {
@@ -491,6 +526,7 @@ struct OwnedQuestionListShareDetailView: View {
     @State private var selectedRecipientID: String?
     @State private var sentShareDetailsRoute: SentShareDetailsRoute?
     @State private var presentedQuestion: ExpandedQuestionState?
+    @State private var pendingLinkAction: OwnedShareLinkAction?
 
     private var share: QuestionListShare? {
         sharedQuestionListStore.ownedShare(withID: shareID)
@@ -507,7 +543,7 @@ struct OwnedQuestionListShareDetailView: View {
 
     var body: some View {
         content
-            .navigationTitle(share?.listName ?? "Sent Share")
+            .navigationTitle(share?.listName ?? String(localized: "listShare.fallback.sentShare"))
             .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 if let share {
@@ -584,10 +620,14 @@ struct OwnedQuestionListShareDetailView: View {
                     }
                     .listRowBackground(Color.clear)
                 } else {
+                    if SentShareStatus(share: share).isWaitingForRecipients {
+                        waitingForReplies
+                    }
+
                     SharedQuestionListComparisonList(
                         share: share,
-                        leftTitle: "You",
-                        rightTitle: "Recipient",
+                        leftTitle: String(localized: "listShare.column.you"),
+                        rightTitle: String(localized: "Recipient"),
                         leftAnswersForQuestion: share.ownerTextSnapshot(for:),
                         rightAnswersForQuestion: { _ in [] },
                         onOpenQuestion: openQuestion
@@ -603,6 +643,38 @@ struct OwnedQuestionListShareDetailView: View {
                 Label("Share Not Found", systemImage: "exclamationmark.triangle")
             }
         }
+    }
+
+    /// Shown while the link is live and nobody has accepted it: the sender's next step is to send
+    /// the link again, from the options menu.
+    private var waitingForReplies: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 4) {
+                Label("listShare.waiting.title", systemImage: "hourglass")
+                    .font(.headline)
+
+                Text("listShare.waiting.body")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("owned-shared-list-waiting")
+        }
+    }
+
+    @ViewBuilder
+    private func linkActionButton(
+        _ action: OwnedShareLinkAction,
+        title: LocalizedStringKey,
+        systemImage: String,
+        for share: QuestionListShare
+    ) -> some View {
+        Button(role: action == .revoke ? .destructive : nil) {
+            pendingLinkAction = action
+        } label: {
+            Label(title, systemImage: systemImage)
+        }
+        .disabled(!action.isAvailable(for: share))
     }
 
     @ViewBuilder
@@ -639,26 +711,36 @@ struct OwnedQuestionListShareDetailView: View {
                 Label("Details", systemImage: "info.circle")
             }
 
-            Button {
-                Task { await disableLink(share) }
-            } label: {
-                Label("Disable Link", systemImage: "minus.circle")
+            linkActionButton(.disable, title: "Disable Link", systemImage: "minus.circle", for: share)
+            linkActionButton(.regenerate, title: "Regenerate Link", systemImage: "arrow.clockwise", for: share)
+            linkActionButton(.revoke, title: "Revoke Share", systemImage: "xmark.circle", for: share)
+        }
+        // One popover on the menu itself: a popover on a menu item would go away with the menu.
+        .popover(
+            item: $pendingLinkAction,
+            attachmentAnchor: .rect(.bounds),
+            arrowEdge: .top
+        ) { action in
+            SharedQuestionListConfirmationPopover(
+                title: action.confirmationTitle,
+                message: action.confirmationMessage,
+                actionTitle: action.confirmationActionTitle,
+                actionRole: action.isDestructive ? .destructive : nil
+            ) {
+                pendingLinkAction = nil
+                Task { await perform(action, on: share) }
             }
-            .disabled(!share.isLinkEnabled || share.status != .active)
+        }
+    }
 
-            Button {
-                Task { await regenerateLink(share) }
-            } label: {
-                Label("Regenerate Link", systemImage: "arrow.clockwise")
-            }
-            .disabled(share.status != .active)
-
-            Button(role: .destructive) {
-                Task { await revoke(share) }
-            } label: {
-                Label("Revoke Share", systemImage: "xmark.circle")
-            }
-            .disabled(share.status != .active)
+    private func perform(_ action: OwnedShareLinkAction, on share: QuestionListShare) async {
+        switch action {
+        case .disable:
+            await disableLink(share)
+        case .regenerate:
+            await regenerateLink(share)
+        case .revoke:
+            await revoke(share)
         }
     }
 
@@ -764,8 +846,12 @@ private struct SentShareDetailsSheet: View {
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
 
-                        Label(linkStatusText(for: share), systemImage: linkStatusIcon(for: share))
-                            .font(.footnote)
+                        Label {
+                            Text(SentShareStatus(share: share).linkStatusTitle)
+                        } icon: {
+                            Image(systemName: linkStatusIcon(for: share))
+                        }
+                        .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 4)
@@ -783,11 +869,6 @@ private struct SentShareDetailsSheet: View {
                 Label("Share Not Found", systemImage: "exclamationmark.triangle")
             }
         }
-    }
-
-    private func linkStatusText(for share: QuestionListShare) -> String {
-        guard share.status == .active else { return "Share revoked" }
-        return share.isLinkEnabled ? "Link active" : "Link disabled"
     }
 
     private func linkStatusIcon(for share: QuestionListShare) -> String {
@@ -1225,7 +1306,7 @@ private struct SharedQuestionListRow: View {
     let title: String
     let subtitle: LocalizedStringKey
     let iconName: String
-    let badgeText: String
+    let badgeTitle: LocalizedStringResource
     let showsUnreadDot: Bool
 
     var body: some View {
@@ -1259,7 +1340,7 @@ private struct SharedQuestionListRow: View {
 
             Spacer()
 
-            Text(badgeText)
+            Text(badgeTitle)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
         }

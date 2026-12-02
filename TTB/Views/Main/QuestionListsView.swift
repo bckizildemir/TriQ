@@ -12,12 +12,12 @@ struct QuestionListsContentView: View {
 
         var id: String { rawValue }
 
-        var title: String {
+        var title: LocalizedStringResource {
             switch self {
             case .mine:
-                return "Lists"
+                return "listShare.scope.lists"
             case .shared:
-                return "Shared"
+                return "listShare.scope.shared"
             }
         }
     }
@@ -224,7 +224,7 @@ private struct QuestionListDetailSheetPresenter: ViewModifier {
                             QuestionListQuestionPickerView(list: list)
                         case .share:
                             QuestionListShareSheet(list: list)
-                                .presentationDetents([.height(360)])
+                                .presentationDetents([.medium, .large])
                                 .presentationDragIndicator(.visible)
                         }
                     } else {
