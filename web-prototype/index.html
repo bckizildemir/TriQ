@@ -305,7 +305,7 @@
   .v4 .seg { display: inline-flex; background: var(--field); border: 1px solid var(--line); border-radius: 999px; padding: 4px; font-weight: 800; font-size: 14px; }
   .v4 .seg span { padding: 7px 16px; border-radius: 999px; color: var(--muted); } .v4 .seg span:first-child { background: var(--blue); color: var(--on-accent); }
   /* screenshot slots: a CSS placeholder sits under the image; the image covers it when the file exists, onerror removes it when it does not */
-  .v4 .slot { position: relative; aspect-ratio: 585 / 1266; background: var(--card); }
+  .v4 .slot { position: relative; box-sizing: content-box; aspect-ratio: 585 / 1266; background: var(--card); }
   .v4 .slot img { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; object-fit: cover; }
   .v4 .mock { position: absolute; inset: 0; padding: 38px 14px 14px; display: flex; flex-direction: column; gap: 9px; color: var(--ink); font-size: 12px; line-height: 1.25; text-align: center; }
   .v4 .mock::before { content: ""; position: absolute; top: 12px; left: 50%; width: 34%; height: 8px; border-radius: 6px; background: var(--dot); transform: translateX(-50%); }
@@ -519,7 +519,7 @@
           </ol>
           <p class="note" data-i="sh_note"></p>
         </div>
-        <div class="vis"><div class="phone slot"><div class="mock" aria-hidden="true"><h4 data-i="mk_t"></h4><div class="row" data-i="mk_q1"></div><div class="row" data-i="mk_q2"></div><div class="row" data-i="mk_q3"></div><span class="pill" data-i="mk_share"></span></div><img src="shots/list-new.jpg" onerror="this.remove()" alt="A question list in TriQ, ready to share with a link" width="585" height="1266"></div></div>
+        <div class="vis"><div class="phone slot"><div class="mock" aria-hidden="true"><h4 data-i="mk_t"></h4><div class="row" data-i="mk_q1"></div><div class="row" data-i="mk_q2"></div><div class="row" data-i="mk_q3"></div><span class="pill" data-i="mk_share"></span></div><img src="shots/list-new.jpg" onerror="this.remove()" alt="The Question Lists sheet in TriQ with a list called Movies" width="585" height="1266"></div></div>
       </div></div>
       <div class="sec"><div class="others rv">
         <div><h3 data-i="oth_h"></h3><p data-i="oth_p"></p></div>
@@ -528,8 +528,8 @@
       <div class="sec"><h2 class="h rv" data-i="scr_h">What it looks like</h2>
         <div class="shots">
           <figure class="rv" style="margin:0"><div class="phone"><img src="shots/home.jpg" alt="TriQ home screen with today's question and three empty answer slots" width="585" height="1266"></div><figcaption data-i="cap1"></figcaption></figure>
-          <figure class="rv" style="--d:80ms;margin:0"><div class="phone"><img src="shots/editor-new.jpg" onerror="this.onerror=null;this.src='shots/editor.jpg'" alt="An open question card with answers and images" width="585" height="1266"></div><figcaption data-i="cap2"></figcaption></figure>
-          <figure class="rv" style="--d:160ms;margin:0"><div class="phone slot"><div class="mock" aria-hidden="true"><h4 data-i="q_c"></h4><div class="qa"><b>1</b><span data-i="a_c1"></span></div><div class="qa"><b>2</b><span data-i="a_c2"></span></div><div class="qa"><b>3</b><span data-i="a_c3"></span></div></div><img src="shots/saved-new.jpg" onerror="this.remove()" alt="A question card after saving, with all three answers filled in" width="585" height="1266"></div><figcaption data-i="cap3b"></figcaption></figure>
+          <figure class="rv" style="--d:80ms;margin:0"><div class="phone"><img src="shots/editor-new.jpg" onerror="this.onerror=null;this.src='shots/editor.jpg'" alt="The question editor: two answers typed in, the second slot still empty" width="585" height="1266"></div><figcaption data-i="cap2b"></figcaption></figure>
+          <figure class="rv" style="--d:160ms;margin:0"><div class="phone slot"><div class="mock" aria-hidden="true"><h4 data-i="q_c"></h4><div class="qa"><b>1</b><span data-i="a_c1"></span></div><div class="qa"><b>2</b><span data-i="a_c2"></span></div><div class="qa"><b>3</b><span data-i="a_c3"></span></div></div><img src="shots/saved-new.jpg" onerror="this.remove()" alt="TriQ home after saving: the Today's Questions card shows a saved answer in slots 1 and 3" width="585" height="1266"></div><figcaption data-i="cap3b"></figcaption></figure>
         </div></div>
       <div class="sec"><h2 class="h rv" data-i="feat_h">Everything you need, nothing you do not</h2><dl data-feats></dl></div>
       <div class="support"><p><span data-i="sup_p">Write to us:</span> <code>support@ (TBD)</code></p><div style="margin-top:14px"><a class="store" href="#not-live" data-nolive><small data-i="dl_small">Download on the</small>App Store</a><span class="nolive" data-i="nolive">NOT LIVE YET</span></div></div>
@@ -596,7 +596,8 @@
     q_c: ["What are 3 things you want to remember?", "Hatırlamak istediğin 3 şey nedir?"], a_c1: ["the walk home", "eve yürüyüş"], a_c2: ["a long phone call", "uzun bir telefon"], a_c3: ["the smell of rain", "yağmur kokusu"],
     /* variant 4, round 2 */
     prog: ["saved", "kaydedildi"], saved_btn: ["Saved", "Kaydedildi"], all_saved: ["All three cards saved.", "Üç kart da kaydedildi."], done4_p: ["Now make it yours. Star it, add an image, or share it.", "Şimdi kendine göre yap. Yıldızla, görsel ekle ya da paylaş."],
-    cap3b: ["A saved card, all three answers", "Kaydedilmiş kart, üç cevap da dolu"],
+    cap2b: ["Type your answers, leave a slot open", "Cevaplarını yaz, istersen bir boşluk bırak"],
+    cap3b: ["A saved card on your home screen", "Ana ekranında kaydedilmiş bir kart"],
     sh_eye: ["Question lists", "Soru listeleri"],
     sh_h: ["Ask the people who matter, three answers at a time.", "Önemli insanlara sor, üç cevapla."],
     sh_lead: ["Build a list of questions for your partner, a friend, or someone you are just getting to know. Send it with a link. They answer, send their answers back, and you both see what the other said.", "Partnerin, bir arkadaşın ya da yeni tanıştığın biri için bir soru listesi hazırla. Bağlantıyla gönder. O cevaplar, cevaplarını sana geri yollar, ikiniz de diğerinin ne dediğini görürsünüz."],
