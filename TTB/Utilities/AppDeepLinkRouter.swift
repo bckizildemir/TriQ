@@ -39,6 +39,24 @@ final class AppDeepLinkRouter: ObservableObject {
     }
     @Published var acceptedQuestionListShareDetail: AcceptedQuestionListShareNavigationRequest?
 
+    /// A list invite that arrived during onboarding, or was open when onboarding began. It is kept,
+    /// not shown: accepting a list in the middle of onboarding is not allowed. It opens the moment
+    /// onboarding ends. The latest invite wins. Kept in memory only, so quitting the app drops it.
+    private(set) var heldQuestionList: SharedQuestionListDeepLink?
+
+    /// True while the signed-in root shows the onboarding flow (or still loads whether to).
+    /// `AuthenticatedRootView` sets it. List invites wait while it is true; question links do not.
+    var isOnboardingActive = false {
+        didSet {
+            guard oldValue != isOnboardingActive else { return }
+            if isOnboardingActive {
+                holdOpenQuestionList()
+            } else {
+                releaseHeldQuestionList()
+            }
+        }
+    }
+
     private enum PendingLink: Equatable {
         case question(SharedQuestionDeepLink)
         case questionList(SharedQuestionListDeepLink)
@@ -57,6 +75,20 @@ final class AppDeepLinkRouter: ObservableObject {
 
         guard let questionId = Self.questionId(from: url) else { return }
         present(.question(SharedQuestionDeepLink(questionId: questionId)))
+    }
+
+    /// A list sheet already on screen when onboarding starts (a link opened on the sign-in screen,
+    /// then the user signed up) closes and waits, so Accept is never live over onboarding.
+    private func holdOpenQuestionList() {
+        guard let openList = sharedQuestionList else { return }
+        heldQuestionList = openList
+        sharedQuestionList = nil
+    }
+
+    private func releaseHeldQuestionList() {
+        guard let link = heldQuestionList else { return }
+        heldQuestionList = nil
+        present(.questionList(link))
     }
 
     private func present(_ link: PendingLink) {
@@ -82,7 +114,12 @@ final class AppDeepLinkRouter: ObservableObject {
         case .question(let deepLink):
             sharedQuestion = deepLink
         case .questionList(let deepLink):
-            sharedQuestionList = deepLink
+            // Every route to the screen (a fresh link, a promoted pending one) ends here.
+            if isOnboardingActive {
+                heldQuestionList = deepLink
+            } else {
+                sharedQuestionList = deepLink
+            }
         }
     }
 

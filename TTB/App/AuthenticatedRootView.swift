@@ -7,7 +7,12 @@ struct AuthenticatedRootView: View {
   @Binding var isLoading: Bool
 
   @EnvironmentObject private var authModel: AuthModel
+  @EnvironmentObject private var deepLinkRouter: AppDeepLinkRouter
   @StateObject private var onboardingViewModel = OnboardingViewModel()
+
+  private var isOnboardingActive: Bool {
+    onboardingViewModel.isLoading || onboardingViewModel.shouldShowOnboarding
+  }
 
   var body: some View {
     // No animation on these swaps. A guest who links an account changes `rootTaskID`, which
@@ -25,6 +30,14 @@ struct AuthenticatedRootView: View {
     }
     .onChange(of: onboardingViewModel.isLoading, initial: true) { _, newValue in
       isLoading = newValue
+    }
+    // A list invite waits while onboarding runs (or while we still find out whether it must), and
+    // opens once the main screen shows. See `AppDeepLinkRouter.isOnboardingActive`.
+    .onChange(of: isOnboardingActive, initial: true) { _, isActive in
+      deepLinkRouter.isOnboardingActive = isActive
+    }
+    .onDisappear {
+      deepLinkRouter.isOnboardingActive = false
     }
     .task(id: rootTaskID) {
       await onboardingViewModel.loadState(

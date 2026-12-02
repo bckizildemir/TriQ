@@ -130,4 +130,81 @@ struct AppDeepLinkRouterTests {
 
         #expect(router.sharedQuestion?.questionId == "question-1")
     }
+
+    // MARK: - Onboarding hold (#279)
+
+    @Test func listLinkDuringOnboardingIsHeldNotPresented() {
+        let router = AppDeepLinkRouter()
+        router.isOnboardingActive = true
+
+        router.handle(listURL)
+
+        #expect(router.sharedQuestionList == nil)
+        #expect(router.heldQuestionList?.shareCode == "list-code")
+    }
+
+    @Test func heldListLinkPresentsWhenOnboardingEnds() {
+        let router = AppDeepLinkRouter()
+        router.isOnboardingActive = true
+        router.handle(listURL)
+
+        router.isOnboardingActive = false
+
+        #expect(router.sharedQuestionList?.shareCode == "list-code")
+        #expect(router.heldQuestionList == nil)
+    }
+
+    @Test func listSheetAlreadyOpenWhenOnboardingStartsIsHeldAndComesBack() {
+        let router = AppDeepLinkRouter()
+        router.handle(listURL)
+
+        router.isOnboardingActive = true
+
+        #expect(router.sharedQuestionList == nil)
+        #expect(router.heldQuestionList?.shareCode == "list-code")
+
+        router.isOnboardingActive = false
+
+        #expect(router.sharedQuestionList?.shareCode == "list-code")
+    }
+
+    @Test func latestListLinkWinsWhileHeld() throws {
+        let router = AppDeepLinkRouter()
+        router.isOnboardingActive = true
+
+        router.handle(listURL)
+        router.handle(try #require(URL(string: "https://triq.web.app/l/other-code")))
+        router.isOnboardingActive = false
+
+        #expect(router.sharedQuestionList?.shareCode == "other-code")
+    }
+
+    @Test func listLinkAfterOnboardingShowsAtOnce() {
+        let router = AppDeepLinkRouter()
+        router.isOnboardingActive = true
+        router.isOnboardingActive = false
+
+        router.handle(listURL)
+
+        #expect(router.sharedQuestionList?.shareCode == "list-code")
+        #expect(router.heldQuestionList == nil)
+    }
+
+    @Test func questionLinkIsNotHeldDuringOnboarding() {
+        let router = AppDeepLinkRouter()
+        router.isOnboardingActive = true
+
+        router.handle(questionURL)
+
+        #expect(router.sharedQuestion?.questionId == "question-1")
+    }
+
+    @Test func endingOnboardingWithNothingHeldPresentsNothing() {
+        let router = AppDeepLinkRouter()
+        router.isOnboardingActive = true
+
+        router.isOnboardingActive = false
+
+        #expect(router.sharedQuestionList == nil)
+    }
 }
