@@ -39,7 +39,7 @@ class ProfileModel: ObservableObject {
   /// Owns "change email" (#262). The profile never writes a typed email: it writes the Auth email
   /// only once Auth has it.
   let emailChange: EmailChangeStore
-  private let usernameService = UsernameService()
+  private let usernameClaimer: any ProfileUsernameClaiming
   private var loadedUsername: String = ""
   private var loadedEmail: String = ""
   private let loadsRemoteData: Bool
@@ -70,11 +70,13 @@ class ProfileModel: ObservableObject {
     startsAuthListener: Bool = true,
     loadsRemoteData: Bool = true,
     photoRemover: any ProfilePhotoRemoving = LiveProfilePhotoRemover(),
-    emailChanger: any ProfileEmailChanging = LiveProfileEmailChanger()
+    emailChanger: any ProfileEmailChanging = LiveProfileEmailChanger(),
+    usernameClaimer: any ProfileUsernameClaiming = LiveProfileUsernameClaimer()
   ) {
     self.userId = userId
     self.loadsRemoteData = loadsRemoteData
     self.photoRemover = photoRemover
+    self.usernameClaimer = usernameClaimer
     self.emailChange = EmailChangeStore(changer: emailChanger)
     if startsAuthListener {
       setupAuthListener()
@@ -98,14 +100,16 @@ class ProfileModel: ObservableObject {
     profileImage: UIImage? = nil,
     profileImageURL: String? = nil,
     photoRemover: any ProfilePhotoRemoving = LiveProfilePhotoRemover(),
-    emailChanger: any ProfileEmailChanging = LiveProfileEmailChanger()
+    emailChanger: any ProfileEmailChanging = LiveProfileEmailChanger(),
+    usernameClaimer: any ProfileUsernameClaiming = LiveProfileUsernameClaimer()
   ) {
     self.init(
       userId: userId,
       startsAuthListener: false,
       loadsRemoteData: false,
       photoRemover: photoRemover,
-      emailChanger: emailChanger
+      emailChanger: emailChanger,
+      usernameClaimer: usernameClaimer
     )
     self.profileImage = profileImage
     self.profileImageURL = profileImageURL
@@ -116,6 +120,13 @@ class ProfileModel: ObservableObject {
     self.statistics = statistics
     self.isAdmin = isAdmin
     isLoading = false
+  }
+
+  /// Sets what the model counts as saved, as a finished load or save would, so a test can change
+  /// it while an email sync is suspended.
+  func setLoadedProfileForTesting(username: String, email: String) {
+    loadedUsername = username
+    loadedEmail = email
   }
   #endif
 
@@ -197,17 +208,30 @@ class ProfileModel: ObservableObject {
   /// username registry still hold the old one, so username sign-in would fail (#262). Write the Auth
   /// email once it differs, then show it. A load for another user, or an email the screen changed
   /// meanwhile, is left alone.
-  private func syncStoredEmail(forUserId loadedUserId: String) async {
+  ///
+  /// The write re-sends the username, so it runs only while that username is still the saved one:
+  /// a save of a new name during the reload would otherwise be undone on the server.
+  func syncStoredEmail(forUserId loadedUserId: String) async {
     let storedEmail = loadedEmail
     guard let syncedEmail = await emailChange.syncStoredEmailIfNeeded(
+      userId: loadedUserId,
       storedEmail: storedEmail,
-      username: loadedUsername
+      currentUsername: { [self] in
+        usernameToSync(forUserId: loadedUserId, storedEmail: storedEmail)
+      }
     ) else { return }
     guard userId == loadedUserId, loadedEmail == storedEmail else { return }
     loadedEmail = syncedEmail
     if email == storedEmail {
       email = syncedEmail
     }
+  }
+
+  /// The saved username to send with the email sync, or `nil` when the sync no longer applies: the
+  /// signed-in user changed, the screen changed the stored email, or a save is in flight.
+  private func usernameToSync(forUserId loadedUserId: String, storedEmail: String) -> String? {
+    guard userId == loadedUserId, loadedEmail == storedEmail, !isLoading else { return nil }
+    return loadedUsername
   }
 
   /// Applies the user document's `profileImageURL`. Internal, not private, so a test can reach
@@ -307,10 +331,9 @@ class ProfileModel: ObservableObject {
 
       // The email is not edited here (#262): it changes through `emailChange`, and only the email
       // Auth has may reach the profile. The stored one is sent back unchanged.
-      _ = try await usernameService.claimUsername(
+      try await usernameClaimer.claimUsername(
         normalizedUsername,
-        email: loadedEmail.isEmpty ? nil : loadedEmail,
-        isAnonymous: Auth.auth().currentUser?.isAnonymous
+        email: loadedEmail.isEmpty ? nil : loadedEmail
       )
 
       try await commitProfileUpdate(username: normalizedUsername)

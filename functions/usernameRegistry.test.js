@@ -179,6 +179,28 @@ test("resolveUsername falls back to the stored email when the Auth lookup fails"
   assert.deepEqual(result, { email: "old@example.com" });
 });
 
+test("resolveUsername logs a warning when the Auth lookup fails", async () => {
+  const db = createFakeDb({
+    usernames: {
+      berke: { uid: "user-1", username: "Berke", email: "old@example.com" },
+    },
+  });
+  const warnings = [];
+
+  await resolveUsername({
+    db,
+    username: "berke",
+    getAuthEmail: async () => {
+      throw Object.assign(new Error("auth unavailable"), { code: "auth/internal-error" });
+    },
+    logger: { warn: (message, fields) => warnings.push({ message, fields }) },
+  });
+
+  assert.equal(warnings.length, 1);
+  assert.equal(warnings[0].fields.uid, "user-1");
+  assert.equal(warnings[0].fields.code, "auth/internal-error");
+});
+
 test("resolveUsername falls back to the stored email when Auth has none for the account", async () => {
   const db = createFakeDb({
     usernames: {

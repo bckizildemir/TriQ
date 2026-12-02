@@ -67,15 +67,30 @@ final class EmailChangeStore {
     ///
     /// - Returns: the email written, or `nil` when nothing changed or the write failed. A failed
     ///   write is not shown: the next profile load tries again, and the old email still works.
-    func syncStoredEmailIfNeeded(storedEmail: String, username: String) async -> String? {
-        guard !isSending, !username.isEmpty else { return nil }
-        guard let authEmail = try? await changer.reloadedAuthEmail(),
+    ///
+    /// The write sends the username to the server, which re-registers it. A save of a new username
+    /// during the reload would then be undone, so `currentUsername` is read before the reload and
+    /// again after it, and the write is skipped unless both reads return the same non-empty name.
+    ///
+    /// - Parameters:
+    ///   - userId: the user the sync is for; the changer refuses to run for anyone else.
+    ///   - currentUsername: the username to write now, or `nil` when the sync no longer applies
+    ///     (another user, an edited email, a save in flight).
+    func syncStoredEmailIfNeeded(
+        userId: String,
+        storedEmail: String,
+        currentUsername: @MainActor () -> String?
+    ) async -> String? {
+        guard !isSending, let username = currentUsername(), !username.isEmpty else { return nil }
+        guard let authEmail = try? await changer.reloadedAuthEmail(forUserId: userId),
               !authEmail.isEmpty,
               authEmail.caseInsensitiveCompare(storedEmail) != .orderedSame
         else { return nil }
+        // The reload suspended: the user may have switched, edited or saved a new username meanwhile.
+        guard currentUsername() == username else { return nil }
 
         do {
-            try await changer.writeStoredEmail(username: username, email: authEmail)
+            try await changer.writeStoredEmail(userId: userId, username: username, email: authEmail)
         } catch {
             return nil
         }

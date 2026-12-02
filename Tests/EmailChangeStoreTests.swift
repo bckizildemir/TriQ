@@ -1,55 +1,7 @@
 import FirebaseAuth
 import Foundation
-import Synchronization
 import Testing
 @testable import TTB
-
-/// A stand-in for the Firebase calls behind "change email".
-private final class FakeProfileEmailChanger: ProfileEmailChanging, Sendable {
-    struct State {
-        var authEmail: String?
-        var reauthenticateError: (any Error)?
-        var sendError: (any Error)?
-        var writeError: (any Error)?
-        var sentTo: [String] = []
-        var writes: [String] = []
-    }
-
-    private let state: Mutex<State>
-
-    init(authEmail: String? = "old@example.com") {
-        state = Mutex(State(authEmail: authEmail))
-    }
-
-    var sentTo: [String] { state.withLock { $0.sentTo } }
-    var writes: [String] { state.withLock { $0.writes } }
-
-    func update(_ change: (inout State) -> Void) {
-        state.withLock { change(&$0) }
-    }
-
-    func authEmail() -> String? {
-        state.withLock { $0.authEmail }
-    }
-
-    func reloadedAuthEmail() async throws -> String? {
-        state.withLock { $0.authEmail }
-    }
-
-    func reauthenticate(password: String) async throws {
-        if let error = state.withLock({ $0.reauthenticateError }) { throw error }
-    }
-
-    func sendVerification(beforeUpdatingEmail newEmail: String) async throws {
-        if let error = state.withLock({ $0.sendError }) { throw error }
-        state.withLock { $0.sentTo.append(newEmail) }
-    }
-
-    func writeStoredEmail(username: String, email: String) async throws {
-        if let error = state.withLock({ $0.writeError }) { throw error }
-        state.withLock { $0.writes.append(email) }
-    }
-}
 
 /// #262: the stored email must stay the one Firebase Auth has, or username sign-in breaks.
 @MainActor
@@ -76,11 +28,82 @@ struct EmailChangeStoreTests {
         await store.requestChange(to: "new@example.com", password: "secret", currentEmail: "old@example.com")
         changer.update { $0.authEmail = "new@example.com" }
 
-        let written = await store.syncStoredEmailIfNeeded(storedEmail: "old@example.com", username: "berke")
+        let written = await store.syncStoredEmailIfNeeded(
+            userId: "user-1",
+            storedEmail: "old@example.com",
+            currentUsername: { "berke" }
+        )
 
         #expect(written == "new@example.com")
-        #expect(changer.writes == ["new@example.com"])
+        #expect(changer.writeRecords == [
+            .init(userId: "user-1", username: "berke", email: "new@example.com")
+        ])
         #expect(store.pendingEmail == nil)
+    }
+
+    @Test func aSyncWhileARequestIsSendingWritesNothing() async {
+        let gate = TestGate()
+        let changer = FakeProfileEmailChanger(authEmail: "new@example.com", reauthenticateGate: gate)
+        let store = EmailChangeStore(changer: changer)
+        let request = Task {
+            await store.requestChange(to: "new@example.com", password: "secret", currentEmail: "old@example.com")
+        }
+        await gate.waitUntilStarted()
+        #expect(store.isSending)
+
+        let written = await store.syncStoredEmailIfNeeded(
+            userId: "user-1",
+            storedEmail: "old@example.com",
+            currentUsername: { "berke" }
+        )
+
+        #expect(written == nil)
+        #expect(changer.writes.isEmpty)
+        gate.open()
+        await request.value
+    }
+
+    @Test func aSyncWithoutAUsernameWritesNothing() async {
+        let changer = FakeProfileEmailChanger(authEmail: "new@example.com")
+        let store = EmailChangeStore(changer: changer)
+
+        let emptyName = await store.syncStoredEmailIfNeeded(
+            userId: "user-1",
+            storedEmail: "old@example.com",
+            currentUsername: { "" }
+        )
+        let noName = await store.syncStoredEmailIfNeeded(
+            userId: "user-1",
+            storedEmail: "old@example.com",
+            currentUsername: { nil }
+        )
+
+        #expect(emptyName == nil)
+        #expect(noName == nil)
+        #expect(changer.writes.isEmpty)
+    }
+
+    /// The write re-sends the username; a name saved during the reload must not be re-claimed as the old one.
+    @Test func aSyncWritesNothingWhenTheUsernameChangesDuringTheReload() async {
+        let gate = TestGate()
+        let changer = FakeProfileEmailChanger(authEmail: "new@example.com", reloadGate: gate)
+        let store = EmailChangeStore(changer: changer)
+        var username: String? = "old-name"
+
+        let sync = Task {
+            await store.syncStoredEmailIfNeeded(
+                userId: "user-1",
+                storedEmail: "old@example.com",
+                currentUsername: { username }
+            )
+        }
+        await gate.waitUntilStarted()
+        username = "new-name"
+        gate.open()
+        let written = await sync.value
+
+        #expect(written == nil)
+        #expect(changer.writes.isEmpty)
     }
 
     @Test func aSyncWhileAuthStillHasTheOldEmailWritesNothingAndKeepsThePendingOne() async {
@@ -88,7 +111,11 @@ struct EmailChangeStoreTests {
         let store = EmailChangeStore(changer: changer)
         await store.requestChange(to: "new@example.com", password: "secret", currentEmail: "old@example.com")
 
-        let written = await store.syncStoredEmailIfNeeded(storedEmail: "old@example.com", username: "berke")
+        let written = await store.syncStoredEmailIfNeeded(
+            userId: "user-1",
+            storedEmail: "old@example.com",
+            currentUsername: { "berke" }
+        )
 
         #expect(written == nil)
         #expect(changer.writes.isEmpty)
@@ -101,7 +128,11 @@ struct EmailChangeStoreTests {
         let store = EmailChangeStore(changer: changer)
         await store.requestChange(to: "new@example.com", password: "secret", currentEmail: "old@example.com")
 
-        let written = await store.syncStoredEmailIfNeeded(storedEmail: "old@example.com", username: "berke")
+        let written = await store.syncStoredEmailIfNeeded(
+            userId: "user-1",
+            storedEmail: "old@example.com",
+            currentUsername: { "berke" }
+        )
 
         #expect(written == nil)
         #expect(store.pendingEmail == "new@example.com")

@@ -222,8 +222,8 @@ async function claimUsername({
 // `getAuthEmail(uid)` returns the email Firebase Auth has for the account. Username sign-in signs in to
 // Auth with it, so it must be the current one: after "change email" (#262) the stored copy is the old
 // email until the next profile sync. Without the callback, or when it fails or has no email, the stored
-// email is used, so a lookup outage never blocks a sign-in that worked before.
-async function resolveUsername({ db, username, getAuthEmail }) {
+// email is used, so a lookup outage never blocks a sign-in that worked before; `logger.warn` records it.
+async function resolveUsername({ db, username, getAuthEmail, logger }) {
   const normalizedUsername = normalizeUsername(username);
   validateNormalizedUsername(normalizedUsername);
 
@@ -240,8 +240,14 @@ async function resolveUsername({ db, username, getAuthEmail }) {
       if (typeof authEmail === "string" && authEmail.trim().length > 0) {
         return { email: authEmail.trim() };
       }
-    } catch {
-      // Fall back to the stored email below.
+    } catch (error) {
+      // Fall back to the stored email below, but leave a trace: an Auth outage would otherwise
+      // hand out the stale registry email with no sign in the logs.
+      logger?.warn?.("resolveUsername: Auth email lookup failed, using the stored email", {
+        uid: data.uid,
+        code: error?.code,
+        message: error?.message,
+      });
     }
   }
 

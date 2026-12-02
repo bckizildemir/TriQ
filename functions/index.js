@@ -582,6 +582,7 @@ exports.resolveUsername = onCall({ region: REGION, enforceAppCheck: true }, asyn
     username: request.data?.username,
     // The current Auth email, not the registry copy, which is stale after "change email" (#262).
     getAuthEmail: async (uid) => (await admin.auth().getUser(uid)).email,
+    logger,
   });
 });
 

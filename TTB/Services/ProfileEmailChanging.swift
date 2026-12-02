@@ -9,8 +9,9 @@ protocol ProfileEmailChanging: Sendable {
     func authEmail() -> String?
 
     /// Reloads the Auth user from the server and returns its email. Opening the verification link
-    /// changes the email on the server, and the SDK learns of it only through a reload.
-    func reloadedAuthEmail() async throws -> String?
+    /// changes the email on the server, and the SDK learns of it only through a reload. Returns
+    /// `nil` without reloading when the signed-in user is no longer `userId`.
+    func reloadedAuthEmail(forUserId userId: String) async throws -> String?
 
     /// Proves the user knows the current password. Firebase asks for it before a sensitive change.
     func reauthenticate(password: String) async throws
@@ -19,8 +20,9 @@ protocol ProfileEmailChanging: Sendable {
     func sendVerification(beforeUpdatingEmail newEmail: String) async throws
 
     /// Writes `email` to the user document and the username registry, which `resolveUsername`
-    /// reads at username sign-in. Keeps the current username.
-    func writeStoredEmail(username: String, email: String) async throws
+    /// reads at username sign-in. Keeps `username`. Throws without writing when the signed-in user
+    /// is no longer `userId`.
+    func writeStoredEmail(userId: String, username: String, email: String) async throws
 }
 
 /// The live adapter. It only forwards to the SDK; the rules and the error mapping are in
@@ -31,9 +33,13 @@ struct LiveProfileEmailChanger: ProfileEmailChanging {
         return user.email
     }
 
-    func reloadedAuthEmail() async throws -> String? {
-        guard let user = Auth.auth().currentUser, !user.isAnonymous else { return nil }
+    func reloadedAuthEmail(forUserId userId: String) async throws -> String? {
+        guard let user = Auth.auth().currentUser, user.uid == userId, !user.isAnonymous else {
+            return nil
+        }
         try await user.reloadAsync()
+        // A sign-in as another user can finish during the reload.
+        guard Auth.auth().currentUser?.uid == userId else { return nil }
         return user.email
     }
 
@@ -50,10 +56,13 @@ struct LiveProfileEmailChanger: ProfileEmailChanging {
         try await user.sendEmailVerificationAsync(beforeUpdatingEmail: newEmail)
     }
 
-    func writeStoredEmail(username: String, email: String) async throws {
+    func writeStoredEmail(userId: String, username: String, email: String) async throws {
+        guard Auth.auth().currentUser?.uid == userId else { throw EmailChangeFailure.notAvailable }
         // The server takes the email from the ID token, which still carries the old one until it is
         // refreshed after the change.
         try await Auth.auth().currentUser?.forceRefreshIDToken()
+        // The write runs as whoever is signed in now, so check again right before it.
+        guard Auth.auth().currentUser?.uid == userId else { throw EmailChangeFailure.notAvailable }
         _ = try await UsernameService().claimUsername(username, email: email, isAnonymous: false)
     }
 }
