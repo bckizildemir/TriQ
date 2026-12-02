@@ -262,8 +262,9 @@ actor QuestionListShareService {
         return QuestionListSharePreview(
             shareId: shareId,
             shareCode: shareCode,
-            listName: listName,
-            ownerDisplayName: ownerDisplayName,
+            // The server writes English defaults for a missing name; show the localized ones.
+            listName: ShareFallbackNames.listName(from: listName),
+            ownerDisplayName: ShareFallbackNames.userName(from: ownerDisplayName),
             questionCount: questionCount,
             includeOwnerAnswers: includeOwnerAnswers,
             recipientCap: recipientCap,

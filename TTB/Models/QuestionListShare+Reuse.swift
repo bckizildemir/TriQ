@@ -10,12 +10,17 @@ extension QuestionListShare {
     /// recipient: it is active, its link is on, it has a code and it is not full. Otherwise the caller
     /// creates a new share. `shares` is searched in order, so the newest first when the store's order
     /// is kept.
+    ///
+    /// A share that includes the owner's answers is never reused from another sheet: it holds the
+    /// answers as they were when it was made, and the sheet promises the current ones. Only the sheet
+    /// that made such a link keeps it (`CreatedQuestionListShare`).
     static func reusableShare(
         in shares: [QuestionListShare],
         for list: QuestionList,
         includeOwnerAnswers: Bool
     ) -> QuestionListShare? {
-        shares.first { share in
+        guard !includeOwnerAnswers else { return nil }
+        return shares.first { share in
             share.sourceListId == list.id
                 && share.questionIds == list.questionIds
                 && share.includeOwnerAnswers == includeOwnerAnswers

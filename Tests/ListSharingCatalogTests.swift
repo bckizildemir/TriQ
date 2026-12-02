@@ -59,6 +59,7 @@ struct ListSharingCatalogTests {
         "listShare.column.you",
         "listShare.fallback.sentShare",
         "listShare.fallback.senderName",
+        "listShare.fallback.listName",
         "listShare.sheet.shareButton",
         "listShare.waiting.title",
         "listShare.waiting.body",

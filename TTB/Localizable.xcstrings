@@ -9253,6 +9253,23 @@
         }
       }
     },
+    "listShare.fallback.listName" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Question list"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soru listesi"
+          }
+        }
+      }
+    },
     "listShare.fallback.senderName" : {
       "extractionState" : "manual",
       "localizations" : {
