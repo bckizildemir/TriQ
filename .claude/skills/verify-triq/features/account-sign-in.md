@@ -2,7 +2,7 @@
 
 A permanent account signs out from Profile and signs back in on the sign-in screen with its username or its email. The
 Sign Up screen creates a new account and shows an error alert for each bad input.
-Status: unproved draft (written from source 2026-11-30). The sign-in form's unknown-name alert is proved in [Guest
+Status: partly proved 2026-12-02 (run `2026-12-02-104235-5ff5`): sign-out (no confirmation), sign-in by username, wrong password, sign-up empty / bad email / mismatch / taken name, successful sign-up of a second account. Not driven: sign-in by email, reserved names, weak password, guest sign-out. The sign-in form's unknown-name alert is proved in [Guest
 onboarding](./guest-onboarding.md); the rest here is not.
 
 **Live-data class: writes live.** Sign-in by username calls `resolveUsername` (read-only, App Check) and then Firebase
@@ -100,3 +100,11 @@ screen. Password fields: tap the eye ("Show password") **first**, then the field
 - `resetPassword` exists in `AuthModel` but no screen calls it: there is no "Forgot password" path to drive.
 - A refused Sign Up that fails to delete its Auth user leaves an orphan; the log of `deleteUserAndAuth` is not read
   here.
+
+## Gotchas (run 2026-12-02-104235-5ff5)
+
+- Sign-in and Sign Up fields keep their text between screens (Back and "Don't have an account?" do not clear them), and
+  Backspace with `axe key-sequence` did not clear a field reliably (text got doubled). Clear by `vt revive`, then type fresh.
+- Open the eyes by coordinate first (Sign In: 333,246 then fields; Sign Up: 333,315 and 333,363). Sign-in fields: tap
+  (250,194) username, (220,243) password; tap blank space (195,120) to hide the keyboard before "Sign In".
+- A refused Sign Up with a taken name shows "This username is already taken." (server log: `claimusername` 409).

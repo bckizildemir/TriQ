@@ -4,7 +4,7 @@ Account A shares a question list with a link; account B opens the link on the sa
 under Profile → Question Lists → "Shared", answers and sends its answers back; A sees the reply. A guest opening the
 link sees the preview and cannot accept. This replaces the old "verified-unreachable" receive path: one device holds
 both accounts one after the other (sign out A, sign up B).
-Status: unproved draft (written from source 2026-11-30).
+Status: partly proved 2026-12-02 (run `2026-12-02-104235-5ff5`, iOS 27.0, English): share create, preview, accept, Shared tab, reply, owner compare. Not driven: guest preview, the share-sheet Copy, the cleanup deletes.
 
 **Live-data class: writes live.** Callables: `claimUsername` (A upgrade, B sign-up), `createQuestionList`,
 `setQuestionInList` (`question-lists.md`), `saveQuestionAnswers` (A and B), `createQuestionListShare` (App Check,
@@ -31,16 +31,16 @@ share id in `live=` lines. Account deletion removes A's lists and shares and B's
   account?" pushes Sign Up (`RegistrationView.swift`): Username, Email, Password, Confirm password, two eyes, "Sign
   Up". It creates the Auth user, claims the username, then the root loads onboarding for the new uid
   (`AuthenticatedRootView.swift:28-37`, `OnboardingViewModel.swift:73-95`): the five-step intro runs again, then Home.
-- `receive-preview` B opens the link: sheet "Shared List" with the list name, "@<A> shared 1 questions." (sic, no
+- `receive-preview` B opens the link: sheet "Shared List" with the list name, "@<A> shared 1 question." (sic, no
   singular: `SharedQuestionListViews.swift:40`), "Answers are included after you accept." and "Accept List"
   (`shared-list-accept-button`, `:65`, enabled for a permanent account).
 - `receive-accept` `shared-list-accept-button` (`acceptQuestionListShare`) dismisses the sheet and pushes
   `accepted-shared-list-detail` on Home (`:154-162`, `HomeView.swift:138-139,144-148`, `MainTabView.swift:68-71`):
-  title = list name, "@<A> shared 1 questions.", a comparison card (column titles `@<A>` and `You`, three answer rows,
+  title = list name, "@<A> shared 1 question.", a comparison card (column titles `@<A>` and `You`, three answer rows,
   "-" for an empty one), a trash "Remove Shared List" and a bottom-bar `shared-list-send-answers-button` ("Send
   Answers", `:858`).
 - `receive-tab` Profile → Question Lists → "Shared" (`RadioButton`): `question-list-shares-hub` with a "Received"
-  section and the row `shared-list-received-row-<shareId>` ("<list>", "@<A> · 1 questions", badge "Open", then
+  section and the row `shared-list-received-row-<shareId>` ("<list>", "@<A> · 1 question", badge "Open", then
   "Replied"). An empty hub says "No Shared Lists" (`:396-402`).
 - `reply-send` B answers the question (tap the comparison card: it opens the question card), then "Send Answers" →
   popover "Send answers?" ("Your current answers for this shared list will be sent back to the list owner.", buttons
@@ -103,7 +103,7 @@ of every shot, tree and `run.txt`; tap the eye of every password field before th
    (`profile.md`, Gotchas). Record the username in `live=`.
 5. **B previews and accepts:** `xcrun simctl openurl <UDID> "ttbp://l/$CODE"` (the https `LINK` may open Safari: try
    it once and say which; `ttbp://l/<code>` is the same route). A SpringBoard "Open in “TTB”?" may need "Open". Expect
-   the sheet "Shared List": `Movies`, `@verifytriq-<run-id> shared 1 questions.`, "Answers are included after you
+   the sheet "Shared List": `Movies`, `@verifytriq-<run-id> shared 1 question.`, "Answers are included after you
    accept.", `shared-list-accept-button` enabled. `vt shot lsr-preview`, `vt tree lsr-preview`. `vt tap --once --id
    shared-list-accept-button`. Expect the sheet to close and `accepted-shared-list-detail` on Home (title `Movies`,
    the comparison card with `@verifytriq-<run-id>` answers in the left column and `-` on the right). If the Profile
@@ -155,3 +155,19 @@ of every shot, tree and `run.txt`; tap the eye of every password field before th
   not exist ([Deep links](./deep-links.md)).
 - After sign-out the sign-in screen shows at once: take no shot with an eye open; B's and A's passwords come only from
   their files.
+
+## Gotchas (run 2026-12-02-104235-5ff5)
+
+- **The system share sheet never rendered on the slim clone.** `createQuestionListShare` returned 200 and the app called
+  the share sheet, but its remote UI did not show and the spinner stayed on. Take the link from the app log instead:
+  `xcrun simctl spawn <UDID> log show --last 3m --predicate 'process == "TTB"' | grep -oE 'https://ttbp-9d652.web.app/share/lists/[A-Za-z0-9_-]+' | head -1`.
+  Then `vt revive` (the spinner does not clear). The Sent row `shared-list-sent-row` reads "Movies, 1 question, Awaiting".
+- Counts are singular now ("1 question", plurals #270).
+- Making the list: the list-from-card sheet's "Create" button is not tappable by `--label Create --element-type Button`
+  (two matches); tap by coordinate (194, 367), then tap the "List name" field by coordinate (190, 166) before `axe type`. The
+  "Create and Add" row did not add the question in this run (list stayed at 0 questions). Add it from the list detail:
+  `question-list-detail-add-button` → search → plus → close search → check mark (coordinate taps).
+- B's preview opens even while the onboarding intro still runs (the link sheet shows over it): finish the onboarding first.
+- The popover's "Send Answers" has no id: tap (220, 727). The toast `shared-list-reply-sent-toast` was gone before the
+  shot: prove the reply by the row badge "Replied" and `sendquestionlistsharereply` 200 in the server log.
+- Owner view: the comparison button label reads `@A, @B, <A answers>, <B answers>`.

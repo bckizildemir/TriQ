@@ -2,7 +2,7 @@
 
 A question that already has saved answers reopens with them. The user changes one answer, adds or removes an answer
 image and saves again. A removed image is deleted from Storage after the text save.
-Status: unproved draft (written from source 2026-11-30). First save and Find Image are proved in [Question
+Status: proved 2026-12-02 (run `2026-12-02-104235-5ff5`, guest): change text, add image, add-and-remove in one session, save with image, relaunch shows the image, remove the saved image, save, relaunch shows none. First save and Find Image are proved in [Question
 card](./question-card.md); this file covers the second and third save.
 
 **Live-data class: writes live and AI call.** Opening the card is an AI call (`suggestQuickAnswers` below 5 stored
@@ -78,3 +78,10 @@ first full save also changes badges and statistics: [Profile edit](./profile-edi
   something for an image saved by an earlier save.
 - A text-only second save deletes no file: `deleteRemovedImages` looks only at slots whose baseline URL turned empty.
 - A failed save is not shown on the card (it has closed): the relaunch is the proof.
+
+## Gotchas (run 2026-12-02-104235-5ff5)
+
+- The add-image button of field 1 is at (335, 398) while the card shows the keyboard-free layout; the menu lists "Choose from
+  Library" and "Find Image". With an image the field grows (field 2 moves down to y 630).
+- `gcloud storage ls` of the question folder returned "matched no objects" after the delete, but it was not run while the
+  image existed in this run: the Storage delete itself is unproved.

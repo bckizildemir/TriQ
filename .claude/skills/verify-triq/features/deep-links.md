@@ -3,7 +3,7 @@
 A link `ttbp://q/<questionId>` or `https://ttbp-9d652.web.app/q/<questionId>` opens the shared question as a
 full-screen cover over whatever screen is up. A list link (`ttbp://l/<code>` or
 `https://ttbp-9d652.web.app/share/lists/<code>`) opens the "Shared List" sheet.
-Status: unproved draft (written from source 2026-11-30). Nobody has driven it yet.
+Status: proved 2026-12-02 (run `2026-12-02-104235-5ff5`) for warm, same-link, pending, not-found, cold, web form (opens the app, no Safari) and the bogus list link (ttbp and web). The real list preview is in list-share-receive.
 
 **Live-data class: reads live.** A question id that Home already holds opens from the local cache; an unknown id reads
 `questions/<id>` once. **A valid question cover is also an AI call**: it is the full question card, so it calls
@@ -88,3 +88,11 @@ Preconditions: [Guest onboarding](./guest-onboarding.md) done; Home on screen wi
 - The question id of a Home card is the text after the last section prefix; ids are UUIDs, so never type one by hand.
 - A link for a user-created question that is still `pending` shows "Question not found" (`isShareable`,
   `Question.swift:87-94`): Trio questions a run published cannot be opened this way.
+
+## Gotchas (run 2026-12-02-104235-5ff5)
+
+- The "Open in TriQ?" alert shows only for the first custom-scheme link; later links open at once.
+- A fresh guest has one `today-` card: for the pending recipe use a `category.<Cat>-<id>` id as the second question.
+  Observed: with a cover up, `ttbp://q/nosuchquestion000` waits and shows ("Question not found" sheet) right after the
+  cover's Close.
+- The https list link needs about 10 s before the sheet shows; read `vt ui` after `sleep 10`.
