@@ -2,6 +2,7 @@ import SwiftUI
 
 struct AppRootView: View {
   @EnvironmentObject private var authModel: AuthModel
+  @EnvironmentObject private var deepLinkRouter: AppDeepLinkRouter
 
   /// True while the signed-in root still loads its onboarding state.
   @State private var isAuthenticatedRootLoading = true
@@ -47,6 +48,9 @@ struct AppRootView: View {
       // A later sign-in starts from "loading" again, not from the last session's value.
       if newState != .authenticated {
         isAuthenticatedRootLoading = true
+        // The authenticated root is gone for good, so an invite held for onboarding can open
+        // (over the sign-in screen, where Accept stays off for a signed-out user).
+        deepLinkRouter.onboardingPhase = .idle
       }
     }
     .task(id: isWaiting) {

@@ -135,7 +135,7 @@ struct AppDeepLinkRouterTests {
 
     @Test func listLinkDuringOnboardingIsHeldNotPresented() {
         let router = AppDeepLinkRouter()
-        router.isOnboardingActive = true
+        router.onboardingPhase = .running
 
         router.handle(listURL)
 
@@ -145,10 +145,10 @@ struct AppDeepLinkRouterTests {
 
     @Test func heldListLinkPresentsWhenOnboardingEnds() {
         let router = AppDeepLinkRouter()
-        router.isOnboardingActive = true
+        router.onboardingPhase = .running
         router.handle(listURL)
 
-        router.isOnboardingActive = false
+        router.onboardingPhase = .idle
 
         #expect(router.sharedQuestionList?.shareCode == "list-code")
         #expect(router.heldQuestionList == nil)
@@ -158,31 +158,31 @@ struct AppDeepLinkRouterTests {
         let router = AppDeepLinkRouter()
         router.handle(listURL)
 
-        router.isOnboardingActive = true
+        router.onboardingPhase = .running
 
         #expect(router.sharedQuestionList == nil)
         #expect(router.heldQuestionList?.shareCode == "list-code")
 
-        router.isOnboardingActive = false
+        router.onboardingPhase = .idle
 
         #expect(router.sharedQuestionList?.shareCode == "list-code")
     }
 
     @Test func latestListLinkWinsWhileHeld() throws {
         let router = AppDeepLinkRouter()
-        router.isOnboardingActive = true
+        router.onboardingPhase = .running
 
         router.handle(listURL)
         router.handle(try #require(URL(string: "https://triq.web.app/l/other-code")))
-        router.isOnboardingActive = false
+        router.onboardingPhase = .idle
 
         #expect(router.sharedQuestionList?.shareCode == "other-code")
     }
 
     @Test func listLinkAfterOnboardingShowsAtOnce() {
         let router = AppDeepLinkRouter()
-        router.isOnboardingActive = true
-        router.isOnboardingActive = false
+        router.onboardingPhase = .running
+        router.onboardingPhase = .idle
 
         router.handle(listURL)
 
@@ -192,18 +192,113 @@ struct AppDeepLinkRouterTests {
 
     @Test func questionLinkIsNotHeldDuringOnboarding() {
         let router = AppDeepLinkRouter()
-        router.isOnboardingActive = true
+        router.onboardingPhase = .running
 
         router.handle(questionURL)
 
         #expect(router.sharedQuestion?.questionId == "question-1")
     }
 
+    @Test func openListSheetStaysWhileOnboardingStateOnlyLoads() {
+        let router = AppDeepLinkRouter()
+        router.handle(listURL)
+
+        router.onboardingPhase = .loading
+
+        #expect(router.sharedQuestionList?.shareCode == "list-code")
+        #expect(router.heldQuestionList == nil)
+
+        router.onboardingPhase = .idle
+
+        #expect(router.sharedQuestionList?.shareCode == "list-code")
+    }
+
+    @Test func openListSheetIsHeldOnceLoadingTurnsIntoOnboarding() {
+        let router = AppDeepLinkRouter()
+        router.handle(listURL)
+        router.onboardingPhase = .loading
+
+        router.onboardingPhase = .running
+
+        #expect(router.sharedQuestionList == nil)
+        #expect(router.heldQuestionList?.shareCode == "list-code")
+    }
+
+    @Test func listLinkWhileLoadingIsHeldThenOpens() {
+        let router = AppDeepLinkRouter()
+        router.onboardingPhase = .loading
+
+        router.handle(listURL)
+
+        #expect(router.sharedQuestionList == nil)
+
+        router.onboardingPhase = .idle
+
+        #expect(router.sharedQuestionList?.shareCode == "list-code")
+    }
+
+    @Test func listParkedBehindOpenQuestionIsHeldWhenTheQuestionCloses() {
+        let router = AppDeepLinkRouter()
+        router.onboardingPhase = .running
+        router.handle(questionURL)
+        router.handle(listURL)
+
+        router.sharedQuestion = nil
+
+        #expect(router.sharedQuestionList == nil)
+        #expect(router.heldQuestionList?.shareCode == "list-code")
+
+        router.onboardingPhase = .idle
+
+        #expect(router.sharedQuestionList?.shareCode == "list-code")
+    }
+
+    @Test func onboardingEndingWhileAQuestionIsOpenParksTheListUntilItCloses() {
+        let router = AppDeepLinkRouter()
+        router.onboardingPhase = .running
+        router.handle(listURL)
+        router.handle(questionURL)
+
+        router.onboardingPhase = .idle
+
+        #expect(router.sharedQuestion?.questionId == "question-1")
+        #expect(router.sharedQuestionList == nil)
+
+        router.sharedQuestion = nil
+
+        #expect(router.sharedQuestionList?.shareCode == "list-code")
+    }
+
+    @Test func newerLinkWinsOverTheHeldList() throws {
+        let router = AppDeepLinkRouter()
+        router.onboardingPhase = .running
+        router.handle(listURL)
+        router.handle(questionURL)
+        router.handle(try #require(URL(string: "https://triq.web.app/l/newer-code")))
+
+        router.onboardingPhase = .idle
+        router.sharedQuestion = nil
+
+        #expect(router.sharedQuestionList?.shareCode == "newer-code")
+    }
+
+    @Test func closingAQuestionDuringOnboardingKeepsTheHold() {
+        let router = AppDeepLinkRouter()
+        router.onboardingPhase = .running
+
+        router.handle(questionURL)
+        router.sharedQuestion = nil
+        router.handle(listURL)
+
+        #expect(router.sharedQuestionList == nil)
+        #expect(router.heldQuestionList?.shareCode == "list-code")
+    }
+
     @Test func endingOnboardingWithNothingHeldPresentsNothing() {
         let router = AppDeepLinkRouter()
-        router.isOnboardingActive = true
+        router.onboardingPhase = .running
 
-        router.isOnboardingActive = false
+        router.onboardingPhase = .idle
 
         #expect(router.sharedQuestionList == nil)
     }

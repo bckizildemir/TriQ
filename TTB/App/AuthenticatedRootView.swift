@@ -10,8 +10,14 @@ struct AuthenticatedRootView: View {
   @EnvironmentObject private var deepLinkRouter: AppDeepLinkRouter
   @StateObject private var onboardingViewModel = OnboardingViewModel()
 
-  private var isOnboardingActive: Bool {
-    onboardingViewModel.isLoading || onboardingViewModel.shouldShowOnboarding
+  private var onboardingPhase: AppDeepLinkRouter.OnboardingPhase {
+    if onboardingViewModel.isLoading {
+      .loading
+    } else if onboardingViewModel.shouldShowOnboarding {
+      .running
+    } else {
+      .idle
+    }
   }
 
   var body: some View {
@@ -32,12 +38,11 @@ struct AuthenticatedRootView: View {
       isLoading = newValue
     }
     // A list invite waits while onboarding runs (or while we still find out whether it must), and
-    // opens once the main screen shows. See `AppDeepLinkRouter.isOnboardingActive`.
-    .onChange(of: isOnboardingActive, initial: true) { _, isActive in
-      deepLinkRouter.isOnboardingActive = isActive
-    }
-    .onDisappear {
-      deepLinkRouter.isOnboardingActive = false
+    // opens once the main screen shows. See `AppDeepLinkRouter.onboardingPhase`. No `onDisappear`
+    // reset: a full-screen question cover removes this view while onboarding is still on screen.
+    // `AppRootView` resets the phase when the user really leaves the authenticated root.
+    .onChange(of: onboardingPhase, initial: true) { _, phase in
+      deepLinkRouter.onboardingPhase = phase
     }
     .task(id: rootTaskID) {
       await onboardingViewModel.loadState(

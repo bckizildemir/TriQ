@@ -44,17 +44,35 @@ final class AppDeepLinkRouter: ObservableObject {
     /// onboarding ends. The latest invite wins. Kept in memory only, so quitting the app drops it.
     private(set) var heldQuestionList: SharedQuestionListDeepLink?
 
-    /// True while the signed-in root shows the onboarding flow (or still loads whether to).
-    /// `AuthenticatedRootView` sets it. List invites wait while it is true; question links do not.
-    var isOnboardingActive = false {
+    /// Where the signed-in root is on its way into the main screen. `AuthenticatedRootView` sets it.
+    enum OnboardingPhase: Equatable {
+        /// The main screen is up, or no one is signed in.
+        case idle
+        /// The root still loads whether onboarding must run (a launch, or a guest linking an account).
+        case loading
+        /// The onboarding flow is on screen.
+        case running
+    }
+
+    /// List invites wait while this is not `.idle`; question links do not. A list sheet already open
+    /// closes only when the phase becomes `.running`: while it merely loads (a guest linking an
+    /// account) the user is not in onboarding, so the open sheet stays.
+    var onboardingPhase = OnboardingPhase.idle {
         didSet {
-            guard oldValue != isOnboardingActive else { return }
-            if isOnboardingActive {
-                holdOpenQuestionList()
-            } else {
+            guard oldValue != onboardingPhase else { return }
+            switch onboardingPhase {
+            case .idle:
                 releaseHeldQuestionList()
+            case .running:
+                holdOpenQuestionList()
+            case .loading:
+                break
             }
         }
+    }
+
+    private var isOnboardingActive: Bool {
+        onboardingPhase != .idle
     }
 
     private enum PendingLink: Equatable {
@@ -88,6 +106,9 @@ final class AppDeepLinkRouter: ObservableObject {
     private func releaseHeldQuestionList() {
         guard let link = heldQuestionList else { return }
         heldQuestionList = nil
+        // A link parked behind an open screen arrived after the held one (a link only parks while
+        // something is open, and a list is only held while nothing was), so the newest wins.
+        guard pendingLink == nil else { return }
         present(.questionList(link))
     }
 
