@@ -71,6 +71,15 @@ struct ListSharingCatalogTests {
         "listShare.error.limit",
         "listShare.error.noLongerAccepting",
         "listShare.error.network",
+        "listShare.error.appCheck",
+        "listShare.error.generic",
+        "listShare.error.loadFailed",
+        "listShare.error.localUnavailable",
+        // Receiver lines with a name or a count. The source scan below skips interpolated text.
+        "%@ shared %lld questions.",
+        "%@ · %lld questions",
+        "%lld questions",
+        "%lld questions · %lld/%lld accepted",
         "questionLists.delete.message",
         "questionLists.detail.shareEmptyReason",
         #"%@ shared "%@" with %lld questions on TriQ."#
@@ -117,6 +126,61 @@ struct ListSharingCatalogTests {
         #expect(!strings.keys.contains { $0.contains("Empty lists can be shared") })
     }
 
+    // MARK: - Receiver screens read from the source
+
+    /// The files that make up what the receiving side shows and says.
+    private static let receiverSources = [
+        "TTB/Views/Main/SharedQuestionListViews.swift",
+        "TTB/Services/QuestionListShareService.swift",
+    ]
+
+    /// Every plain text key the receiver files look up (`String(localized:)`, `Text`, `Label`,
+    /// `Button`, `Section`, `navigationTitle`) needs an English and a Turkish text. A key with an
+    /// interpolation is checked by the catalog test above; a catalog key written as a symbol
+    /// (`listShare.*`) is checked here too, so a new receiver string cannot ship in English only.
+    @Test(arguments: receiverSources)
+    func everyReceiverTextKeyHasEnglishAndTurkish(source: String) throws {
+        let strings = try #require(try catalog()["strings"] as? [String: Any])
+        let keys = try textKeys(in: source)
+        #expect(!keys.isEmpty, "\(source) has no text keys: the pattern no longer matches")
+
+        for key in keys {
+            let entry = try #require(strings[key] as? [String: Any], "\(key) in \(source) is not in the catalog")
+            let localizations = try #require(entry["localizations"] as? [String: Any], "\(key) has no localizations")
+            for language in ["en", "tr"] {
+                let localization = try #require(
+                    localizations[language] as? [String: Any],
+                    "\(key) in \(source) has no \(language) text"
+                )
+                #expect(hasText(localization), "\(key) (\(language)) is empty")
+            }
+        }
+    }
+
+    /// A raw `error.localizedDescription` is the server's or the SDK's English sentence. The
+    /// receiver screens map the error to a catalog sentence instead.
+    @Test(arguments: ["TTB/Views/Main/SharedQuestionListViews.swift"])
+    func receiverScreensShowNoRawErrorText(source: String) throws {
+        let text = try String(contentsOf: repositoryRoot().appending(path: source), encoding: .utf8)
+
+        #expect(!text.contains("errorMessage = error.localizedDescription"))
+        #expect(!text.contains("Text(error.localizedDescription)"))
+        #expect(!text.contains("errorMessage ?? \""), "a fallback sentence must come from the catalog")
+    }
+
+    private func textKeys(in source: String) throws -> Set<String> {
+        let text = try String(contentsOf: repositoryRoot().appending(path: source), encoding: .utf8)
+        let pattern = #"(?:String\(localized: |Text\(|Label\(|Button\(|Section\(|navigationTitle\()"([^"\\]+)""#
+        let expression = try NSRegularExpression(pattern: pattern)
+        let range = NSRange(text.startIndex..., in: text)
+        var keys: Set<String> = []
+        for match in expression.matches(in: text, range: range) {
+            guard let keyRange = Range(match.range(at: 1), in: text) else { continue }
+            keys.insert(String(text[keyRange]))
+        }
+        return keys
+    }
+
     // MARK: - Catalog
 
     /// A text, or plural variations that carry their own texts.
@@ -127,11 +191,14 @@ struct ListSharingCatalogTests {
         return localization["variations"] != nil || localization["substitutions"] != nil
     }
 
+    private func repositoryRoot() -> URL {
+        URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+    }
+
     private func catalog() throws -> [String: Any] {
-        let url = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .appending(path: "TTB/Localizable.xcstrings")
+        let url = repositoryRoot().appending(path: "TTB/Localizable.xcstrings")
         let data = try Data(contentsOf: url)
 
         return try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])

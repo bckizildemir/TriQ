@@ -27,7 +27,7 @@ actor QuestionListShareService {
             case .shareNotAcceptingRecipients:
                 return String(localized: "listShare.error.notAccepting")
             case .localShareUnavailable:
-                return "Local shared list fixture is unavailable."
+                return String(localized: "listShare.error.localUnavailable")
             }
         }
     }
@@ -53,7 +53,15 @@ actor QuestionListShareService {
         }
 
         if searchableMessage.contains("local shared list fixture is unavailable") {
-            return "Local shared list fixture is unavailable. Seed a local share before accepting."
+            return String(localized: "listShare.error.localUnavailable")
+        }
+
+        // The App Check token could not be fetched or was refused: nothing the person did.
+        if searchableMessage.contains("app check")
+            || searchableMessage.contains("appcheck")
+            || searchableMessage.contains("app attest")
+            || nsError.domain.lowercased().contains("appcheck") {
+            return String(localized: "listShare.error.appCheck")
         }
 
         if searchableMessage.contains("permanent account")
@@ -81,11 +89,19 @@ actor QuestionListShareService {
             return String(localized: "listShare.error.noLongerAccepting")
         }
 
-        if nsError.domain == NSURLErrorDomain {
+        // Offline, or the server could not be reached in time (URL loading, Firestore and callable
+        // errors all word this differently).
+        if nsError.domain == NSURLErrorDomain
+            || searchableMessage.contains("unavailable")
+            || searchableMessage.contains("deadline-exceeded")
+            || searchableMessage.contains("deadline exceeded")
+            || searchableMessage.contains("offline")
+            || searchableMessage.contains("network") {
             return String(localized: "listShare.error.network")
         }
 
-        return error.localizedDescription
+        // Anything else is a raw server or SDK sentence in English: show a plain one instead.
+        return String(localized: "listShare.error.generic")
     }
 
     /// Builds the registration from a `Firestore` fetched here, not from actor state, so it can leave

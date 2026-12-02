@@ -9032,6 +9032,40 @@
         }
       }
     },
+    "listShare.error.appCheck" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The request could not be verified. Update the app or try again later."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İstek doğrulanamadı. Uygulamayı güncelle ya da biraz sonra tekrar dene."
+          }
+        }
+      }
+    },
+    "listShare.error.generic" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Something went wrong. Please try again."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir şeyler ters gitti. Lütfen tekrar dene."
+          }
+        }
+      }
+    },
     "listShare.error.invalidResponse" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9062,6 +9096,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu paylaşılan liste alıcı sınırına ulaştı."
+          }
+        }
+      }
+    },
+    "listShare.error.loadFailed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shared list could not be loaded."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paylaşılan liste yüklenemedi."
+          }
+        }
+      }
+    },
+    "listShare.error.localUnavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Local shared list fixture is unavailable. Seed a local share before accepting."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yerel paylaşım örneği kullanılamıyor. Kabul etmeden önce yerel bir paylaşım ekle."
           }
         }
       }

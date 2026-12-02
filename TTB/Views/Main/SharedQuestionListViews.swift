@@ -89,7 +89,7 @@ struct SharedQuestionListSheetView: View {
                         .font(.largeTitle)
                         .foregroundStyle(.secondary)
 
-                    Text(errorMessage ?? "Shared list could not be loaded.")
+                    Text(errorMessage ?? String(localized: "listShare.error.loadFailed"))
                         .font(.headline)
                         .multilineTextAlignment(.center)
                         .foregroundStyle(.secondary)
@@ -132,7 +132,7 @@ struct SharedQuestionListSheetView: View {
 
     private func accept() {
         guard canAccept else {
-            errorMessage = "Sign in with a permanent account to accept shared question lists."
+            errorMessage = String(localized: "Sign in with a permanent account to accept shared question lists.")
             return
         }
         isAccepting = true
@@ -1098,7 +1098,7 @@ struct AcceptedQuestionListShareDetailView: View {
                     accessibilityIdentifier: "shared-list-reply-sent-toast"
                 )
             } catch {
-                errorMessage = error.localizedDescription
+                errorMessage = QuestionListShareService.userFacingMessage(for: error)
             }
             isSendingReply = false
         }
@@ -1110,7 +1110,7 @@ struct AcceptedQuestionListShareDetailView: View {
             do {
                 try await sharedQuestionListStore.leave(acceptedShare)
             } catch {
-                errorMessage = error.localizedDescription
+                errorMessage = QuestionListShareService.userFacingMessage(for: error)
             }
         }
     }
