@@ -27,8 +27,8 @@ answers and saves them, or closes the card. All sub-features proved on 2026-10-2
   its label) as a full-screen cover.
 - `guest-banner` a guest sees "Save your answers" with "Dismiss guest warning" and "Create Free
   Account" (the upgrade, writes live).
-- `quick-answers` chips `question-card-quick-suggestion-<normalizedKey>` (the lower-cased text, for
-  example `question-card-quick-suggestion-gentle lighting`) under "Quick Suggestions". Taps on two
+- `quick-answers` chips `question-card-quick-suggestion-<index>` (the position, from 0; find a chip by its
+  label text, because the identifier no longer holds the answer text) under "Quick Suggestions". Taps on two
   chips on 2026-11-12 reported "screen changed" and left the fields empty: not proved, type the
   answers instead.
 - `ai-notice` the line "AI-generated. AI can make mistakes; check important info." (a `sparkles`

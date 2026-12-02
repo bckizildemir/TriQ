@@ -19,7 +19,7 @@ creates a share link only when its toolbar share button is tapped; the recipe do
   "Create" (identifier `plus`).
 - `list-create` "Create" opens the sheet "New List": a focused field "List name", "Cancel" (`xmark`)
   and "Create" (`checkmark`, grey until there is text). Save → the row
-  `question-list-row-<listId>` with the label "<name>, 0 questions".
+  `question-list-row` (no id in it) with the label "<name>, 0 questions".
 - `list-detail` a tap on the row opens the list: `Heading` = name, `question-list-detail-share-button`
   ("Share List", `[disabled]` while the list is empty), `question-list-detail-add-button` ("Add
   Questions"), and for an empty list the text "Add questions to build a list you can share later." with
@@ -63,9 +63,9 @@ As the account:
 - `vt tap --label Profile --element-type Button`, `vt tap --label 'Question Lists' --element-type
   Button`. Expect "No Question Lists". `vt shot lists-empty`.
 - `vt tap --label Create --element-type Button`. The name field is already focused: `axe type 'Movies'
-  --udid <UDID>`. `vt tap --once --id checkmark`. Expect `question-list-row-<id>` "Movies, 0
-  questions" (read the id from `vt ui | grep question-list-row`). `vt shot list-created`.
-- `vt tap --id question-list-row-<id>` → expect `Heading | Movies`. `vt tap --id
+  --udid <UDID>`. `vt tap --once --id checkmark`. Expect `question-list-row` "Movies, 0
+  questions" (`vt ui | grep question-list-row`). `vt shot list-created`.
+- `vt tap --id question-list-row` (one list; with more, tap by label) → expect `Heading | Movies`. `vt tap --id
   question-list-detail-add-button` → expect `question-list-picker-sheet`. Tap the first `+`
   by coordinate (`axe tap -x 362 -y 216 --tap-style physical --udid <UDID>`), then the check mark by
   coordinate (x 351, y 85). Expect `question-card-questionList.<id>-<qid>` and the Share List
@@ -90,7 +90,7 @@ As the account:
 - `axe key 42` did nothing; `axe key-sequence --keycodes 42,…` deleted text.
 - `vt tap --once --id checkmark` and `vt tap --label Create` can hit a different button: the "New List"
   and "Edit List" sheets share identifiers with the sheet behind them. After the tap, read `vt ui` for
-  `question-list-row-<id>`; on the rename on 2026-11-12 the first tap with the keyboard up only closed the
+  `question-list-row`; on the rename on 2026-11-12 the first tap with the keyboard up only closed the
   keyboard and a second tap at (351, 85) saved.
 - `vt ui` also prints the Home tree behind the sheet; look at the lines for the sheet (`awk` from its
   identifier) or take a `vt shot`.

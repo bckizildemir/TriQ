@@ -42,12 +42,12 @@ extension QuestionListBackgroundCreateUITests {
         XCTAssertTrue(toast.waitForExistence(timeout: 5))
         XCTAssertFalse(app.alerts.firstMatch.exists)
 
-        let row = element(app, idPrefix: "pending-list-row-")
+        let row = element(app, idPrefix: "pending-list-row")
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Not saved"].exists)
 
-        let retry = element(app, idPrefix: "pending-list-retry-")
-        let delete = element(app, idPrefix: "pending-list-delete-")
+        let retry = element(app, idPrefix: "pending-list-retry")
+        let delete = element(app, idPrefix: "pending-list-delete")
         XCTAssertTrue(retry.waitForExistence(timeout: 5))
         XCTAssertTrue(delete.exists)
         XCTAssertTrue(retry.isHittable)

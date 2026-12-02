@@ -4,6 +4,7 @@ import UIKit
 
 struct LoginView: View {
   @EnvironmentObject var model: AuthModel
+  @Environment(\.analytics) private var analytics
   @State private var isPasswordVisible = false
   @FocusState private var focusedField: Field?
 
@@ -125,6 +126,7 @@ struct LoginView: View {
     dismissKeyboard()
     Task {
       await model.signIn()
+      if !model.errorState.isShowing { analytics.capture(.loginCompleted) }
     }
   }
 

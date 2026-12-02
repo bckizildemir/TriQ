@@ -156,7 +156,11 @@ final class ToastCenter: ObservableObject {
     /// Performs the shared favorite action and presents its UI consequences — the two the store
     /// does not own itself: an account-write failure raises an error toast, and the guest cap
     /// raises the signup prompt. Both are decided by the returned outcome.
-    func toggleFavorite(_ question: Question, using favoriteStore: FavoriteStore) async {
+    func toggleFavorite(
+        _ question: Question,
+        using favoriteStore: FavoriteStore,
+        analytics: any AnalyticsService = NoOpAnalyticsService()
+    ) async {
         switch await favoriteStore.toggle(question) {
         case .failed:
             if let message = favoriteStore.error {
@@ -164,8 +168,10 @@ final class ToastCenter: ObservableObject {
             }
         case .guestLimitReached:
             isGuestFavoriteLimitPromptPresented = true
-        case .added, .removed:
-            break
+        case .added:
+            analytics.capture(.favoriteAdded)
+        case .removed:
+            analytics.capture(.favoriteRemoved)
         }
     }
 

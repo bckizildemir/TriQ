@@ -6959,6 +6959,142 @@
         }
       }
     },
+    "analytics.consent.body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share anonymous usage data so we can see what works and fix what doesn't. Nothing is sent unless you allow it."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neyin işe yaradığını görüp neyi düzeltmemiz gerektiğini anlayabilmemiz için anonim kullanım verisi paylaş. Sen izin vermedikçe hiçbir şey gönderilmez."
+          }
+        }
+      }
+    },
+    "analytics.consent.collected.1" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screens you open and buttons you tap"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Açtığın ekranlar ve dokunduğun düğmeler"
+          }
+        }
+      }
+    },
+    "analytics.consent.collected.2" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App version, device type and iOS version"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulama sürümü, cihaz türü ve iOS sürümü"
+          }
+        }
+      }
+    },
+    "analytics.consent.collected.3" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Errors the app runs into"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulamanın karşılaştığı hatalar"
+          }
+        }
+      }
+    },
+    "analytics.consent.footnote" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can turn this off any time in Profile."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bunu istediğin zaman Profil'den kapatabilirsin."
+          }
+        }
+      }
+    },
+    "analytics.consent.notCollected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing you type is collected: no answers, list names, photos, name or email. The data is not linked to you."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yazdığın hiçbir şey toplanmaz: cevaplar, liste adları, fotoğraflar, ad veya e-posta yok. Veri seninle ilişkilendirilmez."
+          }
+        }
+      }
+    },
+    "analytics.prompt.decline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No thanks"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hayır, teşekkürler"
+          }
+        }
+      }
+    },
+    "analytics.prompt.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share anonymous usage data?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anonim kullanım verisi paylaşılsın mı?"
+          }
+        }
+      }
+    },
     "Answers are included after you accept." : {
 
     },
@@ -8653,6 +8789,108 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Temizle"
+          }
+        }
+      }
+    },
+    "onboarding.analytics.allow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İzin ver"
+          }
+        }
+      }
+    },
+    "onboarding.analytics.notNow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not now"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şimdi değil"
+          }
+        }
+      }
+    },
+    "onboarding.analytics.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Help improve TriQ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TriQ'yu geliştirmeye yardım et"
+          }
+        }
+      }
+    },
+    "profile.analytics.footer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taps, screen names, app version, device type, iOS version and errors. Never anything you type. Turning this off stops sending right away."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dokunuşlar, ekran adları, uygulama sürümü, cihaz türü, iOS sürümü ve hatalar. Yazdığın hiçbir şey asla gönderilmez. Kapatınca gönderim hemen durur."
+          }
+        }
+      }
+    },
+    "profile.analytics.share" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share anonymous usage data"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anonim kullanım verisi paylaş"
+          }
+        }
+      }
+    },
+    "profile.section.analytics" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usage data"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kullanım verisi"
           }
         }
       }

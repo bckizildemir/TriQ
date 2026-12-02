@@ -167,6 +167,7 @@ struct QuestionListShareSheet: View {
     @EnvironmentObject private var authModel: AuthModel
     @EnvironmentObject private var sharedQuestionListStore: SharedQuestionListStore
     @Environment(\.toastCenter) private var toastCenter
+    @Environment(\.analytics) private var analytics
 
     let list: QuestionList
 
@@ -277,11 +278,13 @@ struct QuestionListShareSheet: View {
         case .cancelled:
             break
         case .copied:
+            analytics.capture(.listShared)
             toastCenter.showSuccess(
                 title: String(localized: "toast.copied"),
                 accessibilityIdentifier: "question-list-copy-link-toast"
             )
         case .shared:
+            analytics.capture(.listShared)
             toastCenter.showSuccess(
                 title: String(localized: "toast.listShared"),
                 accessibilityIdentifier: "question-list-share-toast"
@@ -416,7 +419,7 @@ struct QuestionListSharesHubView: View {
                                         showsUnreadDot: false
                                     )
                                 }
-                                .accessibilityIdentifier("shared-list-received-row-\(acceptedShare.id)")
+                                .accessibilityIdentifier("shared-list-received-row")
                             }
                         }
                     }
@@ -447,7 +450,7 @@ struct QuestionListSharesHubView: View {
         } label: {
             sentShareRowContent(for: share)
         }
-        .accessibilityIdentifier("shared-list-sent-row-\(share.id)")
+        .accessibilityIdentifier("shared-list-sent-row")
     }
 
     private func sentShareRowContent(for share: QuestionListShare) -> some View {

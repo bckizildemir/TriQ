@@ -1,0 +1,27 @@
+import Foundation
+
+/// The user's answer to "Share anonymous usage data?".
+enum AnalyticsConsent: String, Equatable, Sendable {
+    /// Not asked yet, or the question was skipped. Nothing is sent.
+    case undetermined
+    case granted
+    case denied
+}
+
+/// Keeps the consent answer on this device (not per account: the data is anonymous).
+struct AnalyticsConsentStore {
+    private let userDefaults: UserDefaults
+    private let storageKey = "analytics.consent.v1"
+
+    init(userDefaults: UserDefaults = .standard) {
+        self.userDefaults = userDefaults
+    }
+
+    var consent: AnalyticsConsent {
+        userDefaults.string(forKey: storageKey).flatMap(AnalyticsConsent.init(rawValue:)) ?? .undetermined
+    }
+
+    func save(_ consent: AnalyticsConsent) {
+        userDefaults.set(consent.rawValue, forKey: storageKey)
+    }
+}
