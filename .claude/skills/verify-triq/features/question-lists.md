@@ -36,7 +36,8 @@ creates a share link only when its toolbar share button is tapped; the recipe do
 - `list-share-sheet` the detail's Share List button opens a bottom sheet "Share List":
   `question-list-share-dismiss-button` ("Cancel", `xmark`), `question-list-share-toolbar-share-button`
   (the system share), a toggle "Include my text answers" (on by default) and the text "One link can be
-  accepted by up to 25 permanent-account recipients. Empty lists can be shared and filled in later."
+  accepted by up to 25 permanent-account recipients." An empty list's detail screen shows the line
+  `share-list-empty-reason` ("Add a question to share this list.") beside the disabled Share List button.
 - `list-from-card` on a Home card, "Add to question list" (`question-card-list-…`) opens a "Question
   Lists" sheet with "Done" and "Create" (empty account) or the lists to tick; a guest gets
   `guest-upgrade-sheet`.

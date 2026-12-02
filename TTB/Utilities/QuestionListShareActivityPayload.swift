@@ -1,6 +1,7 @@
 import Foundation
 
 struct QuestionListShareActivityPayload: Identifiable, Equatable {
+    /// The localized sentence only. It never contains the link: the link is `url`, a separate item.
     let text: String
     let url: URL
 
@@ -12,6 +13,9 @@ struct QuestionListShareActivityPayload: Identifiable, Equatable {
         [text, url]
     }
 
+    /// The sentence is looked up in the sender's language (the plural form of the count is in the
+    /// catalog). The link is not part of it: the activity sheet and `ShareLink` both receive the link
+    /// as its own item, so a receiving app shows it once.
     static func make(
         senderDisplayName: String,
         listName: String,
@@ -19,8 +23,9 @@ struct QuestionListShareActivityPayload: Identifiable, Equatable {
         url: URL
     ) -> QuestionListShareActivityPayload {
         let senderHandle = UserHandleFormatter.handle(senderDisplayName)
-        let questionCopy = questionCount == 1 ? "1 question" : "\(questionCount) questions"
-        let text = "\(senderHandle) shared \"\(listName)\" with \(questionCopy) on TriQ.\n\(url.absoluteString)"
-        return QuestionListShareActivityPayload(text: text, url: url)
+        let sentence = String(
+            localized: "\(senderHandle) shared \"\(listName)\" with \(questionCount) questions on TriQ."
+        )
+        return QuestionListShareActivityPayload(text: sentence, url: url)
     }
 }
