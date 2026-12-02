@@ -49,13 +49,13 @@ test("list share previews include up to three current shareable questions", asyn
 
 test("list share page renders previews, overflow, canonical URL, and asset path", () => {
   const html = renderListSharePage({
-    title: "Friends - TTB",
+    title: "Friends - TriQ",
     description: "A shared list",
     listName: "Friends",
     ownerDisplayName: "@berke",
     questionCount: 4,
     includesAnswers: true,
-    shareUrl: "https://ttbp-9d652.web.app/share/lists/code",
+    shareUrl: "https://triq.web.app/share/lists/code",
     appUrl: "ttbp://l/code",
     questionPreviews: [
       { text: "Question one?", category: "Daily" },
@@ -65,7 +65,7 @@ test("list share page renders previews, overflow, canonical URL, and asset path"
     overflowCount: 1,
   });
 
-  assert.match(html, /<link rel="canonical" href="https:\/\/ttbp-9d652\.web\.app\/share\/lists\/code">/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/triq\.web\.app\/share\/lists\/code">/);
   assert.match(html, /\/assets\/launch-logo\.png/);
   assert.match(html, /Question one\?/);
   assert.match(html, /\+1 soru daha/);

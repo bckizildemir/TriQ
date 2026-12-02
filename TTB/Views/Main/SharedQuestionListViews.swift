@@ -235,12 +235,12 @@ struct QuestionListShareSheet: View {
     }
 
     private var currentSenderDisplayName: String {
-        guard let result else { return "TTB user" }
+        guard let result else { return "TriQ user" }
         if let ownerDisplayName = sharedQuestionListStore.ownedShare(withID: result.shareId)?.ownerDisplayName {
             return ownerDisplayName
         }
         let username = authModel.username.trimmingCharacters(in: .whitespacesAndNewlines)
-        return username.isEmpty ? "TTB user" : username
+        return username.isEmpty ? "TriQ user" : username
     }
 
     private func shareList() {

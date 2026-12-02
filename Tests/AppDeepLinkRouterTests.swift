@@ -4,9 +4,43 @@ import Testing
 
 @MainActor
 struct AppDeepLinkRouterTests {
-    private let questionURL = URL(string: "https://ttbp-9d652.web.app/q/question-1")!
-    private let otherQuestionURL = URL(string: "https://ttbp-9d652.web.app/q/question-2")!
-    private let listURL = URL(string: "https://ttbp-9d652.web.app/l/list-code")!
+    private let questionURL = URL(string: "https://triq.web.app/q/question-1")!
+    private let otherQuestionURL = URL(string: "https://triq.web.app/q/question-2")!
+    private let listURL = URL(string: "https://triq.web.app/l/list-code")!
+
+    /// The new public address plus the two hosts that links shared before the move still use.
+    nonisolated private static let acceptedHosts = [
+        "triq.web.app",
+        "ttbp-9d652.web.app",
+        "ttbp-9d652.firebaseapp.com",
+    ]
+
+    @Test(arguments: acceptedHosts)
+    func questionLinkOpensOnEveryAcceptedHost(host: String) throws {
+        let router = AppDeepLinkRouter()
+
+        router.handle(try #require(URL(string: "https://\(host)/q/question-1")))
+
+        #expect(router.sharedQuestion?.questionId == "question-1")
+    }
+
+    @Test(arguments: acceptedHosts)
+    func listLinkOpensOnEveryAcceptedHost(host: String) throws {
+        let router = AppDeepLinkRouter()
+
+        router.handle(try #require(URL(string: "https://\(host)/share/lists/list-code")))
+
+        #expect(router.sharedQuestionList?.shareCode == "list-code")
+    }
+
+    @Test func linkOnAnotherHostIsIgnored() throws {
+        let router = AppDeepLinkRouter()
+
+        router.handle(try #require(URL(string: "https://example.com/q/question-1")))
+
+        #expect(router.sharedQuestion == nil)
+        #expect(router.sharedQuestionList == nil)
+    }
 
     @Test func questionLinkThenListLinkKeepsTheQuestionOpen() {
         let router = AppDeepLinkRouter()
@@ -62,7 +96,7 @@ struct AppDeepLinkRouterTests {
 
     @Test func sameQuestionLinkWhileOpenIsIgnoredAndDoesNotHoldTheRouter() {
         let router = AppDeepLinkRouter()
-        let thirdURL = URL(string: "https://ttbp-9d652.web.app/q/question-3")!
+        let thirdURL = URL(string: "https://triq.web.app/q/question-3")!
 
         router.handle(questionURL)
         router.handle(questionURL)

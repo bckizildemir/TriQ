@@ -41,7 +41,7 @@ struct UITestSharedQuestionRootView: View {
     private static var deepLinkURL: URL {
         let isUnknown = ProcessInfo.processInfo.arguments.contains("-ui-test-shared-question-unknown")
         let questionId = isUnknown ? "ui-test-unknown-question" : sharedQuestion.id
-        return URL(string: "https://ttbp-9d652.web.app/q/\(questionId)")!
+        return URL(string: "https://triq.web.app/q/\(questionId)")!
     }
 }
 #endif

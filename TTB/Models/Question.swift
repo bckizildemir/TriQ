@@ -94,7 +94,7 @@ struct Question: Identifiable {
     }
 
     var shareURL: URL {
-        URL(string: "https://ttbp-9d652.web.app/q/\(id)")!
+        URL(string: "https://triq.web.app/q/\(id)")!
     }
 
     func resolvedText(preferredLanguageCodes: [String]) -> String {
