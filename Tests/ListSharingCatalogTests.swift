@@ -20,7 +20,7 @@ struct ListSharingCatalogTests {
         "Lists you receive or send with others appear here.",
         "No Questions Yet",
         "No Shared Lists",
-        "One link can be accepted by up to %lld permanent-account recipients. Empty lists can be shared and filled in later.",
+        "One link can be accepted by up to %lld permanent-account recipients.",
         "Question list scope",
         "Question Lists",
         "Received",
@@ -72,6 +72,7 @@ struct ListSharingCatalogTests {
         "listShare.error.noLongerAccepting",
         "listShare.error.network",
         "questionLists.delete.message",
+        "questionLists.detail.shareEmptyReason",
         #"%@ shared "%@" with %lld questions on TriQ."#
     ]
 
@@ -107,6 +108,13 @@ struct ListSharingCatalogTests {
             let marker = language == "en" ? "stop working" : "artık çalışmaz"
             #expect(value.contains(marker), "\(language) delete message does not mention shared links: \(value)")
         }
+    }
+
+    /// An empty list cannot be shared, so no text may say it can (#282).
+    @Test func catalogHasNoKeyThatPromisesSharingEmptyLists() throws {
+        let strings = try #require(try catalog()["strings"] as? [String: Any])
+
+        #expect(!strings.keys.contains { $0.contains("Empty lists can be shared") })
     }
 
     // MARK: - Catalog

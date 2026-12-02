@@ -348,6 +348,11 @@ struct QuestionListDetailView: View {
                 Label(String(localized: "questionLists.addQuestions"), systemImage: "plus")
             }
             .buttonStyle(.borderedProminent)
+
+            Text(String(localized: "questionLists.detail.shareEmptyReason"))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("share-list-empty-reason")
         }
         .padding()
     }

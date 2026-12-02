@@ -194,7 +194,7 @@ struct QuestionListShareSheet: View {
 
                 Section {
                 } footer: {
-                    Text("One link can be accepted by up to \(QuestionListShare.defaultRecipientCap) permanent-account recipients. Empty lists can be shared and filled in later.")
+                    Text("One link can be accepted by up to \(QuestionListShare.defaultRecipientCap) permanent-account recipients.")
                 }
 
                 if let errorMessage {
@@ -922,7 +922,7 @@ private struct SentShareDetailsSheet: View {
                 }
 
                 Section {
-                    Text("One link can be accepted by up to \(share.recipientCap) permanent-account recipients. Empty lists can be shared and filled in later.")
+                    Text("One link can be accepted by up to \(share.recipientCap) permanent-account recipients.")
                         .font(.body)
                         .foregroundStyle(.secondary)
                 }

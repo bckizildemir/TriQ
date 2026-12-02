@@ -12073,18 +12073,18 @@
         }
       }
     },
-    "One link can be accepted by up to %lld permanent-account recipients. Empty lists can be shared and filled in later." : {
+    "One link can be accepted by up to %lld permanent-account recipients." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "One link can be accepted by up to %lld permanent-account recipients. Empty lists can be shared and filled in later."
+            "value" : "One link can be accepted by up to %lld permanent-account recipients."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bir bağlantıyı kalıcı hesabı olan en fazla %lld kişi kabul edebilir. Boş listeler de paylaşılıp sonra doldurulabilir."
+            "value" : "Bir bağlantıyı kalıcı hesabı olan en fazla %lld kişi kabul edebilir."
           }
         }
       }
@@ -14659,6 +14659,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Soru listesi bulunamadı"
+          }
+        }
+      }
+    },
+    "questionLists.detail.shareEmptyReason" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a question to share this list."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paylaşmak için listeye bir soru ekle."
           }
         }
       }
