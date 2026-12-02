@@ -12,6 +12,9 @@ final class SharedQuestionListStore: ObservableObject {
     @Published private(set) var acceptedShares: [AcceptedQuestionListShare] = []
     @Published private(set) var recipientsByShareID: [String: [QuestionListShareRecipient]] = [:]
     @Published private(set) var isLoading = false
+    /// True once the listener delivered the owner's shares (or the fixtures set them). Until then an
+    /// empty `ownedShares` means "not known yet", not "no shares".
+    @Published private(set) var hasLoadedOwnedShares = false
     @Published var error: String?
 
     private let service: QuestionListShareServicing
@@ -88,6 +91,7 @@ final class SharedQuestionListStore: ObservableObject {
         ownedShares = localOwnedShares.sorted { $0.updatedAt > $1.updatedAt }
         acceptedShares = localAcceptedShares.sorted { $0.recipient.updatedAt > $1.recipient.updatedAt }
         recipientsByShareID = localRecipientsByShareID
+        hasLoadedOwnedShares = true
         #else
         self.init(
             service: QuestionListShareService(),
@@ -117,6 +121,31 @@ final class SharedQuestionListStore: ObservableObject {
 
     func questions(in share: QuestionListShare, using questionModel: QuestionModel) -> [Question] {
         share.questionIds.compactMap { questionModel.question(withID: $0) }
+    }
+
+    /// The sender's live link that already matches `list` and the option, so a new sheet for the same
+    /// list does not make a second share (#288). When the shares have not arrived yet it waits up to
+    /// `timeout` for the listener; it returns nil (the caller creates a new share) when they never
+    /// arrive, for example offline or when the listener failed, or when no link matches.
+    func reusableOwnedShare(
+        for list: QuestionList,
+        includeOwnerAnswers: Bool,
+        waitingUpTo timeout: Duration = .seconds(3)
+    ) async -> QuestionListShareCreationResult? {
+        let deadline = ContinuousClock.now.advanced(by: timeout)
+        while !hasLoadedOwnedShares, ContinuousClock.now < deadline {
+            do {
+                try await Task.sleep(for: .milliseconds(50))
+            } catch {
+                return nil
+            }
+        }
+        guard hasLoadedOwnedShares else { return nil }
+        return QuestionListShare.reusableShare(
+            in: ownedShares,
+            for: list,
+            includeOwnerAnswers: includeOwnerAnswers
+        )?.creationResult
     }
 
     @discardableResult
@@ -299,6 +328,7 @@ final class SharedQuestionListStore: ObservableObject {
     #if DEBUG
     func applyOwnedSharesSnapshotForTesting(_ shares: [QuestionListShare]) {
         ownedShares = shares.sorted { $0.updatedAt > $1.updatedAt }
+        hasLoadedOwnedShares = true
     }
 
     func applyAcceptedSharesSnapshotForTesting(_ shares: [AcceptedQuestionListShare]) {
@@ -321,6 +351,7 @@ final class SharedQuestionListStore: ObservableObject {
             guard let self else { return }
             if newUserId != self.userId {
                 self.ownedShares = []
+                self.hasLoadedOwnedShares = false
                 self.acceptedShares = []
                 self.recipientsByShareID = [:]
                 self.error = nil
@@ -360,6 +391,7 @@ final class SharedQuestionListStore: ObservableObject {
 
         guard !targetUserId.isEmpty else {
             ownedShares = []
+            hasLoadedOwnedShares = false
             acceptedShares = []
             recipientsByShareID = [:]
             isLoading = false
@@ -375,6 +407,7 @@ final class SharedQuestionListStore: ObservableObject {
                 switch result {
                 case .success(let shares):
                     self.ownedShares = shares.sorted { $0.updatedAt > $1.updatedAt }
+                    self.hasLoadedOwnedShares = true
                     self.error = nil
                 case .failure(let error):
                     self.error = error.localizedDescription

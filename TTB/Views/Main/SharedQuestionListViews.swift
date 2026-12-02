@@ -305,16 +305,29 @@ struct QuestionListShareSheet: View {
         }
 
         isCreating = true
+        // What the link is made for is fixed now: the toggle may move while the store answers.
+        let includeAnswers = includeOwnerAnswers
+        let questionIds = list.questionIds
         Task {
             do {
-                let creationResult = try await sharedQuestionListStore.createShare(
+                // A link of this list that an earlier sheet made is reused (#288); a new share is
+                // made only when none matches, or when the store cannot tell (offline, listener failed).
+                let creationResult: QuestionListShareCreationResult
+                if let existing = await sharedQuestionListStore.reusableOwnedShare(
                     for: list,
-                    includeOwnerAnswers: includeOwnerAnswers
-                )
+                    includeOwnerAnswers: includeAnswers
+                ) {
+                    creationResult = existing
+                } else {
+                    creationResult = try await sharedQuestionListStore.createShare(
+                        for: list,
+                        includeOwnerAnswers: includeAnswers
+                    )
+                }
                 createdShare = CreatedQuestionListShare(
                     result: creationResult,
-                    includesOwnerAnswers: includeOwnerAnswers,
-                    questionIds: list.questionIds
+                    includesOwnerAnswers: includeAnswers,
+                    questionIds: questionIds
                 )
                 isCreating = false
                 present(creationResult)
