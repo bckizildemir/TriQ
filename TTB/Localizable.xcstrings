@@ -307,7 +307,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ \"%2$@\" listesini TriQ'da %#@arg3@ ile paylaştı."
+            "value" : "%1$@ TriQ'da %#@arg3@ \"%2$@\" listesini paylaştı."
           },
           "substitutions" : {
             "arg3" : {
@@ -318,13 +318,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "%arg soru"
+                      "value" : "%arg soruluk"
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "%arg soru"
+                      "value" : "%arg soruluk"
                     }
                   }
                 }
@@ -8942,7 +8942,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yanıt bekliyor"
+            "value" : "Cevap bekliyor"
           }
         }
       }
@@ -8959,7 +8959,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yanıtlandı"
+            "value" : "Cevaplandı"
           }
         }
       }
@@ -9010,7 +9010,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bu bağlantıyla yeni biri listeyi açamaz. Zaten kabul edenler listeyi tutar."
+            "value" : "Bu bağlantıyla yeni biri listeyi açamaz. Zaten kabul edenler listeyi kullanmaya devam eder."
           }
         }
       }
@@ -9044,7 +9044,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Liste paylaşımı geçersiz bir yanıt döndürdü."
+            "value" : "Liste paylaşımı geçersiz bir cevap döndürdü."
           }
         }
       }
@@ -14590,7 +14590,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bu liste silinecek. Sorular ve cevaplar değişmeden kalacak. Bu listeyi paylaştıysan bağlantılar çalışmaz olur ve listeyi kabul edenler listeye erişemez."
+            "value" : "Bu liste silinecek. Sorular ve cevaplar değişmeden kalacak. Bu listeyi paylaştıysan bağlantılar artık çalışmaz ve listeyi kabul edenler listeye erişemez."
           }
         }
       }
@@ -15365,7 +15365,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yanıtlar gönderildi"
+            "value" : "Cevaplar gönderildi"
           }
         }
       }
