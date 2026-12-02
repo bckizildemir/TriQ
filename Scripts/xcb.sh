@@ -28,6 +28,9 @@ Options:
   --only IDENTIFIER   Passed as -only-testing:IDENTIFIER (repeatable),
                       e.g. --only TTBTests/FavoriteStoreTests
   --scheme NAME       Scheme (default: $XCB_SCHEME or the project name)
+  --configuration NAME
+                      Build configuration (default: $XCB_CONFIGURATION or Debug).
+                      Use Release to check Release-only code such as analytics
   -h, --help          Show this help
 
 Environment:
@@ -60,6 +63,7 @@ esac
 
 OS_VERSION="${XCB_OS:-27.0}"
 SCHEME="${XCB_SCHEME:-}"
+CONFIGURATION="${XCB_CONFIGURATION:-Debug}"
 ONLY_TESTING=()
 EXTRA_ARGS=()
 while [[ $# -gt 0 ]]; do
@@ -67,6 +71,7 @@ while [[ $# -gt 0 ]]; do
     --os) OS_VERSION="${2:?--os needs a version}"; shift 2 ;;
     --only) ONLY_TESTING+=("-only-testing:${2:?--only needs an identifier}"); shift 2 ;;
     --scheme) SCHEME="${2:?--scheme needs a name}"; shift 2 ;;
+    --configuration) CONFIGURATION="${2:?--configuration needs a name}"; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     --) shift; EXTRA_ARGS+=("$@"); break ;;
     *) fail "unknown option: $1 (see --help)" ;;
@@ -216,7 +221,7 @@ fi
 XCODEBUILD_ARGS=(
   -project "$PROJECT_PATH"
   -scheme "$SCHEME"
-  -configuration Debug
+  -configuration "$CONFIGURATION"
   -destination "platform=iOS Simulator,id=$SIMULATOR_ID"
   -derivedDataPath "$DERIVED_DATA_PATH"
   -clonedSourcePackagesDirPath "$PACKAGES_PATH"
@@ -263,7 +268,7 @@ if [[ $status -ne 0 ]]; then
   tail -25 "$LOG_FILE"
 fi
 if [[ "$ACTION" == build && $status -eq 0 ]]; then
-  app_path="$(find "$DERIVED_DATA_PATH/Build/Products/Debug-iphonesimulator" -maxdepth 1 -name '*.app' -print -quit 2>/dev/null || true)"
+  app_path="$(find "$DERIVED_DATA_PATH/Build/Products/$CONFIGURATION-iphonesimulator" -maxdepth 1 -name '*.app' -print -quit 2>/dev/null || true)"
   printf 'xcb: app %s\nxcb: simulator %s\n' "$app_path" "$SIMULATOR_ID"
 fi
 printf 'xcb: %s exit %s after %ss\n' "$ACTION" "$status" "$elapsed"
