@@ -8,16 +8,15 @@ struct AuthenticatedRootView: View {
 
   @EnvironmentObject private var authModel: AuthModel
   @EnvironmentObject private var deepLinkRouter: AppDeepLinkRouter
+  @EnvironmentObject private var analyticsConsent: AnalyticsConsentModel
   @StateObject private var onboardingViewModel = OnboardingViewModel()
 
   private var onboardingPhase: AppDeepLinkRouter.OnboardingPhase {
-    if onboardingViewModel.isLoading {
-      .loading
-    } else if onboardingViewModel.shouldShowOnboarding {
-      .running
-    } else {
-      .idle
-    }
+    AppDeepLinkRouter.OnboardingPhase(
+      isLoading: onboardingViewModel.isLoading,
+      shouldShowOnboarding: onboardingViewModel.shouldShowOnboarding,
+      needsConsentDecision: analyticsConsent.needsDecision
+    )
   }
 
   var body: some View {
@@ -38,7 +37,9 @@ struct AuthenticatedRootView: View {
       isLoading = newValue
     }
     // A list invite waits while onboarding runs (or while we still find out whether it must), and
-    // opens once the main screen shows. See `AppDeepLinkRouter.onboardingPhase`. No `onDisappear`
+    // opens once the main screen shows and its consent prompt, if due, is answered: the prompt and
+    // the invite sheet would otherwise present from the same controller at once. See
+    // `AppDeepLinkRouter.onboardingPhase`. No `onDisappear`
     // reset: a full-screen question cover removes this view while onboarding is still on screen.
     // `AppRootView` resets the phase when the user really leaves the authenticated root.
     .onChange(of: onboardingPhase, initial: true) { _, phase in

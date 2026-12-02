@@ -52,11 +52,30 @@ final class AppDeepLinkRouter: ObservableObject {
         case loading
         /// The onboarding flow is on screen.
         case running
+        /// The main screen is up, but it still has a screen of its own to show: the analytics consent
+        /// prompt, a `.sheet` of `MainTabView`. UIKit lets a root controller present one modal at a
+        /// time, so a list sheet released in the same moment races that prompt, and the one that
+        /// loses is dropped (or taken along when the other closes). The invite waits until the
+        /// prompt has been answered and is on its way out.
+        case settling
+
+        /// The phase the signed-in root is in, from the three facts it knows.
+        init(isLoading: Bool, shouldShowOnboarding: Bool, needsConsentDecision: Bool) {
+            if isLoading {
+                self = .loading
+            } else if shouldShowOnboarding {
+                self = .running
+            } else if needsConsentDecision {
+                self = .settling
+            } else {
+                self = .idle
+            }
+        }
     }
 
     /// List invites wait while this is not `.idle`; question links do not. A list sheet already open
     /// closes only when the phase becomes `.running`: while it merely loads (a guest linking an
-    /// account) the user is not in onboarding, so the open sheet stays.
+    /// account) or settles, the user is not in onboarding, so the open sheet stays.
     var onboardingPhase = OnboardingPhase.idle {
         didSet {
             guard oldValue != onboardingPhase else { return }
@@ -65,7 +84,7 @@ final class AppDeepLinkRouter: ObservableObject {
                 releaseHeldQuestionList()
             case .running:
                 holdOpenQuestionList()
-            case .loading:
+            case .loading, .settling:
                 break
             }
         }

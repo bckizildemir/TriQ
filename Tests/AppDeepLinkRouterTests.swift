@@ -302,4 +302,106 @@ struct AppDeepLinkRouterTests {
 
         #expect(router.sharedQuestionList == nil)
     }
+
+    // MARK: - Consent prompt hand-off (#279)
+
+    @Test func heldListLinkStaysHeldWhileTheConsentPromptSettles() {
+        let router = AppDeepLinkRouter()
+        router.onboardingPhase = .running
+        router.handle(listURL)
+
+        // Onboarding ended, but the main screen still raises its consent prompt.
+        router.onboardingPhase = .settling
+
+        #expect(router.sharedQuestionList == nil)
+        #expect(router.heldQuestionList?.shareCode == "list-code")
+
+        router.onboardingPhase = .idle
+
+        #expect(router.sharedQuestionList?.shareCode == "list-code")
+        #expect(router.heldQuestionList == nil)
+    }
+
+    @Test func listLinkArrivingWhileTheConsentPromptSettlesIsHeldThenOpens() {
+        let router = AppDeepLinkRouter()
+        router.onboardingPhase = .settling
+
+        router.handle(listURL)
+
+        #expect(router.sharedQuestionList == nil)
+        #expect(router.heldQuestionList?.shareCode == "list-code")
+
+        router.onboardingPhase = .idle
+
+        #expect(router.sharedQuestionList?.shareCode == "list-code")
+    }
+
+    @Test func openListSheetStaysWhileTheConsentPromptSettles() {
+        // A guest links an account with the list sheet open: not onboarding, so the sheet stays.
+        let router = AppDeepLinkRouter()
+        router.handle(listURL)
+        router.onboardingPhase = .loading
+
+        router.onboardingPhase = .settling
+
+        #expect(router.sharedQuestionList?.shareCode == "list-code")
+        #expect(router.heldQuestionList == nil)
+
+        router.onboardingPhase = .idle
+
+        #expect(router.sharedQuestionList?.shareCode == "list-code")
+    }
+
+    @Test func questionLinkIsNotHeldWhileTheConsentPromptSettles() {
+        let router = AppDeepLinkRouter()
+        router.onboardingPhase = .settling
+
+        router.handle(questionURL)
+
+        #expect(router.sharedQuestion?.questionId == "question-1")
+    }
+
+    @Test func releasingTheHeldListIsNotConsumedWhileAnotherLinkIsOpen() {
+        // The release must not lose the link when something else is on screen at that moment.
+        let router = AppDeepLinkRouter()
+        router.onboardingPhase = .settling
+        router.handle(listURL)
+        router.handle(questionURL)
+
+        router.onboardingPhase = .idle
+
+        #expect(router.sharedQuestion?.questionId == "question-1")
+        #expect(router.sharedQuestionList == nil)
+
+        router.sharedQuestion = nil
+
+        #expect(router.sharedQuestionList?.shareCode == "list-code")
+    }
+
+    @Test func releasedListLinkStaysOnTheRouterUntilTheSheetClearsIt() {
+        // Releasing hands the link to the presenter; only the presenter's `clear` (after the sheet
+        // really showed) removes it, so a refused presentation can retry.
+        let router = AppDeepLinkRouter()
+        router.onboardingPhase = .settling
+        router.handle(listURL)
+        router.onboardingPhase = .idle
+
+        #expect(router.sharedQuestionList?.shareCode == "list-code")
+
+        router.handle(listURL)
+
+        #expect(router.sharedQuestionList?.shareCode == "list-code")
+        #expect(router.heldQuestionList == nil)
+    }
+
+    // MARK: - Phase from the root's facts
+
+    @Test func phaseFollowsLoadingThenOnboardingThenConsentThenIdle() {
+        typealias Phase = AppDeepLinkRouter.OnboardingPhase
+
+        #expect(Phase(isLoading: true, shouldShowOnboarding: false, needsConsentDecision: true) == .loading)
+        #expect(Phase(isLoading: false, shouldShowOnboarding: true, needsConsentDecision: true) == .running)
+        #expect(Phase(isLoading: false, shouldShowOnboarding: false, needsConsentDecision: true) == .settling)
+        #expect(Phase(isLoading: false, shouldShowOnboarding: false, needsConsentDecision: false) == .idle)
+    }
 }
