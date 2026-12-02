@@ -70,23 +70,66 @@ struct AnalyticsTests {
         #expect(harness.backend.calls == ["start", "optIn"])
     }
 
-    @Test func revokeOptsOutAndResets() throws {
+    @Test func withdrawalOptsOutAndSendsNothingElse() throws {
+        let harness = try Harness()
+        harness.model.allow()
+        let callsBefore = harness.backend.calls
+        harness.model.set(.denied)
+        harness.service.capture(.logout)
+        // Only `optOut()`: `reset()` would reload feature flags and send a request after the withdrawal.
+        #expect(Array(harness.backend.calls.dropFirst(callsBefore.count)) == ["optOut"])
+        #expect(harness.backend.captured.map(\.name) == ["analytics_consent_changed"])
+        #expect(harness.backend.captured.first?.properties == ["granted": .bool(true)])
+    }
+
+    @Test func resetIdentityAfterWithdrawalSendsNothing() throws {
         let harness = try Harness()
         harness.model.allow()
         harness.model.set(.denied)
-        harness.service.capture(.logout)
-        let calls = harness.backend.calls
-        #expect(Array(calls.suffix(2)) == ["optOut", "reset"])
-        #expect(!harness.backend.captured.map(\.name).contains("logout"))
+        let callsBefore = harness.backend.calls
+        harness.service.resetIdentity()
+        #expect(harness.backend.calls == callsBefore)
+        #expect(Array(harness.backend.calls.suffix(1)) == ["optOut"])
     }
 
-    @Test func accountDeletionResetsOnlyAStartedService() throws {
+    @Test func allowAfterWithdrawalOptsInThenResetsForAFreshId() throws {
+        let harness = try Harness()
+        harness.model.allow()
+        harness.model.set(.denied)
+        let callsBefore = harness.backend.calls
+        harness.model.allow()
+        #expect(Array(harness.backend.calls.dropFirst(callsBefore.count).prefix(2)) == ["optIn", "reset"])
+    }
+
+    @Test func accountDeletionResetsOnlyAStartedConsentedService() throws {
         let harness = try Harness()
         harness.service.resetIdentity()
         #expect(harness.backend.calls.isEmpty)
         harness.model.allow()
+        let callsBefore = harness.backend.calls.count
         harness.service.resetIdentity()
-        #expect(harness.backend.calls.last == "reset")
+        #expect(Array(harness.backend.calls.dropFirst(callsBefore)) == ["reset"])
+    }
+
+    @Test func exceptionMessagesAreBlankedButTypeAndStackStay() {
+        let properties: [String: Any] = [
+            "$exception_level": "fatal",
+            "$exception_list": [
+                [
+                    "type": "NSInternalInconsistencyException",
+                    "value": "No document at users/abc123/answers/q1",
+                    "stacktrace": ["frames": [["function": "save"]]]
+                ] as [String: Any],
+                ["type": "Cause", "value": "users/abc123"] as [String: Any]
+            ]
+        ]
+        let redacted = AnalyticsExceptionRedaction.redactingMessages(in: properties)
+        let list = redacted["$exception_list"] as? [[String: Any]]
+        #expect(list?.count == 2)
+        #expect(list?.compactMap { $0["value"] as? String } == ["", ""])
+        #expect(list?.first?["type"] as? String == "NSInternalInconsistencyException")
+        #expect(list?.first?["stacktrace"] != nil)
+        #expect(redacted["$exception_level"] as? String == "fatal")
     }
 
     @Test func missingOrInvalidKeyAndHostMakeAConfigurationNil() {
@@ -114,15 +157,45 @@ struct AnalyticsTests {
         #expect(backend.calls.isEmpty)
     }
 
-    @Test func everyEventSendsOnlyAllowListedKeys() {
-        let samples: [AnalyticsEvent] = [
-            .onboardingCompleted, .logout, .answerSaved(hasImage: true), .deepLinkOpened(type: .question),
-            .notificationsToggled(enabled: false), .analyticsConsentChanged(granted: true),
-            .errorShown(kind: .network), .listCreated, .cardShared
-        ]
-        for event in samples {
-            #expect(Set(event.properties.keys).isSubset(of: event.allowedPropertyKeys), "\(event.name)")
-            #expect(event.sanitizedProperties == event.properties, "\(event.name)")
+    /// The property keys each event may send, written out here on purpose and not read from the
+    /// production allow-list: a new property on an event fails this test until someone approves it.
+    private static let expectedKeysByEvent: [(event: AnalyticsEvent, name: String, keys: Set<String>)] = [
+        (.onboardingCompleted, "onboarding_completed", []),
+        (.signUpCompleted, "sign_up_completed", []),
+        (.loginCompleted, "login_completed", []),
+        (.logout, "logout", []),
+        (.accountDeleted, "account_deleted", []),
+        (.questionCardOpened, "question_card_opened", []),
+        (.answerSaved(hasImage: true), "answer_saved", ["has_image"]),
+        (.answerImageAdded, "answer_image_added", []),
+        (.answerImageRemoved, "answer_image_removed", []),
+        (.findImageUsed, "find_image_used", []),
+        (.favoriteAdded, "favorite_added", []),
+        (.favoriteRemoved, "favorite_removed", []),
+        (.listCreated, "list_created", []),
+        (.listRenamed, "list_renamed", []),
+        (.listDeleted, "list_deleted", []),
+        (.listShared, "list_shared", []),
+        (.shareAccepted, "share_accepted", []),
+        (.trioComposerOpened, "trio_composer_opened", []),
+        (.trioCreated, "trio_created", []),
+        (.aiQuickAnswersRequested, "ai_quick_answers_requested", []),
+        (.aiDailyLimitReached, "ai_daily_limit_reached", []),
+        (.cardShared, "card_shared", []),
+        (.deepLinkOpened(type: .question), "deep_link_opened", ["type"]),
+        (.notificationsToggled(enabled: false), "notifications_toggled", ["enabled"]),
+        (.analyticsConsentChanged(granted: true), "analytics_consent_changed", ["granted"]),
+        (.errorShown(kind: .network), "error_shown", ["kind"])
+    ]
+
+    @Test func everyEventSendsOnlyTheExpectedKeys() {
+        let samples = Self.expectedKeysByEvent
+        #expect(Set(samples.map(\.name)).count == samples.count)
+        for sample in samples {
+            #expect(sample.event.name == sample.name)
+            #expect(Set(sample.event.properties.keys) == sample.keys, "\(sample.name) properties")
+            #expect(Set(sample.event.sanitizedProperties.keys) == sample.keys, "\(sample.name) sanitized")
+            #expect(sample.event.allowedPropertyKeys == sample.keys, "\(sample.name) allow-list")
         }
         #expect(AnalyticsEvent.answerSaved(hasImage: true).sanitizedProperties == ["has_image": .bool(true)])
         #expect(AnalyticsEvent.listCreated.sanitizedProperties.isEmpty)

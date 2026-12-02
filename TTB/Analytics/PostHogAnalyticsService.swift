@@ -28,6 +28,16 @@ final class PostHogAnalyticsService: AnalyticsService {
         startAndOptIn()
     }
 
+    /// `optIn()` always follows the setup: an earlier revoke is stored by the SDK and outranks the
+    /// config, and `optIn()` does nothing when the client is not opted out.
+    private func startAndOptIn() {
+        if !isStarted {
+            backend.start(configuration)
+            isStarted = true
+        }
+        backend.optIn()
+    }
+
     func capture(_ event: AnalyticsEvent) {
         guard isStarted, consentStore.consent == .granted else { return }
         backend.capture(event.name, properties: event.sanitizedProperties)
@@ -37,25 +47,20 @@ final class PostHogAnalyticsService: AnalyticsService {
         switch consent {
         case .granted:
             startAndOptIn()
+            // A user who allows again after a withdrawal starts under a new anonymous id: the old
+            // one stays in the SDK's storage while it is opted out. The reset comes after `optIn()`
+            // because the SDK ignores it for an opted-out client.
+            backend.reset()
         case .denied, .undetermined:
             guard isStarted else { return }
+            // Only `optOut()`: `reset()` reloads feature flags with no opt-out check, so it would
+            // send a request after the withdrawal.
             backend.optOut()
-            backend.reset()
         }
     }
 
     func resetIdentity() {
-        guard isStarted else { return }
+        guard isStarted, consentStore.consent == .granted else { return }
         backend.reset()
-    }
-
-    /// `optIn()` always follows the setup: an earlier revoke is stored by the SDK and outranks the
-    /// config, and `optIn()` does nothing when the client is not opted out.
-    private func startAndOptIn() {
-        if !isStarted {
-            backend.start(configuration)
-            isStarted = true
-        }
-        backend.optIn()
     }
 }

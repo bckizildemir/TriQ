@@ -25,18 +25,19 @@ struct PendingListRowView: View {
                 }
             }
             .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("pending-list-row-\(pending.id)")
+            // No id in the identifiers: tap autocapture sends them as the element label.
+            .accessibilityIdentifier("pending-list-row")
 
             if pending.state == .failed, let onRetry, let onDelete {
                 Spacer()
 
                 Button(String(localized: "common.retry"), action: onRetry)
                     .buttonStyle(.borderless)
-                    .accessibilityIdentifier("pending-list-retry-\(pending.id)")
+                    .accessibilityIdentifier("pending-list-retry")
 
                 Button(String(localized: "common.delete"), role: .destructive, action: onDelete)
                     .buttonStyle(.borderless)
-                    .accessibilityIdentifier("pending-list-delete-\(pending.id)")
+                    .accessibilityIdentifier("pending-list-delete")
             }
         }
         .padding(.vertical, 4)

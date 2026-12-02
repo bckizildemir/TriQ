@@ -25,9 +25,22 @@ struct PostHogBackend: AnalyticsBackend {
         config.captureAutocaptureElementText = false
         config.captureScreenViews = true
         config.captureApplicationLifecycleEvents = true
+        // Crash autocapture stays on, but the exception message is blanked in `beforeSend`: it can
+        // hold a Firestore path with the user id. The type and the stack are kept.
         config.errorTrackingConfig.autoCapture = true
-        config.preloadFeatureFlags = true
-        config.surveys = true
+        config.setBeforeSend { event in
+            if event.event == AnalyticsExceptionRedaction.exceptionEventName {
+                event.properties = AnalyticsExceptionRedaction.redactingMessages(in: event.properties)
+            }
+            return event
+        }
+        // The app uses no feature flags and no surveys, so no request for them.
+        config.preloadFeatureFlags = false
+        config.sendFeatureFlagEvent = false
+        config.surveys = false
+        // Swizzling the push hooks would send the APNs token.
+        config.capturePushNotificationSubscriptions = false
+        config.capturePushNotificationOpened = false
         // No session replay: answers and photos are personal.
         config.sessionReplay = false
         // The server derives a location from the IP by default; this turns that off.

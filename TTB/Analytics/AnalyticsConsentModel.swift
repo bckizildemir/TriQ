@@ -30,10 +30,7 @@ final class AnalyticsConsentModel: ObservableObject {
 
     func set(_ new: AnalyticsConsent) {
         guard new != consent else { return }
-        // The revoke event is the last one sent under the consent that is ending.
-        if new == .denied, consent == .granted {
-            service.capture(.analyticsConsentChanged(granted: false))
-        }
+        // Nothing is sent on a withdrawal, not even a record of it.
         store.save(new)
         consent = new
         service.consentDidChange(to: new)

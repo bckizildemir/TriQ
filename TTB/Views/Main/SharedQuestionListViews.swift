@@ -419,7 +419,7 @@ struct QuestionListSharesHubView: View {
                                         showsUnreadDot: false
                                     )
                                 }
-                                .accessibilityIdentifier("shared-list-received-row-\(acceptedShare.id)")
+                                .accessibilityIdentifier("shared-list-received-row")
                             }
                         }
                     }
@@ -450,7 +450,7 @@ struct QuestionListSharesHubView: View {
         } label: {
             sentShareRowContent(for: share)
         }
-        .accessibilityIdentifier("shared-list-sent-row-\(share.id)")
+        .accessibilityIdentifier("shared-list-sent-row")
     }
 
     private func sentShareRowContent(for share: QuestionListShare) -> some View {

@@ -167,7 +167,8 @@ struct QuestionListsContentView: View {
                         } label: {
                             QuestionListRowView(list: list)
                         }
-                        .accessibilityIdentifier("question-list-row-\(list.id)")
+                        // No id in the identifier: tap autocapture sends it as the element label.
+                        .accessibilityIdentifier("question-list-row")
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                             Button(String(localized: "common.delete"), systemImage: "trash", role: .destructive) {
                                 listToDelete = list
