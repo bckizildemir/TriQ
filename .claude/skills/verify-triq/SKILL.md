@@ -364,6 +364,11 @@ deleted) by the next `start` of either project. `Scripts/slim-sim.sh slots` list
   run's device, `vt launch`; the session survives.
 - **`build` passes the run's OS to xcb** (`XCB_OS`). xcb finds `XCB_SIMULATOR` by name only on that
   runtime; without it an iOS 27 device is not found.
+- **Trap: `vt` takes the UDID from `/tmp/verify-triq.lock` even when your own `vt start` printed no device.**
+  Another run's lock then steers your build, install and taps onto its device. Before every build, install,
+  tap or screenshot, check that the lock's `owner`/repo and UDID are yours. `vt start` printed no device: stop
+  and report `BLOCKED`. Never run `vt cleanup` or install on a device you did not boot (2026-12-02: two
+  verifiers on one device tainted both runs).
 
 ## Helpers
 
