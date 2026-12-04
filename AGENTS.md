@@ -62,7 +62,7 @@ that reports the merges, with the full list of server changes (see "Firebase dep
 home AGENTS.md). Record each merge in `STATUS.md` in the same session.
 
 ## Project Structure & Module Organization
-- `Documentation/` is the single source for architecture, AI, migration, deployment, and badge docs.
+- `Documentation/` keeps the deployment and setup runbooks and the `flows/` statechart reports. Architecture, AI, migration and badge notes, the PRD, plans and audits moved to the owner's notes (private).
 
 ## Build, Test, and Development Commands
 ```bash

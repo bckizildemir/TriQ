@@ -65,7 +65,7 @@ extension ProfileSheetPresentationUITests {
         // harness signs in with a mock, so `badgeModel.badges` is always empty and
         // `BadgesSectionView` renders its empty state — no `profile-badge-*` element can ever
         // exist under this harness. Restoring this coverage needs an injectable badge source
-        // (see the harness-seam candidate in Documentation/ARCHITECTURE_DEEPENING_AUDIT.md),
+        // (see the harness-seam candidate in the architecture deepening audit, owner's private notes),
         // not a change to this test.
     }
 
