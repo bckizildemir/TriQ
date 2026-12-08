@@ -7,6 +7,7 @@ protocol CategoryReading: Sendable {
 }
 
 final class CategoryService {
+    private let db = Firestore.firestore()
     func listenToCategories(
         completion: @escaping (Result<[Category], Error>) -> Void
     ) -> ListenerRegistration {
