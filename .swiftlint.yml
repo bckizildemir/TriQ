@@ -1,3 +1,5 @@
+# KNOWN LIMIT: the path regexes (TTB/, Tests/, TTBUITests/) match the absolute path, so a PARENT folder of the checkout
+# with one of those names widens a rule to the whole repo (never hides a violation). CI path /__w/TriQ/TriQ is safe.
 # SwiftLint config: only the repo's written Swift rules that a regex can check.
 # Run it with Scripts/lint.sh, never with a bare `swiftlint`: SwiftLint 0.65.1 stores baseline paths relative to the
 # directory it runs in, so the script always runs from the repo root (see Scripts/lint.sh). Pinned version: SwiftLint 0.65.1 (same in CI, the hook and brew).

@@ -228,7 +228,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # Pinned release asset, checked by sha256. The static build needs no Swift toolchain.
+      # SwiftLint runs in the official container image (it has SourceKit, which custom_rules need).
       - name: Lint
         run: Scripts/lint.sh
 

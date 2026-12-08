@@ -1,6 +1,6 @@
 #!/bin/sh
 # Lint with the repo's SwiftLint config (.swiftlint.yml) against the frozen baseline.
-# One entry point for a developer, the editor hook and CI, so all three give the same verdict.
+# One entry point for a developer and CI (the editor hook runs the same swiftlint flags on one file, without the version pin).
 #
 # usage: Scripts/lint.sh                      lint the whole repo (Swift files under TTB, Tests, TTBUITests)
 #        Scripts/lint.sh path/File.swift ...  lint only these files (absolute or relative paths are fine)
