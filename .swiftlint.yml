@@ -1,0 +1,43 @@
+# KNOWN LIMIT: the path regexes (TTB/, Tests/, TTBUITests/) match the absolute path, so a PARENT folder of the checkout
+# with one of those names widens a rule to the whole repo (never hides a violation). CI path /__w/TriQ/TriQ is safe.
+# SwiftLint config: only the repo's written Swift rules that a regex can check.
+# Run it with Scripts/lint.sh, never with a bare `swiftlint`: SwiftLint 0.65.1 stores baseline paths relative to the
+# directory it runs in, so the script always runs from the repo root (see Scripts/lint.sh). Pinned version: SwiftLint 0.65.1 (same in CI, the hook and brew).
+#
+# Design: only regex custom_rules, no native rule and no `match_kinds`. They read text only, so they
+# need no SourceKit and behave the same on macOS and on the Linux CI runner.
+# Every rule cites the prose rule it enforces; each prose rule names its rule id back ("enforced by ...").
+# Rules that already have hits are frozen in .swiftlint-baseline.json: only NEW violations fail.
+only_rules:
+  - custom_rules
+
+included:
+  - TTB
+  - Tests
+  - TTBUITests
+
+custom_rules:
+  ttb_firebase_handle_not_stored:
+    name: "Firebase handle stored in a property"
+    # Member level only: a modifier (private, static, lazy, ...) or a typed declaration cannot be a local `let db`.
+    # Limit: a bare member `let db = Firestore.firestore()` with no modifier and no type looks like a local and is not flagged.
+    regex: '^[ \t]*(?:@\w+[ \t]+)*(?:(?:private|fileprivate|internal|public|package|static|lazy|nonisolated|final)(?:\(set\))?[ \t]+)*(?:let|var)[ \t]+\w+[ \t]*:[ \t]*(?:Firestore|Functions|Storage)\b|^[ \t]*(?:@\w+[ \t]+)*(?:(?:private|fileprivate|internal|public|package|static|lazy|nonisolated|final)(?:\(set\))?[ \t]+)+(?:let|var)[ \t]+\w+(?:[ \t]*:[^=\n]+)?[ \t]*=[ \t]*(?:\{[ \t]*)?(?:Firestore\.firestore\(|Functions\.(?:europeWest1|functions\()|Storage\.storage\()'
+    included: '(?:^|/)TTB/.*\.swift'
+    # The one sanctioned accessor (docs/agents/firebase-objects.md "Related").
+    excluded: '(?:^|/)TTB/Services/FunctionsRegion\.swift'
+    message: "Do not store a Firebase object (Firestore, Functions, Storage) in a property. Fetch it inside the method that uses it (AGENTS.md \"Firebase objects\", docs/agents/firebase-objects.md)."
+    severity: error
+
+  ttb_swift_testing_no_test_prefix:
+    name: "Swift Testing function named test..."
+    regex: '@Test(?:\([^)\n]*\))?\s+(?:@\w+(?:\([^)\n]*\))?\s+)*(?:(?:private|fileprivate|static|nonisolated)\s+)*func\s+test[A-Z_]'
+    included: '(?:^|/)Tests/.*\.swift'
+    message: "A Swift Testing function (@Test) gets a descriptive camelCase name with no `test` prefix; only XCTest methods start with `test` (.claude/rules/testing.md)."
+    severity: error
+
+  ttb_ui_tests_stay_xctest:
+    name: "Swift Testing in TTBUITests"
+    regex: '^[ \t]*(?:@testable[ \t]+)?import[ \t]+Testing\b|^[ \t]*@Test\b'
+    included: '(?:^|/)TTBUITests/.*\.swift'
+    message: "Every UI test in TTBUITests is XCTest; do not use Swift Testing there (.claude/rules/testing.md, .claude/rules/swift-skills.md)."
+    severity: error

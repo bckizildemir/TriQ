@@ -115,7 +115,7 @@ alone after a change to code a formal check covers (each `formal-*` skill's desc
 - Keep naming consistent with existing patterns: `*View` for SwiftUI views, `*Model` for state/models, `*Service` for external/data operations.
 - `*Store` is the accepted name for a state type that owns a seam behind an injected protocol and coordinates async writes against it — `FavoriteStore`, `AnswerDraftStore`, `QuestionModerationStore`. Their ADRs (`docs/adr/0005`, `0007`) argue the boundary; use `*Model` for state with no seam of its own.
 - Prefer `async/await`, and keep UI-observed model types `@MainActor` when they mutate published state.
-- No repo-level SwiftLint/SwiftFormat config is committed; rely on Xcode formatting and existing file style.
+- Rely on Xcode formatting and existing file style; there is no SwiftFormat config. `.swiftlint.yml` holds only the regex rules named below ("enforced by"), run through `Scripts/lint.sh` (CI job `lint`; existing hits are frozen in `.swiftlint-baseline.json`, so only new violations fail). `Scripts/guard.sh` (CI job `guard`) checks what lint cannot: model conflicts and test file names. `Scripts/formal.sh` (CI job `formal`) runs every TLA+ config.
 
 ## Testing Guidelines
 Testing rules load from `.claude/rules/testing.md` when you work in `Tests/` or `TTBUITests/`. Read them before you write a test.
@@ -156,7 +156,7 @@ Single-context — root `GLOSSARY.md` plus `docs/adr/`. See `docs/agents/domain.
 
 ## Firebase objects
 
-Fetch a Firebase object (`Firestore.firestore()`, `Functions.europeWest1`, `Storage.storage()`) inside the method that uses it, in every Swift file under `TTB/`. Do not store it. See `docs/agents/firebase-objects.md`.
+Fetch a Firebase object (`Firestore.firestore()`, `Functions.europeWest1`, `Storage.storage()`) inside the method that uses it, in every Swift file under `TTB/`. Do not store it. See `docs/agents/firebase-objects.md`. (enforced by `ttb_firebase_handle_not_stored` for a stored or computed property with a type or an access modifier; a bare member `let db = Firestore.firestore()` is not caught, so review for it)
 
 ## Security & Configuration Tips
 - `TTB/Secrets.xcconfig` holds non-secret client configuration (see the template); the copy step is in the build section above.
