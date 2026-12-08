@@ -45,6 +45,7 @@ for p in "$@"; do
 $p"
 done
 
+LOG="$(mktemp)"; rc=0
 if [ "$write" -eq 1 ]; then
   # A baseline with absolute paths would not match on another machine.
   swiftlint lint --quiet --write-baseline "$baseline" >/dev/null 2>&1 || true
@@ -65,7 +66,12 @@ if [ -n "$args" ]; then
   # shellcheck disable=SC2086
   set -- $args
   IFS=$old_ifs
-  swiftlint lint --quiet --baseline "$baseline" -- "$@"
+  swiftlint lint --quiet --baseline "$baseline" -- "$@" 2>"$LOG" || rc=$?
 else
-  swiftlint lint --quiet --baseline "$baseline"
+  swiftlint lint --quiet --baseline "$baseline" 2>"$LOG" || rc=$?
 fi
+# A SwiftLint without SourceKit silently skips custom_rules and reports ok (seen on the plain Linux runner,
+# 09.12.2026). Treat that warning as a failure so lint can never pass by doing nothing.
+cat "$LOG" >&2
+if grep -q "Skipping enabled rule" "$LOG"; then echo "lint: custom_rules were skipped (no SourceKit); not a pass" >&2; exit 2; fi
+exit $rc

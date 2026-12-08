@@ -221,22 +221,14 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.lint == 'true') }}
     runs-on: ubuntu-latest
+    # The official image has SourceKit; custom_rules are skipped without it (seen on the plain runner).
+    container:
+      image: ghcr.io/realm/swiftlint:0.65.1
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Pinned release asset, checked by sha256. The static build needs no Swift toolchain.
-      - name: Install SwiftLint 0.65.1
-        run: |
-          curl -fsSL -o swiftlint.zip https://github.com/realm/SwiftLint/releases/download/0.65.1/swiftlint_linux_amd64.zip
-          echo "caeed6f4a679c35539ffaf124f6c4ab4a8416917f7d8796279dc52b74026059d  swiftlint.zip" | sha256sum -c -
-          mkdir -p "$RUNNER_TEMP/swiftlint-bin"
-          unzip -q swiftlint.zip swiftlint-static -d "$RUNNER_TEMP/swiftlint-bin"
-          mv "$RUNNER_TEMP/swiftlint-bin/swiftlint-static" "$RUNNER_TEMP/swiftlint-bin/swiftlint"
-          chmod +x "$RUNNER_TEMP/swiftlint-bin/swiftlint"
-          echo "$RUNNER_TEMP/swiftlint-bin" >> "$GITHUB_PATH"
-          rm swiftlint.zip
-
       - name: Lint
         run: Scripts/lint.sh
 
