@@ -102,3 +102,7 @@ CLAUDE.local.md
 
 # Local build-server config (absolute paths)
 buildServer.json
+
+# Local TLC scratch runs (guardrails): throwaway configs and outputs
+/t-*.cfg
+/run-*.out
