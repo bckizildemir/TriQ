@@ -75,5 +75,23 @@ bad_floor "comments only" "# a\n# b\n"
 bad_floor "two numbers" "24\n25\n"
 bad_floor "abc" "abc\n"
 bad_floor "percent sign" "24.5%\n"
+bad_floor "space inside 2 4" "2 4\n"
+bad_floor "tab inside 24<TAB>5" "24\t5\n"
+bad_floor "two numbers on a line 24 25" "24 25\n"
+
+# Good floor files must pass (explicit floor absent, actual 25.00).
+good_floor() {
+    local name="$1" content="$2" out status
+    printf '%b' "${content}" > "${work}/good.txt"
+    out="$(PATH="${work}/bin:${PATH}" COVERAGE_FLOOR_FILE="${work}/good.txt" \
+        FAKE_XCCOV_REPORT="8  TTB.app   193   25.00% (1/2)" \
+        bash "${script_dir}/check_coverage.sh" bundle.xcresult 2>&1)"
+    status=$?
+    if [[ "${status}" -eq 0 ]]; then printf 'ok   good floor: %s\n' "${name}"
+    else printf 'FAIL good floor %s: %s\n' "${name}" "${out}"; failures=$((failures + 1)); fi
+}
+good_floor "CRLF" "# c\r\n24.5\r\n"
+good_floor "padded" "  24.5  \n"
+good_floor "no trailing newline" "24.5"
 
 [[ "${failures}" -eq 0 ]] && echo "All coverage script tests passed." || { echo "${failures} failed."; exit 1; }

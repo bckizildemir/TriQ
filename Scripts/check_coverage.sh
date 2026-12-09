@@ -19,9 +19,13 @@ else
         exit 1
     fi
     # Every line that is not blank and not a comment; exactly one is allowed.
-    floor_lines="$(grep -v -E '^[[:space:]]*(#|$)' "${floor_file}" || true)"
+    floor_lines="$(tr -d '\r' < "${floor_file}" | grep -v -E '^[[:space:]]*(#|$)' || true)"
     if [[ "$(printf '%s' "${floor_lines}" | grep -c . || true)" -gt 1 ]]; then
         printf 'error: Floor file %s has more than one number.\n' "${floor_file}" >&2
+        exit 1
+    fi
+    if [[ -n "${floor_lines}" ]] && ! [[ "${floor_lines}" =~ ^[[:space:]]*[0-9]+(\.[0-9]+)?[[:space:]]*$ ]]; then
+        printf 'error: Coverage floor "%s" is not a number.\n' "${floor_lines}" >&2
         exit 1
     fi
     minimum_coverage="$(printf '%s' "${floor_lines}" | tr -d '[:space:]')"
