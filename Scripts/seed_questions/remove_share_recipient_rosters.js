@@ -14,7 +14,8 @@
  *   node remove_share_recipient_rosters.js --commit
  */
 
-const admin = require('firebase-admin');
+const { cert, initializeApp } = require('firebase-admin/app');
+const { FieldValue, getFirestore } = require('firebase-admin/firestore');
 const fs = require('fs');
 const path = require('path');
 
@@ -31,12 +32,12 @@ function initFirebase() {
   }
 
   const serviceAccount = require(SERVICE_ACCOUNT_FILE);
-  admin.initializeApp({
-    credential: admin.credential.cert(serviceAccount),
+  initializeApp({
+    credential: cert(serviceAccount),
   });
 
   console.log(`Firebase project: ${serviceAccount.project_id}`);
-  return admin.firestore();
+  return getFirestore();
 }
 
 async function acceptedRecipientCount(shareRef) {
@@ -73,7 +74,7 @@ async function main() {
     const patch = {};
 
     if (Object.hasOwn(data, 'recipientIds')) {
-      patch.recipientIds = admin.firestore.FieldValue.delete();
+      patch.recipientIds = FieldValue.delete();
       rosterCount += 1;
     }
 
