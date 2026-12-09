@@ -3,7 +3,6 @@ import SwiftUI
 enum QuestionCardLayoutMetrics {
     static let compactCornerRadius: CGFloat = 15
     static let compactContentPadding: CGFloat = 16
-    static let minimumTapArea: CGFloat = 44
 }
 
 enum QuestionCardPresentationStyle: Equatable {
@@ -15,15 +14,6 @@ enum ExpandedQuestionHeaderStyle: Equatable {
     case plain
     case answered
     case mostAnswered(respondentCount: Int)
-
-    var showsMatchedMeta: Bool {
-        switch self {
-        case .plain:
-            false
-        case .answered, .mostAnswered:
-            true
-        }
-    }
 }
 
 struct ExpandedQuestionState: Identifiable {
@@ -199,24 +189,6 @@ private struct CompactQuestionActionCapsuleModifier: ViewModifier {
     }
 }
 
-private struct CardToolbarIconButtonModifier: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content
-                .buttonStyle(.glass)
-        } else {
-            content
-                .buttonStyle(.plain)
-                .background(.ultraThinMaterial, in: Circle())
-                .overlay {
-                    Circle()
-                        .stroke(Color.theme.border.opacity(0.18), lineWidth: 1)
-                }
-                .contentShape(Circle())
-        }
-    }
-}
-
 /// Wraps the editor's save tick in its button.
 ///
 /// iOS 26 shows the tick as a prominent glass button with no replay animation: the toolbar
@@ -255,9 +227,5 @@ extension View {
 
     func compactQuestionActionCapsuleStyle() -> some View {
         modifier(CompactQuestionActionCapsuleModifier())
-    }
-
-    func cardToolbarIconButtonStyle() -> some View {
-        modifier(CardToolbarIconButtonModifier())
     }
 }
