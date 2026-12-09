@@ -6823,74 +6823,6 @@
         }
       }
     },
-    "ai.trioFeed.accessibilityHint" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tap to open the question and add your three answers"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Soruyu açıp üç cevabını ekleyebilirsin"
-          }
-        }
-      }
-    },
-    "ai.trioFeed.answered" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Answered"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Yanıtladın"
-          }
-        }
-      }
-    },
-    "ai.trioFeed.answersReady" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld/3 answers ready"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld/3 cevabın hazır"
-          }
-        }
-      }
-    },
-    "ai.trioFeed.respondentsCount" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld respondents"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld kişi"
-          }
-        }
-      }
-    },
     "ai.usage.approachingLimit" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9947,40 +9879,6 @@
     },
     "Include my text answers" : {
 
-    },
-    "keychain.error.unexpectedPasswordData" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The API key is in an unexpected format."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "API anahtari beklenmedik formatta."
-          }
-        }
-      }
-    },
-    "keychain.error.unhandled" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keychain error: %lld"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keychain hatasi: %lld"
-          }
-        }
-      }
     },
     "Lists you receive or send with others appear here." : {
 
