@@ -60,14 +60,18 @@ else printf 'FAIL missing target\n'; failures=$((failures + 1)); fi
 
 # Bad floor files must fail with a message on stderr.
 bad_floor() {
-    local name="$1" content="$2" out status
+    local name="$1" content="$2" out status loc
+    for loc in default en_US.UTF-8; do
     if [[ "${content}" == "<missing>" ]]; then rm -f "${work}/bad.txt"; else printf '%b' "${content}" > "${work}/bad.txt"; fi
-    out="$(PATH="${work}/bin:${PATH}" COVERAGE_FLOOR_FILE="${work}/bad.txt" \
+    local locenv=()
+    [[ "${loc}" != default ]] && locenv=(LC_ALL="${loc}")
+    out="$(env "${locenv[@]+"${locenv[@]}"}" PATH="${work}/bin:${PATH}" COVERAGE_FLOOR_FILE="${work}/bad.txt" \
         FAKE_XCCOV_REPORT="8  TTB.app   193   25.00% (1/2)" \
         bash "${script_dir}/check_coverage.sh" bundle.xcresult 2>&1 >/dev/null)"
     status=$?
-    if [[ "${status}" -ne 0 && -n "${out}" ]]; then printf 'ok   bad floor: %s\n' "${name}"
-    else printf 'FAIL bad floor %s: exit %s, stderr "%s"\n' "${name}" "${status}" "${out}"; failures=$((failures + 1)); fi
+    if [[ "${status}" -ne 0 && -n "${out}" ]]; then printf 'ok   bad floor: %s (%s)\n' "${name}" "${loc}"
+    else printf 'FAIL bad floor %s (%s): exit %s, stderr "%s"\n' "${name}" "${loc}" "${status}" "${out}"; failures=$((failures + 1)); fi
+    done
 }
 bad_floor "missing file" "<missing>"
 bad_floor "empty file" ""
@@ -78,6 +82,9 @@ bad_floor "percent sign" "24.5%\n"
 bad_floor "space inside 2 4" "2 4\n"
 bad_floor "tab inside 24<TAB>5" "24\t5\n"
 bad_floor "two numbers on a line 24 25" "24 25\n"
+bad_floor "CR inside 2<CR>4" "2\r4\n"
+bad_floor "invalid byte 3<ff>0" "3\xff0\n"
+bad_floor "two numbers around a Latin-1 comment" "24\n# \xd6\n99\n"
 
 # Good floor files must pass (explicit floor absent, actual 25.00).
 good_floor() {

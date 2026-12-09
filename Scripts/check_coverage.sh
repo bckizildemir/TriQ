@@ -5,6 +5,8 @@
 # telling you to raise the file, and still passes.
 
 set -euo pipefail
+# Byte semantics: an invalid byte in the floor file must not make tr/sed/grep stop early.
+export LC_ALL=C
 
 result_bundle_path="${1:?Usage: check_coverage.sh RESULT_BUNDLE [MINIMUM_PERCENT]}"
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -19,7 +21,12 @@ else
         exit 1
     fi
     # Every line that is not blank and not a comment; exactly one is allowed.
-    floor_lines="$(tr -d '\r' < "${floor_file}" | grep -v -E '^[[:space:]]*(#|$)' || true)"
+    # Strip only a trailing CR per line (CRLF files); a CR inside a line stays and fails the check below.
+    stripped="$(sed $'s/\r$//' "${floor_file}")" || {
+        printf 'error: Could not read floor file %s.\n' "${floor_file}" >&2
+        exit 1
+    }
+    floor_lines="$(printf '%s\n' "${stripped}" | { grep -v -E '^[[:space:]]*(#|$)' || true; })"
     if [[ "$(printf '%s' "${floor_lines}" | grep -c . || true)" -gt 1 ]]; then
         printf 'error: Floor file %s has more than one number.\n' "${floor_file}" >&2
         exit 1
