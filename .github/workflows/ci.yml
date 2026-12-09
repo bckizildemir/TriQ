@@ -118,6 +118,7 @@ jobs:
           xcodebuild build-for-testing \
             -project TTB.xcodeproj \
             -scheme TTB \
+            -enableCodeCoverage YES \
             -destination "id=$SIM_UDID" \
             -clonedSourcePackagesDirPath ~/Library/Caches/ci-spm \
             -skipPackagePluginValidation \
@@ -132,6 +133,7 @@ jobs:
             -project TTB.xcodeproj \
             -scheme TTB \
             -only-testing:TTBTests \
+            -enableCodeCoverage YES \
             -destination "id=$SIM_UDID" \
             -resultBundlePath TestResults.xcresult \
             -clonedSourcePackagesDirPath ~/Library/Caches/ci-spm \
@@ -140,6 +142,11 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             > test.log 2>&1 || { grep -E 'error:|failed|Failing tests' test.log | head -80; exit 1; }
           grep -E 'Executed|Test run with|TEST EXECUTE SUCCEEDED|TEST SUCCEEDED' test.log | tail -n 5 || true
+
+      # The floor is the number in Scripts/coverage-floor.txt. The script warns when coverage is 1+ point above it.
+      - name: Enforce app coverage floor
+        run: |
+          bash Scripts/check_coverage.sh TestResults.xcresult
 
       - name: Upload test results
         if: always()
