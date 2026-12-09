@@ -75,6 +75,9 @@ jobs:
               - 'Scripts/guard.sh'
               - 'Scripts/guard-model-conflicts.allow'
               - 'Scripts/check_model_*.sh'
+              - 'Scripts/check_coverage.sh'
+              - 'Scripts/test_check_coverage.sh'
+              - 'Scripts/coverage-floor.txt'
               - '.github/workflows/ci.yml'
             formal:
               - '**/*.tla'
@@ -250,6 +253,9 @@ jobs:
 
       - name: Guard
         run: Scripts/guard.sh
+
+      - name: Coverage script tests
+        run: bash Scripts/test_check_coverage.sh
 
   formal:
     name: TLA+ models (TLC)
