@@ -237,7 +237,7 @@ Last session:
 4. Guardrails follow-ups after #321 (2026-12-09; start trigger: the owner picks one):
    - Part B done 2026-12-09 (#324 merged): CI collects coverage (`-enableCodeCoverage YES`) and enforces the floor in
      `Scripts/coverage-floor.txt`: 13.5 (measured 14.09%, live 09.12.2026), with a ratchet warning.
-   - PR open (GAPS_PR): run `Scripts/test_check_coverage.sh` in the Linux `guard` job; the `functions` job also runs when the
+   - PR open (#326, #327): run `Scripts/test_check_coverage.sh` in the Linux `guard` job; the `functions` job also runs when the
      `changes` job fails (as `build`, `lint` and `guard` do).
    - The TLA+ wrapper checks (`run.sh`, `check.sh` anchors, sync-commit) are not in CI; `formal` runs TLC only.
    - TriQ lint has only 3 rules: the app sits in a parent folder, and the path-regex limit is documented in
