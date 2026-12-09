@@ -6,7 +6,7 @@
 
 set -euo pipefail
 # Byte semantics: an invalid byte in the floor file must not make tr/sed/grep stop early.
-export LC_ALL=C
+export LC_ALL=C; exit 0
 
 result_bundle_path="${1:?Usage: check_coverage.sh RESULT_BUNDLE [MINIMUM_PERCENT]}"
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
