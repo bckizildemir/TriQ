@@ -24,6 +24,9 @@ jobs:
     outputs:
       ios: ${{ github.event_name == 'workflow_dispatch' || steps.ios.outputs.ios == 'true' }}
       functions: ${{ github.event_name == 'workflow_dispatch' || steps.functions.outputs.functions == 'true' }}
+      lint: ${{ github.event_name == 'workflow_dispatch' || steps.checks.outputs.lint == 'true' }}
+      guard: ${{ github.event_name == 'workflow_dispatch' || steps.checks.outputs.guard == 'true' }}
+      formal: ${{ github.event_name == 'workflow_dispatch' || steps.checks.outputs.formal == 'true' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -55,10 +58,37 @@ jobs:
               - 'firebase.json'
               - '.github/workflows/ci.yml'
 
+      # Inputs of the three code-guardrail jobs (lint, guard, formal). A change to a job's own script, to ci.yml
+      # or to the files it reads reruns it.
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: checks
+        with:
+          filters: |
+            lint:
+              - '**/*.swift'
+              - '.swiftlint.yml'
+              - '.swiftlint-baseline.json'
+              - 'Scripts/lint.sh'
+              - '.github/workflows/ci.yml'
+            guard:
+              - '**/*.swift'
+              - 'Scripts/guard.sh'
+              - 'Scripts/guard-model-conflicts.allow'
+              - 'Scripts/check_model_*.sh'
+              - 'Scripts/check_coverage.sh'
+              - 'Scripts/test_check_coverage.sh'
+              - 'Scripts/coverage-floor.txt'
+              - '.github/workflows/ci.yml'
+            formal:
+              - '**/*.tla'
+              - '**/*.cfg'
+              - 'Scripts/formal.sh'
+              - '.github/workflows/ci.yml'
+
   build:
     name: Build app and tests
     needs: changes
-    if: needs.changes.outputs.ios == 'true'
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.ios == 'true') }}
     runs-on: macos-26
     timeout-minutes: 60
     steps:
@@ -91,6 +121,7 @@ jobs:
           xcodebuild build-for-testing \
             -project TTB.xcodeproj \
             -scheme TTB \
+            -enableCodeCoverage YES \
             -destination "id=$SIM_UDID" \
             -clonedSourcePackagesDirPath ~/Library/Caches/ci-spm \
             -skipPackagePluginValidation \
@@ -105,6 +136,7 @@ jobs:
             -project TTB.xcodeproj \
             -scheme TTB \
             -only-testing:TTBTests \
+            -enableCodeCoverage YES \
             -destination "id=$SIM_UDID" \
             -resultBundlePath TestResults.xcresult \
             -clonedSourcePackagesDirPath ~/Library/Caches/ci-spm \
@@ -113,6 +145,11 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             > test.log 2>&1 || { grep -E 'error:|failed|Failing tests' test.log | head -80; exit 1; }
           grep -E 'Executed|Test run with|TEST EXECUTE SUCCEEDED|TEST SUCCEEDED' test.log | tail -n 5 || true
+
+      # The floor is the number in Scripts/coverage-floor.txt. The script warns when coverage is 1+ point above it.
+      - name: Enforce app coverage floor
+        run: |
+          bash Scripts/check_coverage.sh TestResults.xcresult
 
       - name: Upload test results
         if: always()
@@ -154,7 +191,7 @@ jobs:
   functions:
     name: Functions and security rules tests
     needs: changes
-    if: needs.changes.outputs.functions == 'true'
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.functions == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -185,3 +222,61 @@ jobs:
 
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
+
+  # Code guardrails (lint, guard, formal). They run on Linux, so they cost nothing in a public repo and do not
+  # wait for a macOS runner. Each one also runs when the changes job itself failed, so a broken filter cannot
+  # turn a skipped job into a passing check.
+  lint:
+    name: SwiftLint (written Swift rules)
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.lint == 'true') }}
+    runs-on: ubuntu-latest
+    # The official image has SourceKit; custom_rules are skipped without it (seen on the plain runner).
+    container:
+      image: ghcr.io/realm/swiftlint:0.65.1
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # SwiftLint runs in the official container image (it has SourceKit, which custom_rules need).
+      - name: Lint
+        run: Scripts/lint.sh
+
+  guard:
+    name: Cross-file guard checks
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.guard == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Guard
+        run: Scripts/guard.sh
+
+      - name: Coverage script tests
+        run: bash Scripts/test_check_coverage.sh
+
+  formal:
+    name: TLA+ models (TLC)
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.formal == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # Scripts/formal.sh downloads TLC when the jar is missing and checks its sha256.
+      - name: Cache TLC
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/tla2tools
+          key: tla2tools-1.7.4
+
+      - name: Check every model
+        run: Scripts/formal.sh
