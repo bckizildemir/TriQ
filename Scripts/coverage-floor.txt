@@ -1,0 +1,3 @@
+# Minimum app line coverage (percent) that CI enforces. One number; lines starting with # are ignored.
+# Measured 09.12.2026: 14.09% (CI run on PR #324). Set just under actual, rounded down to 0.5. Ratchet up, never down without the owner.
+13.5

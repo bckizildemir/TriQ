@@ -88,9 +88,12 @@ Previous focus, done 3/3: #151 (guest upgrade username) fixed in #161; #152 (old
 
 ## Last updated
 
-2026-11-30
+2026-12-09
 
 Last session:
+- 2026-12-09 (live, 09.12.2026): PR #321 (guardrails: SwiftLint rules, guard script, formal checks in CI) merged
+  2026-12-08. Proof PR #322 closed unmerged. The CI jobs `lint`, `guard` and `formal` are required checks on main
+  (ruleset `main-ci`). Not done yet (see "Next step" 4): part B, the TLA+ wrapper checks, more lint rules.
 - 2026-11-30: PR #241 (build number 13) merged, CI green. `AGENTS.md` is now the single rules file;
   `CLAUDE.md` is `@AGENTS.md` plus the Claude Code only lines (this PR). Edit `AGENTS.md`, no copy step.
 - 2026-11-29 (from the iOS lead): PR #220 (GitHub Actions major bump, CI only) merged on the owner's go. #219 and
@@ -228,8 +231,18 @@ Last session:
 3. CI, later (owner, 2026-11-17: quick pack now, the rest later; #192 merged 2026-11-18; start trigger: the owner
    picks one): major upgrades as planned tasks (Firebase iOS SDK 11 → 13, Nuke 12 → 13, firebase-admin 13 → 14,
    actions on Node 20); a test summary on the PR page and `::error` annotations from `xcresulttool`, artifact `retention-days`;
-   code coverage (none today) with a floor; move `npm audit` out of the required job; try a DerivedData cache
+   code coverage (done 2026-12-09, #324, floor 13.5); move `npm audit` out of the required job; try a DerivedData cache
    (measure first); keep `Scripts/xcb.sh`/`slim-sim.sh` identical with Purrtine (a check that compares them).
+
+4. Guardrails follow-ups after #321 (2026-12-09; start trigger: the owner picks one):
+   - Part B done 2026-12-09 (#324 merged): CI collects coverage (`-enableCodeCoverage YES`) and enforces the floor in
+     `Scripts/coverage-floor.txt`: 13.5 (measured 14.09%, live 09.12.2026), with a ratchet warning.
+   - Gap fixes merged 2026-12-09 (#326, #327): `Scripts/test_check_coverage.sh` runs in the Linux `guard` job; the `functions` job
+     also runs when the `changes` job fails (as `build`, `lint` and `guard` do).
+   - The TLA+ wrapper checks (`run.sh`, `check.sh` anchors, sync-commit) are not in CI; `formal` runs TLC only.
+   - TriQ lint has only 3 rules: the app sits in a parent folder, and the path-regex limit is documented in
+     `.swiftlint.yml`.
+   - UI tests in TriQ CI stay off until the Verify trial ends (#68).
 
 ## Waits for the owner
 

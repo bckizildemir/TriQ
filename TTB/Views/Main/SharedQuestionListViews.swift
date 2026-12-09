@@ -1075,36 +1075,6 @@ struct SharedQuestionListComparisonList: View {
     }
 }
 
-struct SharedQuestionListComparisonView: View {
-    @EnvironmentObject private var sharedQuestionListStore: SharedQuestionListStore
-
-    let share: QuestionListShare
-    let recipient: QuestionListShareRecipient
-
-    var body: some View {
-        List {
-            SharedQuestionListComparisonList(
-                share: share,
-                recipient: recipient,
-                onOpenQuestion: nil
-            )
-        }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        .background(Color.theme.background)
-        .navigationTitle(UserHandleFormatter.handle(recipient.recipientDisplayName))
-        .toolbarTitleDisplayMode(.inline)
-        .task {
-            if recipient.unreadByOwner {
-                await sharedQuestionListStore.markReplySeen(
-                    shareId: share.id,
-                    recipientId: recipient.recipientId
-                )
-            }
-        }
-    }
-}
-
 struct SharedQuestionComparisonCard: View {
     let question: Question
     let leftTitle: String

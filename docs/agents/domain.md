@@ -8,7 +8,7 @@ This repo is **single-context**: one `GLOSSARY.md` at the root and one `docs/adr
 
 - **`GLOSSARY.md`** at the repo root — the glossary / ubiquitous language.
 - **`docs/adr/`** — read ADRs that touch the area you're about to work in.
-- `Documentation/` also holds long-form architecture, AI, migration, deployment, and badge docs. It is not the domain model — read it for background, but `GLOSSARY.md` and `docs/adr/` are the authoritative sources for terminology and decisions.
+- `Documentation/` holds runbooks and flow reports; the long-form architecture, AI, migration and badge docs moved to the owner's notes (private). It is not the domain model — `GLOSSARY.md` and `docs/adr/` are the authoritative sources for terminology and decisions.
 
 If any of these files don't exist, **proceed silently**. Don't flag their absence; don't suggest creating them upfront. The `/domain-modeling` skill (reached via `/grill-with-docs` and `/improve-codebase-architecture`) creates them lazily when terms or decisions actually get resolved.
 

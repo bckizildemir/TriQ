@@ -55,7 +55,7 @@ Unit tests use Swift Testing; UI tests use XCTest. CI builds the app and all tes
 | `functions/` | Firebase Cloud Functions (AI proxy, sharing, moderation) |
 | `Website/` | Firebase Hosting: landing, privacy, terms, share-link pages |
 | `Scripts/` | Build lock wrapper, seeding, model-impact checks |
-| `Documentation/` | Product, architecture, AI, and badge docs — start at [`Documentation/README.md`](Documentation/README.md) |
+| `Documentation/` | Setup and deployment runbooks, flow statechart reports |
 | `GLOSSARY.md`, `docs/adr/` | Domain language and architecture decision records |
 
 ## Contributing

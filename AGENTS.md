@@ -62,7 +62,7 @@ that reports the merges, with the full list of server changes (see "Firebase dep
 home AGENTS.md). Record each merge in `STATUS.md` in the same session.
 
 ## Project Structure & Module Organization
-- `Documentation/` is the single source for architecture, AI, migration, deployment, and badge docs.
+- `Documentation/` keeps the deployment and setup runbooks and the `flows/` statechart reports. Architecture, AI, migration and badge notes, the PRD, plans and audits moved to the owner's notes (private).
 
 ## Build, Test, and Development Commands
 ```bash
@@ -73,7 +73,7 @@ Scripts/xcb.sh test --scheme TTBTests --only TTBTests/FavoriteStoreTests # chang
 ```
 - Use the first command for day-to-day development in Xcode.
 - Agents build and test through `Scripts/xcb.sh`, never a bare `xcodebuild`. The script holds a machine-wide lock, so builds from every worktree and from Purrtine queue one at a time on this 16GB Mac; it shares one DerivedData and package checkout across worktrees, so Firebase compiles once. A run can wait minutes for the lock: give it a long Bash timeout or run it in the background. `Scripts/xcb.sh --help` lists the options.
-- Two schemes. `TTBTests` is the inner loop: it builds the app and the unit test bundle only and skips the UI test target. `TTB` is the full run with unit and UI tests. Neither scheme collects code coverage.
+- Two schemes. `TTBTests` is the inner loop: it builds the app and the unit test bundle only and skips the UI test target. `TTB` is the full run with unit and UI tests. The schemes collect no coverage locally; CI collects it (`-enableCodeCoverage YES`) in the `TTBTests` run and enforces the floor in `Scripts/coverage-floor.txt` with `Scripts/check_coverage.sh` (step "Enforce app coverage floor", inside the required check `Build app and tests`). Ratchet: when coverage is 1.0 point or more above the floor the script prints a `::warning::`; a PR that raises coverage by 1+ point raises the floor in the same PR, and the floor is never lowered without the owner's yes. `bash Scripts/test_check_coverage.sh` tests the script with a fake `xcrun`.
 - Run locally only the tests you added or changed, plus the suites of the files you changed (`--scheme TTBTests --only`). CI (`.github/workflows/ci.yml`) runs the full `TTBTests` unit suite on every PR and is the gate; read its result. The full local run queues behind the build lock and repeats CI. List the tests you ran in the PR body.
 - `Scripts/xcb.sh` prints errors only. Compiler warnings are in its log: `~/Library/Caches/xcb/<Project>/logs/`.
 - **Verify trial** (owner, 2026-10-15). UI tests, simulator checks and iOS-version passes are paused while the owner tries the verification skill, the same as in Purrtine. Prove what a user sees with `verify-triq` (`.claude/skills/verify-triq/`): a fresh simulator, no launch flags, the live Firebase project, evidence in `~/verify-evidence/triq/`. Its feature files name what each journey writes on the server; live writes and AI calls follow the standing yeses in the skill's "Live Firebase" section (`.claude/skills/verify-triq/SKILL.md`); anything outside them needs the owner's yes for that one action. Run the check through the `sim-verifier` subagent (`~/.claude/agents/sim-verifier.md`, user-level: a fresh clone or Codex has no such agent, so drive the skill yourself there): name `verify-triq`, the feature files, the language and any writes the owner already approved in its prompt. The subagent cannot ask the owner: when it hands back `NEEDS OWNER YES`, ask the owner each listed step with AskUserQuestion, then continue the same subagent with SendMessage and the answers. It returns PASS, FAIL, BLOCKED or NEEDS OWNER YES with evidence paths; you attach the key screenshots to the PR. The paused rules are parked outside the repo at `~/.claude/parked/2026-10-15-verify-trial-triq/`; they do not apply during the trial. `/maintain-verification-skill` keeps the skill current; only the owner can start it.
@@ -115,7 +115,7 @@ alone after a change to code a formal check covers (each `formal-*` skill's desc
 - Keep naming consistent with existing patterns: `*View` for SwiftUI views, `*Model` for state/models, `*Service` for external/data operations.
 - `*Store` is the accepted name for a state type that owns a seam behind an injected protocol and coordinates async writes against it — `FavoriteStore`, `AnswerDraftStore`, `QuestionModerationStore`. Their ADRs (`docs/adr/0005`, `0007`) argue the boundary; use `*Model` for state with no seam of its own.
 - Prefer `async/await`, and keep UI-observed model types `@MainActor` when they mutate published state.
-- No repo-level SwiftLint/SwiftFormat config is committed; rely on Xcode formatting and existing file style.
+- Rely on Xcode formatting and existing file style; there is no SwiftFormat config. `.swiftlint.yml` holds only the regex rules named below ("enforced by"), run through `Scripts/lint.sh` (CI job `lint`; existing hits are frozen in `.swiftlint-baseline.json`, so only new violations fail). `Scripts/guard.sh` (CI job `guard`) checks what lint cannot: model conflicts and test file names. `Scripts/formal.sh` (CI job `formal`) runs every TLA+ config.
 
 ## Testing Guidelines
 Testing rules load from `.claude/rules/testing.md` when you work in `Tests/` or `TTBUITests/`. Read them before you write a test.
@@ -156,7 +156,7 @@ Single-context — root `GLOSSARY.md` plus `docs/adr/`. See `docs/agents/domain.
 
 ## Firebase objects
 
-Fetch a Firebase object (`Firestore.firestore()`, `Functions.europeWest1`, `Storage.storage()`) inside the method that uses it, in every Swift file under `TTB/`. Do not store it. See `docs/agents/firebase-objects.md`.
+Fetch a Firebase object (`Firestore.firestore()`, `Functions.europeWest1`, `Storage.storage()`) inside the method that uses it, in every Swift file under `TTB/`. Do not store it. See `docs/agents/firebase-objects.md`. (enforced by `ttb_firebase_handle_not_stored` for a stored or computed property with a type or an access modifier; a bare member `let db = Firestore.firestore()` is not caught, so review for it)
 
 ## Security & Configuration Tips
 - `TTB/Secrets.xcconfig` holds non-secret client configuration (see the template); the copy step is in the build section above.
