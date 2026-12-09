@@ -58,4 +58,22 @@ status=$?
 if [[ "${status}" -ne 0 && "${out}" == *"was not found"* ]]; then printf 'ok   missing target fails\n'
 else printf 'FAIL missing target\n'; failures=$((failures + 1)); fi
 
+# Bad floor files must fail with a message on stderr.
+bad_floor() {
+    local name="$1" content="$2" out status
+    if [[ "${content}" == "<missing>" ]]; then rm -f "${work}/bad.txt"; else printf '%b' "${content}" > "${work}/bad.txt"; fi
+    out="$(PATH="${work}/bin:${PATH}" COVERAGE_FLOOR_FILE="${work}/bad.txt" \
+        FAKE_XCCOV_REPORT="8  TTB.app   193   25.00% (1/2)" \
+        bash "${script_dir}/check_coverage.sh" bundle.xcresult 2>&1 >/dev/null)"
+    status=$?
+    if [[ "${status}" -ne 0 && -n "${out}" ]]; then printf 'ok   bad floor: %s\n' "${name}"
+    else printf 'FAIL bad floor %s: exit %s, stderr "%s"\n' "${name}" "${status}" "${out}"; failures=$((failures + 1)); fi
+}
+bad_floor "missing file" "<missing>"
+bad_floor "empty file" ""
+bad_floor "comments only" "# a\n# b\n"
+bad_floor "two numbers" "24\n25\n"
+bad_floor "abc" "abc\n"
+bad_floor "percent sign" "24.5%\n"
+
 [[ "${failures}" -eq 0 ]] && echo "All coverage script tests passed." || { echo "${failures} failed."; exit 1; }

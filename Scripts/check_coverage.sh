@@ -18,8 +18,13 @@ else
         printf 'error: Floor file %s not found.\n' "${floor_file}" >&2
         exit 1
     fi
-    # The first line that is not blank and not a comment.
-    minimum_coverage="$(grep -v -E '^[[:space:]]*(#|$)' "${floor_file}" | head -n 1 | tr -d '[:space:]')"
+    # Every line that is not blank and not a comment; exactly one is allowed.
+    floor_lines="$(grep -v -E '^[[:space:]]*(#|$)' "${floor_file}" || true)"
+    if [[ "$(printf '%s' "${floor_lines}" | grep -c . || true)" -gt 1 ]]; then
+        printf 'error: Floor file %s has more than one number.\n' "${floor_file}" >&2
+        exit 1
+    fi
+    minimum_coverage="$(printf '%s' "${floor_lines}" | tr -d '[:space:]')"
 fi
 
 if ! [[ "${minimum_coverage}" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then

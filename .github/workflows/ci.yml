@@ -85,7 +85,7 @@ jobs:
   build:
     name: Build app and tests
     needs: changes
-    if: needs.changes.outputs.ios == 'true'
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.ios == 'true') }}
     runs-on: macos-26
     timeout-minutes: 60
     steps:
