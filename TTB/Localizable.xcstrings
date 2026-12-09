@@ -9948,40 +9948,6 @@
     "Include my text answers" : {
 
     },
-    "keychain.error.unexpectedPasswordData" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The API key is in an unexpected format."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "API anahtari beklenmedik formatta."
-          }
-        }
-      }
-    },
-    "keychain.error.unhandled" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keychain error: %lld"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keychain hatasi: %lld"
-          }
-        }
-      }
-    },
     "Lists you receive or send with others appear here." : {
 
     },
