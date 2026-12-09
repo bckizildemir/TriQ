@@ -747,14 +747,6 @@ struct QuestionListQuestionPickerView: View {
     }
 }
 
-struct QuestionListsView: View {
-    var body: some View {
-        NavigationStack {
-            QuestionListsContentView()
-        }
-    }
-}
-
 struct QuestionListSelectionSheet: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var questionListStore: QuestionListStore
