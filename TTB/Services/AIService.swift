@@ -89,70 +89,6 @@ enum AIServiceError: LocalizedError {
     }
 }
 
-// MARK: - API Response Models
-struct GroqResponse: Codable {
-    let choices: [GroqChoice]
-    let usage: GroqUsage?
-    let error: GroqError?
-    
-    struct GroqChoice: Codable {
-        let message: GroqMessage
-        let finishReason: String?
-        
-        enum CodingKeys: String, CodingKey {
-            case message
-            case finishReason = "finish_reason"
-        }
-    }
-    
-    struct GroqMessage: Codable {
-        let role: String
-        let content: String
-    }
-    
-    struct GroqUsage: Codable {
-        let promptTokens: Int
-        let completionTokens: Int
-        let totalTokens: Int
-        
-        enum CodingKeys: String, CodingKey {
-            case promptTokens = "prompt_tokens"
-            case completionTokens = "completion_tokens"
-            case totalTokens = "total_tokens"
-        }
-    }
-    
-    struct GroqError: Codable {
-        let message: String
-        let type: String
-        let code: String?
-    }
-}
-
-// MARK: - API Request Models
-struct GroqRequest: Codable {
-    let model: String
-    let messages: [GroqMessage]
-    let maxTokens: Int
-    let temperature: Double
-    let topP: Double
-    let stream: Bool
-    
-    enum CodingKeys: String, CodingKey {
-        case model
-        case messages
-        case maxTokens = "max_tokens"
-        case temperature
-        case topP = "top_p"
-        case stream
-    }
-    
-    struct GroqMessage: Codable {
-        let role: String
-        let content: String
-    }
-}
-
 // MARK: - AI Service Actor
 actor AIService: AIServiceProtocol {
     // Rate limiting
@@ -418,22 +354,5 @@ actor AIService: AIServiceProtocol {
         default:
             return .networkError(error)
         }
-    }
-    
-    // MARK: - API Key Management (deprecated - now handled by AppConfig)
-    @available(*, deprecated, message: "API key is now managed by AppConfig")
-    private static func loadAPIKey() -> String {
-        return AppConfig.aiAPIKey ?? ""
-    }
-    
-    // MARK: - API Key Storage (deprecated)
-    @available(*, deprecated, message: "API key storage is now handled by AppConfig")
-    static func setAPIKey(_ apiKey: String) {
-        KeychainManager.shared.setAPIKey(apiKey)
-    }
-    
-    @available(*, deprecated, message: "API key storage is now handled by AppConfig")
-    static func clearAPIKey() {
-        KeychainManager.shared.clearAPIKey()
     }
 }
