@@ -231,11 +231,14 @@ Last session:
 3. CI, later (owner, 2026-11-17: quick pack now, the rest later; #192 merged 2026-11-18; start trigger: the owner
    picks one): major upgrades as planned tasks (Firebase iOS SDK 11 → 13, Nuke 12 → 13, firebase-admin 13 → 14,
    actions on Node 20); a test summary on the PR page and `::error` annotations from `xcresulttool`, artifact `retention-days`;
-   code coverage (none today) with a floor; move `npm audit` out of the required job; try a DerivedData cache
+   code coverage (done 2026-12-09, #324, floor 13.5); move `npm audit` out of the required job; try a DerivedData cache
    (measure first); keep `Scripts/xcb.sh`/`slim-sim.sh` identical with Purrtine (a check that compares them).
 
 4. Guardrails follow-ups after #321 (2026-12-09; start trigger: the owner picks one):
-   - Part B: a coverage gate (none today).
+   - Part B done 2026-12-09 (#324 merged): CI collects coverage (`-enableCodeCoverage YES`) and enforces the floor in
+     `Scripts/coverage-floor.txt`: 13.5 (measured 14.09%, live 09.12.2026), with a ratchet warning.
+   - PR open (#326, #327): run `Scripts/test_check_coverage.sh` in the Linux `guard` job; the `functions` job also runs when the
+     `changes` job fails (as `build`, `lint` and `guard` do).
    - The TLA+ wrapper checks (`run.sh`, `check.sh` anchors, sync-commit) are not in CI; `formal` runs TLC only.
    - TriQ lint has only 3 rules: the app sits in a parent folder, and the path-regex limit is documented in
      `.swiftlint.yml`.
