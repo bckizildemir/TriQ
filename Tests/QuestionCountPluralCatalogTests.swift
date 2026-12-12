@@ -6,12 +6,13 @@ import Testing
 /// catalog is asserted here: each count label needs `one` and `other` forms in English and Turkish.
 struct QuestionCountPluralCatalogTests {
     /// Keys of every question-count label: list rows, the add-to-list sheet, the share preview,
-    /// the received and sent rows of the shares hub, and the accepted-share header.
+    /// the received and sent rows of the shares hub, the accepted-share header and the share text.
     private static let countKeys = [
         "%lld questions",
         "%@ · %lld questions",
         "%@ shared %lld questions.",
-        "%lld questions · %lld/%lld accepted"
+        "%lld questions · %lld/%lld accepted",
+        #"%@ shared "%@" with %lld questions on TriQ."#
     ]
 
     @Test(arguments: countKeys, ["en", "tr"])

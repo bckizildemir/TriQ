@@ -4,15 +4,20 @@ import os
 
 @MainActor
 final class SharedQuestionListStore: ObservableObject {
-    /// Optimistic-insert default for `createShare`'s locally-constructed `QuestionListShare`,
-    /// pending the Firestore document the live path actually writes.
-    private static let placeholderOwnerDisplayName = "TriQ user"
-
     @Published private(set) var ownedShares: [QuestionListShare] = []
     @Published private(set) var acceptedShares: [AcceptedQuestionListShare] = []
     @Published private(set) var recipientsByShareID: [String: [QuestionListShareRecipient]] = [:]
     @Published private(set) var isLoading = false
+    /// True once the listener delivered the owner's shares (or the fixtures set them). Until then an
+    /// empty `ownedShares` means "not known yet", not "no shares".
+    @Published private(set) var hasLoadedOwnedShares = false
     @Published var error: String?
+
+    /// Shares this store created on the live path whose real document the listener has not delivered
+    /// yet. Never published (the hub must not show a placeholder with a made-up owner name); it only
+    /// lets a sheet opened a moment after a create find the link (#288). An entry is dropped when the
+    /// listener delivers the share, or when the signed-in user changes.
+    private var undeliveredCreatedShares: [QuestionListShare] = []
 
     private let service: QuestionListShareServicing
     private var userId: String {
@@ -88,6 +93,7 @@ final class SharedQuestionListStore: ObservableObject {
         ownedShares = localOwnedShares.sorted { $0.updatedAt > $1.updatedAt }
         acceptedShares = localAcceptedShares.sorted { $0.recipient.updatedAt > $1.recipient.updatedAt }
         recipientsByShareID = localRecipientsByShareID
+        hasLoadedOwnedShares = true
         #else
         self.init(
             service: QuestionListShareService(),
@@ -119,6 +125,47 @@ final class SharedQuestionListStore: ObservableObject {
         share.questionIds.compactMap { questionModel.question(withID: $0) }
     }
 
+    /// The sender's live link that already matches `list` and the option, so a new sheet for the same
+    /// list does not make a second share (#288). When the shares have not arrived yet it waits up to
+    /// `timeout` for the listener; it returns nil (the caller creates a new share) when they never
+    /// arrive, for example offline or when the listener failed, or when no link matches.
+    ///
+    /// A link that includes the owner's answers is never reused here (see
+    /// `QuestionListShare.reusableShare`), so that case does not wait for the listener either.
+    func reusableOwnedShare(
+        for list: QuestionList,
+        includeOwnerAnswers: Bool,
+        waitingUpTo timeout: Duration = .seconds(3)
+    ) async -> QuestionListShareCreationResult? {
+        guard !includeOwnerAnswers else { return nil }
+
+        // A link made a moment ago that the listener has not delivered yet.
+        let deliveredIDs = Set(ownedShares.map(\.id))
+        let undelivered = undeliveredCreatedShares.filter { !deliveredIDs.contains($0.id) }
+        if let created = QuestionListShare.reusableShare(
+            in: undelivered,
+            for: list,
+            includeOwnerAnswers: includeOwnerAnswers
+        ) {
+            return created.creationResult
+        }
+
+        let deadline = ContinuousClock.now.advanced(by: timeout)
+        while !hasLoadedOwnedShares, ContinuousClock.now < deadline {
+            do {
+                try await Task.sleep(for: .milliseconds(50))
+            } catch {
+                return nil
+            }
+        }
+        guard hasLoadedOwnedShares else { return nil }
+        return QuestionListShare.reusableShare(
+            in: ownedShares,
+            for: list,
+            includeOwnerAnswers: includeOwnerAnswers
+        )?.creationResult
+    }
+
     @discardableResult
     func createShare(for list: QuestionList, includeOwnerAnswers: Bool) async throws -> QuestionListShareCreationResult {
         do {
@@ -127,19 +174,11 @@ final class SharedQuestionListStore: ObservableObject {
                 includeOwnerAnswers: includeOwnerAnswers
             )
 
-            // The live path relies on the Firestore listener to populate `ownedShares` with the
-            // real document shortly after. Only local/fixture mode needs the optimistic insert
-            // below, since it never gets a listener publish to correct a placeholder with the
-            // real owner name.
-            guard !startsListeners else {
-                return result
-            }
-
             let now = Date()
             let share = QuestionListShare(
                 id: result.shareId,
                 ownerId: list.ownerId,
-                ownerDisplayName: Self.placeholderOwnerDisplayName,
+                ownerDisplayName: ShareFallbackNames.defaultUserName,
                 sourceListId: list.id,
                 listName: list.name,
                 questionIds: list.questionIds,
@@ -153,6 +192,20 @@ final class SharedQuestionListStore: ObservableObject {
                 createdAt: now,
                 updatedAt: now
             )
+
+            // The live path relies on the Firestore listener to populate `ownedShares` with the
+            // real document shortly after. Only local/fixture mode needs the optimistic insert
+            // below, since it never gets a listener publish to correct a placeholder with the
+            // real owner name. The live path only remembers the link (unpublished) so a new sheet
+            // opened before the listener answers reuses it. A link with answers is never reused
+            // from another sheet, so it is not remembered.
+            guard !startsListeners else {
+                if !includeOwnerAnswers {
+                    undeliveredCreatedShares.insert(share, at: 0)
+                }
+                return result
+            }
+
             ownedShares.insert(share, at: 0)
             ownedShares.sort { $0.updatedAt > $1.updatedAt }
 
@@ -299,6 +352,7 @@ final class SharedQuestionListStore: ObservableObject {
     #if DEBUG
     func applyOwnedSharesSnapshotForTesting(_ shares: [QuestionListShare]) {
         ownedShares = shares.sorted { $0.updatedAt > $1.updatedAt }
+        hasLoadedOwnedShares = true
     }
 
     func applyAcceptedSharesSnapshotForTesting(_ shares: [AcceptedQuestionListShare]) {
@@ -321,6 +375,8 @@ final class SharedQuestionListStore: ObservableObject {
             guard let self else { return }
             if newUserId != self.userId {
                 self.ownedShares = []
+                self.undeliveredCreatedShares = []
+                self.hasLoadedOwnedShares = false
                 self.acceptedShares = []
                 self.recipientsByShareID = [:]
                 self.error = nil
@@ -360,6 +416,8 @@ final class SharedQuestionListStore: ObservableObject {
 
         guard !targetUserId.isEmpty else {
             ownedShares = []
+            undeliveredCreatedShares = []
+            hasLoadedOwnedShares = false
             acceptedShares = []
             recipientsByShareID = [:]
             isLoading = false
@@ -375,6 +433,9 @@ final class SharedQuestionListStore: ObservableObject {
                 switch result {
                 case .success(let shares):
                     self.ownedShares = shares.sorted { $0.updatedAt > $1.updatedAt }
+                    self.hasLoadedOwnedShares = true
+                    let deliveredIDs = Set(shares.map(\.id))
+                    self.undeliveredCreatedShares.removeAll { deliveredIDs.contains($0.id) }
                     self.error = nil
                 case .failure(let error):
                     self.error = error.localizedDescription

@@ -95,9 +95,10 @@ final class QuestionListShareTests: XCTestCase {
             code: 0,
             userInfo: [NSLocalizedDescriptionKey: "Owners cannot accept their own share link."]
         )
+        // Expected texts come from the catalog, so the test holds in any run language.
         XCTAssertEqual(
             QuestionListShareService.userFacingMessage(for: ownLinkError),
-            "You cannot accept your own shared list link."
+            String(localized: "listShare.error.ownLink")
         )
 
         let disabledLinkError = NSError(
@@ -107,13 +108,13 @@ final class QuestionListShareTests: XCTestCase {
         )
         XCTAssertEqual(
             QuestionListShareService.userFacingMessage(for: disabledLinkError),
-            "This shared list link is no longer accepting recipients."
+            String(localized: "listShare.error.noLongerAccepting")
         )
 
         let networkError = URLError(.notConnectedToInternet)
         XCTAssertEqual(
             QuestionListShareService.userFacingMessage(for: networkError),
-            "The shared list could not be reached. Check your connection and try again."
+            String(localized: "listShare.error.network")
         )
     }
 
@@ -204,11 +205,34 @@ final class QuestionListShareTests: XCTestCase {
             url: url
         )
 
-        XCTAssertEqual(
-            payload.text,
-            "@Berke shared \"Friends\" with 3 questions on TriQ.\nhttps://triq.web.app/share/lists/share-code"
-        )
+        // The sentence is looked up from the catalog, so the expected one is too: the test holds in
+        // any run language. The link is only the separate url item, never part of the text (#301).
+        let handle = "@Berke"
+        let listName = "Friends"
+        let questionCount = 3
+        let sentence = String(localized: "\(handle) shared \"\(listName)\" with \(questionCount) questions on TriQ.")
+        XCTAssertEqual(payload.text, sentence)
         XCTAssertEqual(payload.url, url)
+    }
+
+    func testQuestionListShareActivityPayloadCarriesTheLinkOnce() throws {
+        let url = try XCTUnwrap(QuestionListShare.shareURL(for: "share-code"))
+
+        let payload = QuestionListShareActivityPayload.make(
+            senderDisplayName: "Berke",
+            listName: "Friends",
+            questionCount: 3,
+            url: url
+        )
+
+        // The text goes to ShareLink's message and to the activity sheet; the link is the separate url
+        // item. A link inside the text would show twice in the receiving app.
+        XCTAssertFalse(payload.text.contains(url.absoluteString))
+        XCTAssertFalse(payload.text.contains("share-code"))
+        let items = payload.activityItems
+        XCTAssertEqual(items.count, 2)
+        XCTAssertEqual(items.first as? String, payload.text)
+        XCTAssertEqual(items.last as? URL, url)
     }
 
     func testLocalSharedQuestionListStoreSortsShares() {

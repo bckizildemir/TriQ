@@ -19,11 +19,15 @@ share id in `live=` lines. Account deletion removes A's lists and shares and B's
 ## Sub-features
 
 - `share-create` A: list detail → `question-list-detail-share-button` → sheet `question-list-share-sheet` ("Share
-  List", toggle "Include my text answers" on, `SharedQuestionListViews.swift:179-202`) →
-  `question-list-share-toolbar-share-button` (`:225`; a spinner while `createQuestionListShare` runs, then the system
-  share sheet with the text `@<A> shared "<list>" with 1 question on TTB.` and the link
-  `https://ttbp-9d652.web.app/share/lists/<code>`, `QuestionListShareActivityPayload.swift:14-25`). "Copy" → toast
-  `question-list-copy-link-toast` "Copied" (`:282`). The share sheet's rows are out of process: expected, unproved (as
+  List"; a header with the list name and "N questions", the toggle "Include my text answers" on, and a big
+  full-width "Share link" button pinned at the bottom: `QuestionListShareSheet` in `SharedQuestionListViews`).
+  The button keeps the id `question-list-share-toolbar-share-button` (it is no longer a toolbar icon); a spinner shows
+  inside it while `createQuestionListShare` runs and it stays disabled while the system share sheet is up. A second tap
+  reuses the first link when the toggle and the list are unchanged (#288), so one run makes one share. Then the system
+  share sheet with the text `@<A> shared "<list>" with 1 question on TriQ.` (Turkish on a Turkish device:
+  `@<A> TriQ'da 1 soruluk "<list>" listesini paylaştı.`) and the link `https://triq.web.app/share/lists/<code>`
+  (`QuestionListShare.shareURL(for:)`, `QuestionListShareActivityPayload.make`). "Copy" → toast
+  `question-list-copy-link-toast` "Copied". The share sheet's rows are out of process: expected, unproved (as
   in [Share question](./share-question.md)).
 - `share-link` `xcrun simctl pbpaste <UDID>` holds the text and the link (two items: the first string item is expected
   to be the text with the link on its last line: unproved). Take the link with `grep -oE`.
@@ -31,17 +35,17 @@ share id in `live=` lines. Account deletion removes A's lists and shares and B's
   account?" pushes Sign Up (`RegistrationView.swift`): Username, Email, Password, Confirm password, two eyes, "Sign
   Up". It creates the Auth user, claims the username, then the root loads onboarding for the new uid
   (`AuthenticatedRootView.swift:28-37`, `OnboardingViewModel.swift:73-95`): the five-step intro runs again, then Home.
-- `receive-preview` B opens the link: sheet "Shared List" with the list name, "@<A> shared 1 question." (sic, no
-  singular: `SharedQuestionListViews.swift:40`), "Answers are included after you accept." and "Accept List"
-  (`shared-list-accept-button`, `:65`, enabled for a permanent account).
+- `receive-preview` B opens the link: sheet "Shared List" with the list name, "@<A> shared 1 question." (plural
+  forms since #270), "Answers are included after you accept." and "Accept List"
+  (`shared-list-accept-button`, enabled for a permanent account).
 - `receive-accept` `shared-list-accept-button` (`acceptQuestionListShare`) dismisses the sheet and pushes
-  `accepted-shared-list-detail` on Home (`:154-162`, `HomeView.swift:138-139,144-148`, `MainTabView.swift:68-71`):
+  `accepted-shared-list-detail` on Home (`routeToAcceptedShare`, `HomeView`, `MainTabView`):
   title = list name, "@<A> shared 1 question.", a comparison card (column titles `@<A>` and `You`, three answer rows,
   "-" for an empty one), a trash "Remove Shared List" and a bottom-bar `shared-list-send-answers-button` ("Send
-  Answers", `:858`).
+  Answers").
 - `receive-tab` Profile → Question Lists → "Shared" (`RadioButton`): `question-list-shares-hub` with a "Received"
   section and the row `shared-list-received-row-<shareId>` ("<list>", "@<A> · 1 question", badge "Open", then
-  "Replied"). An empty hub says "No Shared Lists" (`:396-402`).
+  "Replied"). An empty hub says "No Shared Lists".
 - `reply-send` B answers the question (tap the comparison card: it opens the question card), then "Send Answers" →
   popover "Send answers?" ("Your current answers for this shared list will be sent back to the list owner.", buttons
   "Send Answers" and "Cancel", no identifiers) → `sendQuestionListShareReply` → toast `shared-list-reply-sent-toast`
@@ -49,16 +53,19 @@ share id in `live=` lines. Account deletion removes A's lists and shares and B's
 - `reply-see` A (signed in again): "Shared" → "Sent" section, row `shared-list-sent-row-<shareId>` with badge
   "Awaiting" before and "Compare" after B accepted, an unread dot after B replied (no accessibility label) →
   `owned-shared-list-detail`: the comparison `@<A>` vs `@<B>` with B's answers; opening it calls
-  `markQuestionListShareReplySeen`. The "Share Options" menu (`ellipsis.circle`: Share Link, Copy Link, Details,
+  `markQuestionListShareReplySeen`. With no recipient yet the detail shows a "Waiting for replies" section
+  (`owned-shared-list-waiting`). The "Share Options" menu (`ellipsis.circle`: Share Link, Copy Link, Details,
   Disable Link, Regenerate Link, Revoke Share) → "Details" opens `sent-share-details-sheet`: "1 questions · 1/25
-  accepted" and "Link active".
+  accepted" and "Link active". Disable Link, Regenerate Link and Revoke Share each open a confirmation dialog on the
+  menu (title, a one-line consequence, the action button `owned-share-confirm-disable|regenerate|revoke`, and
+  `owned-share-confirm-cancel`); nothing changes until the action button is tapped. Not driven yet.
 - `guest-preview` a guest who opens the link sees the preview with "Accept List" `[disabled]`, the text "Sign in with
   a permanent account to accept shared question lists." and a "Create Account" button that opens `guest-upgrade-sheet`
-  (`SharedQuestionListViews.swift:75-86`). No server write.
+  (`SharedQuestionListSheetView`). No server write.
 
 ## How to get to it (user POV)
 
-- A: Home or Profile → Question Lists → a list → "Share List" → the share icon. B: a tapped link (Messages, Safari).
+- A: Home or Profile → Question Lists → a list → "Share List" → the "Share link" button. B: a tapped link (Messages, Safari).
 - B later: Profile → Question Lists → "Shared".
 
 ## Driving it with axe
@@ -83,7 +90,7 @@ of every shot, tree and `run.txt`; tap the eye of every password field before th
    `question-list-copy-link-toast`. Then take the link:
 
    ```bash
-   LINK=$(xcrun simctl pbpaste <UDID> | grep -oE 'https://ttbp-9d652.web.app/share/lists/[A-Za-z0-9_-]+' | head -1)
+   LINK=$(xcrun simctl pbpaste <UDID> | grep -oE 'https://triq.web.app/share/lists/[A-Za-z0-9_-]+' | head -1)
    CODE=${LINK##*/}
    ```
 
@@ -148,6 +155,8 @@ of every shot, tree and `run.txt`; tap the eye of every password field before th
 - The preview sheet and the share sheet are presented from the topmost controller: they show over Profile, but the
   accepted detail is pushed on Home, behind a Profile cover. Close Profile before you open a link.
 - `shared-list-send-answers-button` is in the bottom bar; the popover's "Send Answers" has no identifier.
+- The share URL host is `triq.web.app` (`QuestionListShare.shareURL(for:)`); the router still accepts the old
+  `ttbp-9d652.web.app` and `ttbp-9d652.firebaseapp.com`. A `grep` for the old host returns an empty `LINK`.
 - The share sheet's "Copy" and the `pbpaste` text are unproved (out of process). `LINK` holds the https form; the app
   scheme form `ttbp://l/<code>` reaches the same screen without relying on the AASA.
 - A link can be used by up to 25 permanent accounts; the recipe uses one. A guest never accepts (no server call).
@@ -160,8 +169,11 @@ of every shot, tree and `run.txt`; tap the eye of every password field before th
 
 - **The system share sheet never rendered on the slim clone.** `createQuestionListShare` returned 200 and the app called
   the share sheet, but its remote UI did not show and the spinner stayed on. Take the link from the app log instead:
-  `xcrun simctl spawn <UDID> log show --last 3m --predicate 'process == "TTB"' | grep -oE 'https://ttbp-9d652.web.app/share/lists/[A-Za-z0-9_-]+' | head -1`.
-  Then `vt revive` (the spinner does not clear). The Sent row `shared-list-sent-row` reads "Movies, 1 question, Awaiting".
+  `xcrun simctl spawn <UDID> log show --last 3m --predicate 'process == "TTB"' | grep -oE 'https://triq.web.app/share/lists/[A-Za-z0-9_-]+' | head -1`.
+  Then `vt revive`. (This run saw the spinner stay on. The button's spinner now stops as soon as the link exists, but
+  that change does not fix #277: the freeze is the main thread blocking inside the system share sheet on iOS 27.0, so
+  keep `vt revive` as the workaround until a device run shows otherwise.) The links of this run were made on the old
+  host `ttbp-9d652.web.app`; the app now makes `triq.web.app` links. The Sent row `shared-list-sent-row` reads "Movies, 1 question, Awaiting".
 - Counts are singular now ("1 question", plurals #270).
 - Making the list: the list-from-card sheet's "Create" button is not tappable by `--label Create --element-type Button`
   (two matches); tap by coordinate (194, 367), then tap the "List name" field by coordinate (190, 166) before `axe type`. The
