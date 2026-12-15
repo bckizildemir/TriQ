@@ -1,0 +1,4 @@
+interface:
+  display_name: "iOS Navigation Chrome"
+  short_description: "iOS toolbar and title rules"
+  default_prompt: "Use $ios-navigation-chrome to implement or review a SwiftUI screen top bar."

@@ -106,3 +106,6 @@ buildServer.json
 # Local TLC scratch runs (guardrails): throwaway configs and outputs
 /t-*.cfg
 /run-*.out
+
+# Backups made by agent-skills/bin/sync-skills.sh
+.claude/skills/.trash/
