@@ -58,7 +58,7 @@ extension SharedQuestionListAcceptUITests {
         app.buttons["Cancel"].tap()
     }
 
-    func testAcceptedSharedQuestionListHidesTabBarInMainTabFlow() {
+    func testImmediateReplyAfterAcceptanceInMainTabFlow() {
         let app = XCUIApplication()
         launch(app, argument: mainTabHarnessArgument, reset: true)
 
@@ -73,6 +73,12 @@ extension SharedQuestionListAcceptUITests {
         XCTAssertTrue(sendButton.waitForExistence(timeout: 5))
         XCTAssertTrue(waitUntil(timeout: 5) { sendButton.isHittable })
         XCTAssertFalse(app.tabBars.firstMatch.exists)
+
+        // The button can be hittable while its toolbar fails to present the confirmation.
+        sendButton.tap()
+        XCTAssertTrue(app.staticTexts["Send answers?"].waitForExistence(timeout: 5))
+        app.alerts.firstMatch.buttons["Send Answers"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["shared-list-reply-sent-toast"].waitForExistence(timeout: 5))
     }
 
     func testAcceptedSharedQuestionListPersistsAfterRelaunch() {

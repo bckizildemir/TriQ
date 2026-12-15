@@ -1018,21 +1018,15 @@ struct AcceptedQuestionListShareDetailView: View {
                     .disabled(isSendingReply)
                     .foregroundStyle(.blue)
                     .accessibilityIdentifier("shared-list-send-answers-button")
-                    .popover(
-                        isPresented: $isShowingSendConfirmation,
-                        attachmentAnchor: .rect(.bounds),
-                        arrowEdge: .bottom
-                    ) {
-                        SharedQuestionListConfirmationPopover(
-                            title: "Send answers?",
-                            message: "Your current answers for this shared list will be sent back to the list owner.",
-                            actionTitle: "Send Answers"
-                        ) {
-                            isShowingSendConfirmation = false
-                            sendReply()
-                        }
-                    }
                 }
+            }
+            // The Home tab's bottom toolbar can lose its popover anchor after the accept push.
+            // Present from the detail itself so both entry points use the same presenter.
+            .alert("Send answers?", isPresented: $isShowingSendConfirmation) {
+                Button("Send Answers") { sendReply() }
+                Button(String(localized: "common.cancel"), role: .cancel) {}
+            } message: {
+                Text("Your current answers for this shared list will be sent back to the list owner.")
             }
             .fullScreenCover(item: $presentedQuestion) { expandedState in
                 QuestionDetailModalShell(

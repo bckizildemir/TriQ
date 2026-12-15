@@ -3,6 +3,16 @@
 The hand-off file. Read it at session start; update it before the final report.
 Every PR or issue number goes with a plain title.
 
+## Send Answers after accepting a shared list (2026-12-15, local fix on PR #305 sender screens)
+
+On the Home tab, the bottom toolbar's Send Answers popover disappeared immediately after acceptance.
+A detail-level alert now confirms the same reply. The main-tab UI test failed before the fix and all four
+SharedQuestionListAcceptUITests passed afterward. Two fresh HTTPS shares passed with separate QA accounts
+on iPhone 12 simulators running iOS 27.0, including one edited answer. Received also passed cancel and resend.
+Evidence in `~/verify-evidence/triq/2026-12-15-112140-67ce`. No physical phone tested.
+Separate finding on both shares — an owner detail left open while waiting showed empty columns until
+the owner reopened Compare from Sent. Both reopened comparisons showed all three recipient answers.
+
 ## PostHog analytics (branch `feat/posthog-analytics`, 2026-12-02, not pushed, refs #256 privacy manifest)
 
 Opt-in, anonymous product analytics on the EU host. Nothing is sent before the user taps Allow (onboarding step or the
