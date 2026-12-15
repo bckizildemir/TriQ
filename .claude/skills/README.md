@@ -125,3 +125,12 @@ diff -ru <upstream-clone>/skills/<name> .claude/skills/<name>
 
 A new or re-synced skill gets a row here. Nothing enforces this file; it is documentation for
 people and agents.
+
+## Synced from agent-skills (2026-12-15)
+
+Skills in this folder are now copied from the private repo `agent-skills` with
+`bin/sync-skills.sh --copy manifests/<app>.txt .claude/skills` (manifest: `triq` or `purrtine`).
+The Matt Pocock skills come from the global 2026-11-25 copy (newer than the 2026-10-11 install above).
+`skills-lock.json` hashes were recomputed with `bin/lock-hash.py`, which uses the same algorithm as the `skills` CLI.
+Swift, iOS workflow, App Store Connect and design skills were added next to the original set.
+Policies `fork` and `own` are unchanged.
