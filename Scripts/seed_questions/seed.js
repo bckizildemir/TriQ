@@ -17,7 +17,8 @@
  *   node seed.js --dry-run     # Preview what would be uploaded without writing
  */
 
-const admin = require('firebase-admin');
+const { cert, initializeApp } = require('firebase-admin/app');
+const { getFirestore, Timestamp } = require('firebase-admin/firestore');
 const fs = require('fs');
 const path = require('path');
 
@@ -42,12 +43,12 @@ function initFirebase() {
   }
 
   const serviceAccount = require(SERVICE_ACCOUNT_FILE);
-  admin.initializeApp({
-    credential: admin.credential.cert(serviceAccount),
+  initializeApp({
+    credential: cert(serviceAccount),
   });
 
   console.log(`🔥  Firebase project: ${serviceAccount.project_id}`);
-  return admin.firestore();
+  return getFirestore();
 }
 
 // ─── Load questions ──────────────────────────────────────────────────────────
@@ -172,7 +173,7 @@ async function deleteAllQuestions(db) {
 // ─── Seed questions ──────────────────────────────────────────────────────────
 
 async function seedQuestions(db, questions, existingDocs) {
-  const now = admin.firestore.Timestamp.now();
+  const now = Timestamp.now();
   const docsByContentId = new Map();
   const docsByLegacyKey = new Map();
 
