@@ -97,9 +97,9 @@ struct QuestionListShare: Identifiable, Equatable {
             return nil
         }
 
-        let ownerDisplayName = data["ownerDisplayName"] as? String ?? "TriQ user"
+        let ownerDisplayName = ShareFallbackNames.userName(from: data["ownerDisplayName"] as? String)
         let sourceListId = data["sourceListId"] as? String ?? ""
-        let listName = data["listName"] as? String ?? "Question list"
+        let listName = ShareFallbackNames.listName(from: data["listName"] as? String)
         let questionIds = data["questionIds"] as? [String] ?? []
         let includeOwnerAnswers = data["includeOwnerAnswers"] as? Bool ?? false
         let ownerAnswerSnapshots = Self.answerSnapshots(from: data["ownerAnswerSnapshots"])
@@ -202,7 +202,7 @@ struct QuestionListShareRecipient: Identifiable, Equatable {
         let recipientId = data["recipientId"] as? String ?? id
         guard !recipientId.isEmpty else { return nil }
 
-        let recipientDisplayName = data["recipientDisplayName"] as? String ?? "TriQ user"
+        let recipientDisplayName = ShareFallbackNames.userName(from: data["recipientDisplayName"] as? String)
         let status = QuestionListShareStatus(rawValue: data["status"] as? String ?? "") ?? .unknown
         let latestReplyAnswerSnapshots = answerSnapshots(from: data["latestReplyAnswerSnapshots"])
         let repliedAt = (data["repliedAt"] as? Timestamp)?.dateValue()

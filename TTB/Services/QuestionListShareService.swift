@@ -19,15 +19,15 @@ actor QuestionListShareService {
         var errorDescription: String? {
             switch self {
             case .invalidResponse:
-                return "Question list share returned an invalid response."
+                return String(localized: "listShare.error.invalidResponse")
             case .missingUser:
-                return "You need a permanent account to use shared question lists."
+                return String(localized: "listShare.error.missingUser")
             case .ownerCannotAccept:
-                return "Owners cannot accept their own share link."
+                return String(localized: "listShare.error.ownerCannotAccept")
             case .shareNotAcceptingRecipients:
-                return "This share link is not accepting recipients."
+                return String(localized: "listShare.error.notAccepting")
             case .localShareUnavailable:
-                return "Local shared list fixture is unavailable."
+                return String(localized: "listShare.error.localUnavailable")
             }
         }
     }
@@ -49,28 +49,36 @@ actor QuestionListShareService {
         .lowercased()
 
         if searchableMessage.contains("owners cannot accept") {
-            return "You cannot accept your own shared list link."
+            return String(localized: "listShare.error.ownLink")
         }
 
         if searchableMessage.contains("local shared list fixture is unavailable") {
-            return "Local shared list fixture is unavailable. Seed a local share before accepting."
+            return String(localized: "listShare.error.localUnavailable")
+        }
+
+        // The App Check token could not be fetched or was refused: nothing the person did.
+        if searchableMessage.contains("app check")
+            || searchableMessage.contains("appcheck")
+            || searchableMessage.contains("app attest")
+            || nsError.domain.lowercased().contains("appcheck") {
+            return String(localized: "listShare.error.appCheck")
         }
 
         if searchableMessage.contains("permanent account")
             || searchableMessage.contains("permission-denied")
             || searchableMessage.contains("permission denied") {
-            return "Sign in with a permanent account to accept shared question lists."
+            return String(localized: "Sign in with a permanent account to accept shared question lists.")
         }
 
         if searchableMessage.contains("authentication is required")
             || searchableMessage.contains("unauthenticated") {
-            return "Sign in to accept this shared list."
+            return String(localized: "listShare.error.signIn")
         }
 
         if searchableMessage.contains("recipient limit")
             || searchableMessage.contains("resource-exhausted")
             || searchableMessage.contains("resource exhausted") {
-            return "This shared list has reached its recipient limit."
+            return String(localized: "listShare.error.limit")
         }
 
         if searchableMessage.contains("not accepting recipients")
@@ -78,14 +86,22 @@ actor QuestionListShareService {
             || searchableMessage.contains("not found")
             || searchableMessage.contains("failed-precondition")
             || searchableMessage.contains("failed precondition") {
-            return "This shared list link is no longer accepting recipients."
+            return String(localized: "listShare.error.noLongerAccepting")
         }
 
-        if nsError.domain == NSURLErrorDomain {
-            return "The shared list could not be reached. Check your connection and try again."
+        // Offline, or the server could not be reached in time (URL loading, Firestore and callable
+        // errors all word this differently).
+        if nsError.domain == NSURLErrorDomain
+            || searchableMessage.contains("unavailable")
+            || searchableMessage.contains("deadline-exceeded")
+            || searchableMessage.contains("deadline exceeded")
+            || searchableMessage.contains("offline")
+            || searchableMessage.contains("network") {
+            return String(localized: "listShare.error.network")
         }
 
-        return error.localizedDescription
+        // Anything else is a raw server or SDK sentence in English: show a plain one instead.
+        return String(localized: "listShare.error.generic")
     }
 
     /// Builds the registration from a `Firestore` fetched here, not from actor state, so it can leave
@@ -246,8 +262,9 @@ actor QuestionListShareService {
         return QuestionListSharePreview(
             shareId: shareId,
             shareCode: shareCode,
-            listName: listName,
-            ownerDisplayName: ownerDisplayName,
+            // The server writes English defaults for a missing name; show the localized ones.
+            listName: ShareFallbackNames.listName(from: listName),
+            ownerDisplayName: ShareFallbackNames.userName(from: ownerDisplayName),
             questionCount: questionCount,
             includeOwnerAnswers: includeOwnerAnswers,
             recipientCap: recipientCap,
