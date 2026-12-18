@@ -178,6 +178,9 @@ No test, run or agent touches production (owner, 2026-12-18; `docs/adr/0014`).
   `node --test Scripts/seed_questions/stagingGuard.test.js`, `functions` (`npm ci && npm test`, then the rules
   emulator command in `.github/workflows/ci.yml`), `Scripts/formal.sh` (Java). Swift builds and tests need
   macOS: on a Mac `Scripts/xcb.sh`, from the cloud the CI run of the PR.
+- Why a CI unit test run failed is in the job log ("Why the unit tests failed", from `Scripts/ci-test-report.sh`:
+  each failing test with its message, or the crash reason) and in the check run's annotations
+  (`gh api repos/bckizildemir/triq/check-runs/<id>/annotations`). The `.xcresult` is the `test-results` artifact.
 
 ## Firebase objects
 
