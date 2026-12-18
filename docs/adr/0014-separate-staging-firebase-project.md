@@ -1,77 +1,66 @@
-# Debug builds and agents talk to a separate staging Firebase project, never to production
+# Debug builds and every test talk to a separate staging Firebase project, never to production
 
-Status: proposed, 2026-12-18 (draft for the owner; not accepted). Supersedes, once accepted, the verify-triq
-rule "every build talks to the real backend; there is no offline mode".
+Status: direction chosen by the owner, 2026-12-18 ("testlerin hepsi staging baksın"); the repo part below is a
+draft until its PR merges. Supersedes the verify-triq rule "every build talks to the real backend".
 
-Today the app has one Firebase project, `ttbp-9d652` (production). `TTB/GoogleService-Info.plist` is tracked,
-`.firebaserc` makes it the `default`, and the web host `triq.web.app` is written in three Swift files
-(`Question.swift`, `QuestionListShare.swift`, `AppDeepLinkRouter.swift`). So every Debug build, every
-simulator run and every verify-triq proof writes to production. A staging attempt exists only on the owner's
-Mac (local branch `dost/triq-staging-local`, never pushed); there the first Firestore write of a user profile
-was refused (cause unconfirmed on 2026-12-18).
+Before this, the app had one Firebase project, `ttbp-9d652` (production), so every Debug build, simulator run and
+verify-triq proof wrote to production. A staging attempt lived only on the owner's Mac (local branch
+`dost/triq-staging-local`, never pushed), where the first Firestore write of a user profile was refused (cause
+not confirmed on 2026-12-18).
 
 ## Decision
 
-1. **Two Firebase projects.** `ttbp-9d652` stays production. A second project, `triq-staging` (the id
-   Firebase gives it), holds all testing: Auth test accounts, Firestore `(default)` in `eur3` Standard
-   (same as production, so rules and indexes behave the same), Storage, Functions in `europe-west1`. Nothing
-   is ever copied from production into it; it is seeded with `Scripts/seed_questions`.
-2. **The build configuration picks the project.** `Debug` builds use staging; `Release` builds (TestFlight,
-   App Store) use production. A `Debug-Prod` configuration exists for the owner only, to reproduce a
-   production bug; agents never build it.
-3. **A separate bundle id for staging,** `app.berke.can.kizildemir.ttb.staging`, so both apps can sit on one
-   phone, App Attest keys stay apart, and push tokens never cross projects.
-4. **Fail closed.** A Debug build whose loaded Firebase options name `ttbp-9d652` stops at launch
-   (`preconditionFailure`), and `Scripts/guard.sh` fails when the staging plist names the production project.
-   `.firebaserc` has no `default` alias, so every deploy must say `--project staging` or `--project prod`.
+1. **Two Firebase projects.** `ttbp-9d652` is production. A second project is staging: its own Auth accounts,
+   Firestore `(default)` in `eur3` Standard (as production, so rules and indexes behave the same), Storage,
+   Functions in `europe-west1`. Nothing is copied from production into it; `reset_staging.js` seeds it.
+2. **The build configuration picks the project.** Debug uses staging: the simulator, the owner's own phone and
+   every agent. Release (TestFlight, App Store) uses production. There is no Debug build on production.
+3. **A separate app on the phone:** bundle id `app.berke.can.kizildemir.ttb.staging`, name "TriQ Staging", so
+   both apps sit side by side, App Attest keys stay apart and push tokens never cross projects.
+4. **Where each test runs.** Unit, functions and security rules tests: test doubles and the local emulator, no
+   project. Simulator, UI and two-account link tests: staging. No test reaches production.
+5. **AI.** Tests, the emulator and staging run `AI_PROVIDER=fake` (`functions/aiFakeProvider.js`): fixed text
+   shaped like a model reply, parsed by the real parsers, no key, no quota; it refuses the production project.
+   A real end-to-end check uses the same free provider on staging with its own key, on the owner's yes.
+6. **Fail closed.** A Debug bundle does not contain the production plist (`EXCLUDED_SOURCE_FILE_NAMES`), a
+   Release bundle does not contain the staging one, and there is no plain `GoogleService-Info.plist` for a bare
+   `FirebaseApp.configure()` to find. `FirebaseConfigurator` stops a staging launch that names production.
+   `.firebaserc` has no `default` alias. `Scripts/guard.sh` check 4 enforces the file side.
 
-## Repo changes (one PR, after the owner's yes)
+## Repo changes (the draft)
 
 | Change | Where |
 | --- | --- |
-| Two plists, both tracked (client config, not secrets) | `TTB/Firebase/Prod/GoogleService-Info.plist`, `TTB/Firebase/Staging/GoogleService-Info.plist`; the current file moves to `Prod/` |
-| Per-environment settings | `Config/Prod.xcconfig`, `Config/Staging.xcconfig`: `PRODUCT_BUNDLE_IDENTIFIER`, `TRIQ_FIREBASE_ENV`, `TRIQ_WEB_HOST`, `CODE_SIGN_ENTITLEMENTS` |
-| Build configurations | `Debug` (staging), `Debug-Prod`, `Release` (prod) in `TTB.xcodeproj`; schemes `TTB` (Debug) and `TTB Prod` |
-| Load the right plist | `TTBApp`: read `TRIQ_FIREBASE_ENV` from Info.plist, `FirebaseOptions(contentsOfFile:)`, `FirebaseApp.configure(options:)`, then the fail-closed check |
-| Web host from config | the three Swift files read `TRIQ_WEB_HOST`; staging uses `<staging-id>.web.app` |
-| Entitlements | `TTB/TTB-Staging.entitlements` with `applinks:<staging-id>.web.app`; App Attest `development` |
-| Firebase CLI | `.firebaserc` aliases `prod` and `staging`, no `default`; hosting targets per project; `functions/.env.<staging-id>` |
-| AASA | the share routes serve the staging app id on the staging host (`functions/shareRoutes.js`) |
-| Guard | `Scripts/guard.sh` check 4: staging plist project id differs from production; `.firebaserc` has no `default` |
-| Docs | `AGENTS.md` "Firebase environments"; verify-triq "Live Firebase" section points at staging |
+| Plists, both tracked (client config, not secrets) | `TTB/GoogleService-Info-Production.plist` (renamed), `TTB/GoogleService-Info-Staging.plist` (placeholder) |
+| Project choice and launch check | `TTB/App/FirebaseEnvironment.swift`; `TTBApp` calls `FirebaseConfigurator.configureDefaultApp` |
+| Debug settings | `TTB.xcodeproj`: bundle id `.staging`, display name, plist exclusion per configuration |
+| CLI | `.firebaserc` aliases `prod` and `staging`, no `default`; `functions/.env.staging` |
+| Fake AI | `functions/aiFakeProvider.js`, `makeProviderCall` takes the reply shape each call parses |
+| Reset | `Scripts/seed_questions/reset_staging.js` with `stagingGuard.js` (refuses production, dry run by default) |
+| Checks | guard check 4; `FirebaseEnvironmentPolicyTests`; `aiFakeProvider.test.js`; `stagingGuard.test.js` in CI |
+| Scripts and skills | `vt.sh`, `run-ios.sh`, install-on-phone and verify-triq use the staging bundle id |
 
-The Mac branch `dost/triq-staging-local` already did part of this (separate scheme, bundle and host, fail
-closed, 201 Node tests passing). The PR starts from that branch, not from scratch, once the owner pushes it or
-lets an agent push it.
+## Not done in the draft
 
-## Staging project setup (owner or the Mac session, each with the owner's yes)
+- **The real staging plist and project id.** The placeholder id `triq-staging-placeholder` is in the staging
+  plist and `.firebaserc`; replace it everywhere it appears (`grep -rn triq-staging-placeholder`). A real Debug launch stops until then.
+- **Web host and universal links.** `triq.web.app` is still written in `Question.swift`,
+  `QuestionListShare.swift` and `AppDeepLinkRouter.swift`, and `TTB.entitlements` lists only production hosts.
+  Staging needs its own host (`<staging-id>.web.app`), a staging entitlements file, its app id in the AASA,
+  and a URL scheme other than `ttbp`. Until then, web links open the production app.
+- **An icon mark** for TriQ Staging (Icon Composer, on the Mac).
+- **A scheduled reset** (a GitHub Actions cron with a staging service account secret).
 
-1. Reuse the project from the Mac branch if its id is not `ttbp-9d652`, the owner owns it, and its Firestore
-   location is `eur3`; otherwise create `triq-staging` fresh. A wrong location cannot be changed later.
-2. Create Firestore `(default)`, Standard edition, `eur3`, and the Storage bucket.
-3. Turn on the Auth providers production uses (Email/Password, Anonymous, and Sign in with Apple if used).
-4. Register the iOS app with the staging bundle id; download its plist into `TTB/Firebase/Staging/`.
-5. App Check: register App Attest for the staging app and the debug provider; add one debug token per
-   simulator or Mac. Leave Firestore and Storage enforcement off in staging until the debug tokens are proven;
-   the AI callables enforce App Check in code (`AI_FUNCTION_OPTIONS`) either way.
-6. Deploy: `firebase deploy --only firestore:rules,firestore:indexes,storage --project staging`.
-7. Functions need the Blaze plan: link a billing account with a budget alert (costs money, separate yes),
-   set the staging AI keys as staging secrets, then `firebase deploy --only functions --project staging`.
-8. Seed questions with a staging service account (never production's).
-9. Apple Developer portal: App ID for the staging bundle with Associated Domains, App Attest and Push; a
-   development provisioning profile.
+## Staging project setup (Mac or console, each with the owner's yes)
 
-## How agents verify without production
-
-- **Linux and cloud agents:** functions unit tests and the security rules tests on the emulator
-  (`demo-ttb-rules`, already in CI), guard, formal, coverage script tests. No Firebase project at all.
-- **iOS in CI:** unit tests as today; they reach no project.
-- **Simulator proofs (verify-triq, Mac):** a `Debug` build, so staging. Writes to staging can get a standing
-  yes from the owner; production writes stay forbidden for agents.
-- **Later:** a CI job that deploys rules and indexes to staging on every merge to `main` (needs a staging
-  service account secret in GitHub; owner's yes).
-
-## Not decided here
-
-- Whether staging runs the paid AI provider or a cheap stub.
-- Whether `Debug` should be staging for the owner's own phone too, or only for simulators.
+1. Reuse the Mac branch's project if it is not `ttbp-9d652`, the owner owns it, and its Firestore is in `eur3`;
+   otherwise create one. A Firestore location cannot be changed later.
+2. Firestore `(default)` Standard `eur3`; Storage; the Auth providers production uses.
+3. Register the iOS app `app.berke.can.kizildemir.ttb.staging`; put its plist in place of the placeholder.
+4. App Check: App Attest and the debug provider for that app; a debug token per simulator and for the phone.
+5. `firebase deploy --only firestore:rules,firestore:indexes,storage --project staging`.
+6. Functions need Blaze: billing account and budget alert (costs money, its own yes); staging secrets
+   (`GROQ_API_KEY` from a separate staging key, `OPENROUTER_API_KEY`, `PEXELS_API_KEY`), then
+   `firebase deploy --only functions --project staging`.
+7. Seed categories and badges once; `node reset_staging.js --project <id> --commit` seeds the questions.
+8. Apple Developer: the staging App ID with Associated Domains, App Attest and Push; automatic signing on the Mac.

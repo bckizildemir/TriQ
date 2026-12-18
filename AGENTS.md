@@ -154,6 +154,31 @@ The five canonical triage roles, each label string equal to its name (`needs-tri
 
 Single-context — root `GLOSSARY.md` plus `docs/adr/`. See `docs/agents/domain.md`.
 
+## Firebase environments
+
+No test, run or agent touches production (owner, 2026-12-18; `docs/adr/0014`).
+
+| Build or tool | Firebase project |
+| --- | --- |
+| Debug (simulator, the owner's phone, verify-triq, every agent run) | staging: `TTB/GoogleService-Info-Staging.plist`, bundle `app.berke.can.kizildemir.ttb.staging`, "TriQ Staging" |
+| Release (TestFlight, App Store) | production `ttbp-9d652`: `TTB/GoogleService-Info-Production.plist` |
+| Unit tests, functions tests, security rules tests | none: test doubles and the local emulator (`demo-ttb-rules`) |
+
+- `TTB/App/FirebaseEnvironment.swift` picks the plist and stops a Debug launch that would load production.
+  Never call `FirebaseApp.configure()` yourself; never add a plain `GoogleService-Info.plist`. (enforced by
+  `Scripts/guard.sh` check 4)
+- `.firebaserc` has no `default` alias: every CLI command names `--project staging` or `--project prod`. A
+  deploy to staging needs the owner's yes like any deploy; nothing an agent runs uses `--project prod`.
+- AI on staging and in tests: `AI_PROVIDER=fake` (`functions/aiFakeProvider.js`), fixed text with no key and
+  no quota; it refuses production. A real-provider check on staging uses a separate staging key and the
+  owner's yes.
+- Reset staging: `cd Scripts/seed_questions && node reset_staging.js --project <staging-id>` (dry run), then
+  `--commit`. It needs `serviceAccountKey.staging.json` and refuses production.
+- What a Linux or cloud agent can check: `Scripts/guard.sh`, `bash Scripts/test_check_coverage.sh`,
+  `node --test Scripts/seed_questions/stagingGuard.test.js`, `functions` (`npm ci && npm test`, then the rules
+  emulator command in `.github/workflows/ci.yml`), `Scripts/formal.sh` (Java). Swift builds and tests need
+  macOS: on a Mac `Scripts/xcb.sh`, from the cloud the CI run of the PR.
+
 ## Firebase objects
 
 Fetch a Firebase object (`Firestore.firestore()`, `Functions.europeWest1`, `Storage.storage()`) inside the method that uses it, in every Swift file under `TTB/`. Do not store it. See `docs/agents/firebase-objects.md`. (enforced by `ttb_firebase_handle_not_stored` for a stored or computed property with a type or an access modifier; a bare member `let db = Firestore.firestore()` is not caught, so review for it)
@@ -161,4 +186,4 @@ Fetch a Firebase object (`Firestore.firestore()`, `Functions.europeWest1`, `Stor
 ## Security & Configuration Tips
 - `TTB/Secrets.xcconfig` holds non-secret client configuration (see the template); the copy step is in the build section above.
 - Never commit secrets or service account files (for example `Scripts/seed_questions/serviceAccountKey.json`).
-- Confirm active Firebase project before running deploy/seed commands.
+- Every deploy and seed command names its project (`--project staging` or `--project prod`); see "Firebase environments".

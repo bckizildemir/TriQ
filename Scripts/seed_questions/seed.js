@@ -22,7 +22,8 @@ const fs = require('fs');
 const path = require('path');
 
 const QUESTIONS_FILE = path.join(__dirname, 'questions.json');
-const SERVICE_ACCOUNT_FILE = path.join(__dirname, 'serviceAccountKey.json');
+// reset_staging.js points this at the staging key; on its own the script keeps its old file.
+const SERVICE_ACCOUNT_FILE = process.env.TRIQ_SERVICE_ACCOUNT_FILE || path.join(__dirname, 'serviceAccountKey.json');
 const COLLECTION = 'questions';
 const BATCH_SIZE = 400; // Firestore max is 500 per batch
 

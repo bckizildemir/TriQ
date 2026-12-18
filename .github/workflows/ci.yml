@@ -78,6 +78,9 @@ jobs:
               - 'Scripts/check_coverage.sh'
               - 'Scripts/test_check_coverage.sh'
               - 'Scripts/coverage-floor.txt'
+              - 'TTB/GoogleService-Info*.plist'
+              - '.firebaserc'
+              - 'Scripts/seed_questions/stagingGuard*.js'
               - '.github/workflows/ci.yml'
             formal:
               - '**/*.tla'
@@ -256,6 +259,9 @@ jobs:
 
       - name: Coverage script tests
         run: bash Scripts/test_check_coverage.sh
+
+      - name: Staging reset guard tests
+        run: node --test Scripts/seed_questions/stagingGuard.test.js
 
   formal:
     name: TLA+ models (TLC)
