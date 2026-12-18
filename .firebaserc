@@ -1,7 +1,7 @@
 {
   "projects": {
     "prod": "ttbp-9d652",
-    "staging": "triq-staging-placeholder"
+    "staging": "triq-staging-20261217"
   },
   "targets": {
     "ttbp-9d652": {
@@ -14,10 +14,10 @@
         ]
       }
     },
-    "triq-staging-placeholder": {
+    "triq-staging-20261217": {
       "hosting": {
         "main": [
-          "triq-staging-placeholder"
+          "triq-staging-20261217"
         ]
       }
     }

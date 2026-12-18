@@ -42,8 +42,9 @@ not confirmed on 2026-12-18).
 
 ## Not done in the draft
 
-- **The real staging plist and project id.** The placeholder id `triq-staging-placeholder` is in the staging
-  plist and `.firebaserc`; replace it everywhere it appears (`grep -rn triq-staging-placeholder`). A real Debug launch stops until then.
+- **The real staging plist.** `.firebaserc` names the staging project `triq-staging-20261217` (from the Mac's
+  read-only check, 2026-12-18). The staging plist is still the placeholder (`triq-staging-placeholder`); a real
+  Debug launch stops until it is replaced with the plist of the iOS app registered in that project.
 - **Web host and universal links.** `triq.web.app` is still written in `Question.swift`,
   `QuestionListShare.swift` and `AppDeepLinkRouter.swift`, and `TTB.entitlements` lists only production hosts.
   Staging needs its own host (`<staging-id>.web.app`), a staging entitlements file, its app id in the AASA,
@@ -51,11 +52,28 @@ not confirmed on 2026-12-18).
 - **An icon mark** for TriQ Staging (Icon Composer, on the Mac).
 - **A scheduled reset** (a GitHub Actions cron with a staging service account secret).
 
+## What the Mac showed (read-only, 2026-12-18, reported by the main channel; not checked from here)
+
+- The staging project `triq-staging-20261217` exists, but its Cloud Firestore API is not enabled. That fits the
+  first refused profile write: Auth worked, Firestore could not answer at all. Likely cause, not yet confirmed.
+- The staging work lives only on the Mac branch `dost/triq-staging-local` (last commit adae134, 2026-12-17):
+  15 commits ahead of `main`, 49 files, server code among them. Its `.firebaserc` names only production. It is
+  not on GitHub, so this draft and that branch must be reconciled before either merges (which bundle id the
+  staging iOS app was registered with, and which server changes still matter).
+- `TTB/GoogleService-Info-Production.plist` (formerly `GoogleService-Info.plist`) has been in the repo since the
+  first commit. Its API key is a client identifier, not a secret, but anyone can read it.
+
+## Open decisions for the owner
+
+- **Reuse `triq-staging-20261217`** (recommended: the project and its iOS registration exist) or start fresh.
+- **Production API key:** restrict it in Google Cloud to the iOS bundle id and the APIs the app uses, and keep
+  App Check enforced on the AI callables. Recommended; it changes production settings, so it is the owner's call.
+
 ## Staging project setup (Mac or console, each with the owner's yes)
 
-1. Reuse the Mac branch's project if it is not `ttbp-9d652`, the owner owns it, and its Firestore is in `eur3`;
-   otherwise create one. A Firestore location cannot be changed later.
-2. Firestore `(default)` Standard `eur3`; Storage; the Auth providers production uses.
+1. Reuse `triq-staging-20261217` if the owner owns it and nothing in it needs keeping; otherwise create one.
+2. Enable the Cloud Firestore API, then create the `(default)` database, Standard edition, `eur3` (the same as
+   production). A database location cannot be changed later. Then Storage and the Auth providers production uses.
 3. Register the iOS app `app.berke.can.kizildemir.ttb.staging`; put its plist in place of the placeholder.
 4. App Check: App Attest and the debug provider for that app; a debug token per simulator and for the phone.
 5. `firebase deploy --only firestore:rules,firestore:indexes,storage --project staging`.
