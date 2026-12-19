@@ -1,0 +1,72 @@
+name: PR verification evidence
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+# An edit supersedes only this workflow. It never cancels the iOS or Functions CI.
+concurrency:
+  group: triq-pr-evidence-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  evidence-gate:
+    name: Check PR verification evidence
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Snapshot PR description and changed paths
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          input_dir="$RUNNER_TEMP/triq-evidence"
+          mkdir -p "$input_dir"
+          if [[ ! "$GITHUB_REF" =~ ^refs/pull/([0-9]+)/merge$ ]]; then
+            echo "Evidence gate: cannot identify the pull request." >&2
+            exit 1
+          fi
+          pr="repos/$GITHUB_REPOSITORY/pulls/${BASH_REMATCH[1]}"
+          read -r base head extra <<< "$(git show -s --format=%P "$GITHUB_SHA")"
+          if [[ -z "$base" || -z "$head" || -n "$extra" ]]; then
+            echo "Evidence gate: expected a merge commit with two parents." >&2
+            exit 1
+          fi
+
+          snapshot_pr() {
+            gh api "$pr" | jq -ce --arg base "$base" --arg head "$head" '
+              if .base.sha != $base or .head.sha != $head
+              then error("PR refs changed; wait for the check on the current revision")
+              elif (.body != null and (.body | type) != "string")
+              then error("Unexpected PR body")
+              else {body: (.body // "")}
+              end
+            '
+          }
+
+          # Compare the immutable PR revisions, not a paginated live file list.
+          # Disable rename collapsing so the old and new paths both count.
+          snapshot=$(snapshot_pr)
+          git diff --no-ext-diff --no-renames --name-only -z "$base...$head" -- |
+            jq -Rse 'split("\u0000")[:-1]' > "$input_dir/files.json"
+          latest=$(snapshot_pr)
+          if [[ "$snapshot" != "$latest" ]]; then
+            echo "Evidence gate: PR description changed; wait for the new edited check." >&2
+            exit 1
+          fi
+          jq -rj '.body' <<< "$snapshot" > "$input_dir/body.md"
+
+      - name: Check PR verification
+        run: |
+          Scripts/evidence-gate.sh \
+            --body-file "$RUNNER_TEMP/triq-evidence/body.md" \
+            --files-file "$RUNNER_TEMP/triq-evidence/files.json"
