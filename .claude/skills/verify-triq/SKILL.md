@@ -1,6 +1,6 @@
 ---
 name: verify-triq
-description: Drive the real TriQ (TTB) iOS app on a fresh, private simulator and capture proof of what a user sees — screenshots and accessibility trees of the sign-in, guest onboarding, Home feed and other mapped journeys, in English or Turkish. The app always talks to the live Firebase project, so each feature file names what it writes. Use when a PR needs a verify-triq proof, after every server deploy or user-facing merge (the check loop), when asked to check a change in the running app, or when CLAUDE.md's "Verify trial" asks for a simulator check.
+description: Drive the real TriQ (TTB) iOS app on a fresh, private simulator and capture proof of what a user sees — screenshots and accessibility trees of the sign-in, guest onboarding, Home feed and other mapped journeys, in English or Turkish. The verifier only runs a validated TriQ staging build; a production or unknown target is blocked. Use when a PR needs a verify-triq proof, after every server deploy or user-facing merge (the check loop), when asked to check a change in the running app, or when CLAUDE.md's "Verify trial" asks for a simulator check.
 ---
 
 # verify-triq
@@ -39,54 +39,29 @@ allow rule matches that path, and a worktree session refuses a command name held
   Purrtine): `$V start` waits for a free slot.
 - Device: **iPhone 12, iOS 27.0** (owner, 2026-10-15; `--os 26.5` for an older runtime).
 
-## Live Firebase (read before you drive)
+## Staging Firebase (required before you drive)
 
-`TTB/GoogleService-Info.plist` is tracked in git (project `ttbp-9d652`), so **every** build talks
-to the real backend. There is no offline mode. Every feature file carries one live-data class:
+- This verifier never uses production. A checkout without the staging Debug bootstrap (for
+  example, main before the staging change lands) is **BLOCKED**. Do not fall back to the
+  old script, point staging at a different project, or substitute a legacy App Check token.
+- The supported target is `triq-staging-20261217` with the iOS bundle ID
+  `app.berke.can.kizildemir.ttb.staging`. Save the independently downloaded registration plist
+  for that app at `~/.config/verify-triq/GoogleService-Info-Staging.plist` (mode 600).
+  The working checkout needs the matching staging config through its own setup. The verifier
+  compares the whole configuration in the built and installed app against the trusted copy;
+  a matching project name alone is not sufficient. Do not copy this reference from a build.
+- Launch and drive through the guarded `vt` entry points. Older feature recipes may refer to
+  live-data classes and previous evidence. Those labels are historical, not permission to use
+  production. Exercise write journeys only with disposable staging accounts/data. Record what
+  changed as `staging=…` in `run.txt`. Do not include test credentials.
+- Do not open production URLs, query production logs or Storage, or test paid/external calls.
+  Use `vt openurl` for the in-app `ttbp://` question/list route on the checked staging app.
+  Mark hosted links, push, or external-provider behavior **BLOCKED** if their isolated staging
+  setup cannot be established. A staging result is not evidence that production works.
 
-| Class | Meaning | Before the drive |
-| --- | --- | --- |
-| local only | no Firestore, Storage, Auth or function call | nothing |
-| reads live | reads Firestore/Storage only | nothing |
-| writes live | writes Firestore/Storage/Auth or calls a non-AI callable | the owner's yes for this action |
-| AI call | calls an AI callable (`aiCallable` in `functions/index.js`) | the owner's yes for this action |
-
-**AI calls** go through `functions/aiProviderProxy.js`: Groq (`openai/gpt-oss-120b`) by default,
-free for now (owner, 2026-10-21). The tracked `functions/.env.ttbp-9d652` sets `AI_PROVIDER=groq`;
-nobody has checked the deployed functions' values. With `AI_PROVIDER=openrouter` the default model
-(`x-ai/grok-4.1-fast`) is not a `:free` model and bills, so treat every AI call as one that can bill. Each also counts against a daily quota per uid
-(`DAILY_LIMITS` in `functions/aiUsageLimit.js`) and a daily quota for the whole project
-(`PROJECT_DAILY_LIMITS`, one pool for guests and accounts with no verified email, one for verified
-accounts; quick answers: 50 a day in the guest pool). A full pool refuses the call, so a card open
-can show no AI quick answers. **Opening a question card is an AI call**: it calls
-`suggestQuickAnswers` by itself when the question has fewer than 5 stored quick answers
-(`QuestionCardExpandedView.loadQuickAnswerSuggestions`).
-
-**Standing yes for live writes (owner, 2026-10-28), until the App Store release:** a run may write to
-the live Firebase project without asking: sign-in, guest and permanent test accounts, lists, questions,
-answers, account deletion. Write each thing it creates in a `live=` line in `run.txt`; the owner cleans
-the project before the release. AI calls, deploys, Hosting changes and anything that can bill still
-need a yes per action. This replaces the per-write questions below until the release.
-
-**Standing yes for AI calls (owner, 2026-11-12):** while the AI provider is free (Groq), a run may
-make AI calls (card open, wand, Trio ideas) without asking. Record each in a `live=` line. If the
-deployed functions switch to a provider that bills (`AI_PROVIDER=openrouter`), ask again. The owner
-keeps free models until the release. Checked live on 2026-11-12: `AI_PROVIDER=groq`,
-`AI_MODEL=openai/gpt-oss-120b` on the AI functions. Before a run with AI calls, check one again
-(read-only): `gcloud run services describe suggestquickanswers --region europe-west1 --project ttbp-9d652 --format='value(spec.template.spec.containers[0].env)'`.
-
-Owner rule (2026-10-15): a run may read; each write or AI call needs a yes, and a yes covers one
-action, not the next one (`~/.claude/CLAUDE.md`, "Cloud spend needs the user's yes"). Ask in plain
-words: what the run taps, what it leaves on the server, what it may cost. The QA account
-(TriQ memory `triq-qa-test-account.md`) needs a yes before a run signs in with it, and a run's own
-account (below) needs a yes before the upgrade that makes it.
-
-A fresh device can only reach Home through a sign-in, and the cheapest one is **Continue as
-Guest**: it creates one anonymous Firebase Auth user and one `users/<uid>` document (free tier,
-no cost). **Standing yes (owner, 2026-10-15): every verify run and every maintenance pass may
-create one guest this way.** The app is not published; the owner removes these test guests before
-the release. So write the guest's uid (from the device log, `users/<uid>` paths) in a `live=` line in
-`run.txt`, so that the clean-up can find each one.
+Opening a card can call `suggestQuickAnswers`. Before opening it or driving any provider feature,
+confirm the staging environment has the approved fake AI provider configured; if this cannot be
+verified, mark the journey blocked rather than falling back or calling an external provider.
 
 ### A run's own account (a permanent account)
 
@@ -104,32 +79,22 @@ umask 077; mkdir -p ~/.config/verify-triq/accounts
 ```
 
 `<run-id>` is the evidence folder's name (for example `2026-10-21-140704-1396`). The password stays
-out of every shot, tree, `run.txt`, PR and report. Record the username and the uid in a `live=` line.
+out of every shot, tree, `run.txt`, PR and report. Record the username and the uid in a `staging=` line.
 
 - **Password fields (iOS 27, #99):** first tap each "Show password" eye button, then tap the field. A
   focused secure field opens the system "Use Strong Password?" popup: it runs out of process, axe
   cannot see it, it drops the typed text and it can leave every later tap dead until the device
   reboots (2026-10-21). With an eye open the field shows the password in plain text: take no
   `shot` or `tree` until the sheet is closed. Users hit the same popup: #99 tracks the app fix.
-- The owner removes these accounts and their data with the other test data before the release.
+- Use disposable staging identities; the verifier does not delete backend data during cleanup.
 
-### App Check (a registered debug token)
+### App Check (a separately registered staging debug token)
 
-Firestore and the AI callables enforce App Check. Debug builds use the App Check **debug** provider
-(`TTB/App/AppCheckPolicy.swift`), which makes a random token per install. Firebase rejects a token
-nobody registered, so on 2026-10-15 a fresh device got "Missing or insufficient permissions" on every
-read and write. The owner registered one fixed debug token (`verify-triq`) in the Firebase console on
-2026-10-15. It lives only on this Mac at `~/.config/verify-triq/appcheck-debug-token` (mode 600).
-`$V install` stores it in the app's defaults (`GACAppCheckDebugToken`) before the first launch, and
-`$V doctor` fails when the app does not hold it.
-
-- **AI calls now succeed.** With the registered token, the AI callables (Trio "generate ideas",
-  AI answers, quick answers on card open) pass App Check. Drive them only with the owner's yes.
-- **The token is a key to the live project, and it does not expire.** Never print it, commit it,
-  paste it in a PR, or copy it off this Mac. If it leaks, the owner deletes it in the Firebase console
-  (App Check → Apps → the iOS app → Manage debug tokens) and a new one is registered.
-- If the token file is missing, `$V install` stops. Ask the owner to register a new token; do not
-  drive without it (every Firestore read fails).
+A staging debug token must be registered against the staging app and stored at
+`~/.config/verify-triq/appcheck-staging-debug-token` (mode 600). The verifier does not read
+the old production token or its override variable. Do not print, commit or share any token.
+If it is missing, stop and ask the owner to provision the staging token. Do not reuse the
+production token. Do not attempt to activate Firebase services as part of verification.
 
 ## Launch
 
@@ -137,7 +102,7 @@ read and write. The owner registered one fixed debug token (`verify-triq`) in th
 .claude/skills/verify-triq/scripts/vt.sh start                       # verify lock, fresh device, English; add --lang tr for Turkish
 .claude/skills/verify-triq/scripts/vt.sh build                       # Scripts/xcb.sh build against this device; copies TTB.app
 .claude/skills/verify-triq/scripts/vt.sh install
-.claude/skills/verify-triq/scripts/vt.sh launch                      # prints "app.berke.can.kizildemir.ttb: <pid>"
+.claude/skills/verify-triq/scripts/vt.sh launch                      # prints "app.berke.can.kizildemir.ttb.staging: <pid>"
 .claude/skills/verify-triq/scripts/vt.sh doctor                      # must exit 0
 ```
 
@@ -179,7 +144,7 @@ taken, `$V status` and `$V doctor` report whether the watcher is alive.
 
 `$V doctor` is read-only. It prints the run owner, the device state, whether the app is installed
 and running, the app's command line (and fails on any `-ui-test` argument), the device language, the
-number of labelled accessibility elements, the live-Firebase line, the hold state and other booted
+number of labelled accessibility elements, the installed staging project, the hold state and other booted
 simulators. Exit 0 means worth driving. Run it first whenever anything looks off.
 
 - `FAIL device is not booted` → another session shut it down. `$V revive` boots it and relaunches
@@ -198,7 +163,7 @@ simulators. Exit 0 means worth driving. Run it first whenever anything looks off
   device it did not create.
 - `WARN the hold watcher … is not running` → only after you took `$V hold`: the 30 minutes ran out or it died. Take it again only if you still need it.
 - `WARN empty accessibility tree` → call xcodebuildmcp `open_sim`, then retry.
-- `WARN the copied app has no GoogleService-Info.plist` → not the real app; rebuild.
+- `staging bundle check failed` → do not launch; rebuild the Debug staging app with the trusted config.
 
 ## Drive
 
@@ -206,7 +171,7 @@ simulators. Exit 0 means worth driving. Run it first whenever anything looks off
 
 ```bash
 .claude/skills/verify-triq/scripts/vt.sh ui                                             # Type | Label | Id | Value | frame [disabled]
-.claude/skills/verify-triq/scripts/vt.sh tap --once --label 'Continue as Guest' --element-type Button   # writes live: no retap
+.claude/skills/verify-triq/scripts/vt.sh tap --once --label 'Continue as Guest' --element-type Button   # writes to staging: no retap
 .claude/skills/verify-triq/scripts/vt.sh tap --id onboarding-continue-button
 axe type 'coffee' --udid <UDID>                   # after a tap on the field
 axe tap -x 195 -y 420 --tap-style physical --udid <UDID>   # only when an element has no id or label
@@ -222,7 +187,7 @@ axe swipe --start-x 195 --start-y 600 --end-x 195 --end-y 250 --udid <UDID>   # 
   once more only when it did not; it exits 1 when the screen still did not change. Never retap blindly.
   "screen changed" means only that the tree changed (a toast or an animation can do that): read
   `$V ui` for the element you expect.
-- **A tap that writes live uses `$V tap --once`** (no second tap): "Continue as Guest", Save, Publish,
+- **A tap that writes to staging uses `$V tap --once`** (no second tap): "Continue as Guest", Save, Publish,
   a signed-in favorite. A slow server call can take longer than 8 s, and a second tap would write
   twice (a second guest user) or undo the first. After a `--once` warning, read `$V ui`; do not tap again.
 - System alerts show in `$V ui` as SpringBoard elements (the notification and photo permission
@@ -245,7 +210,7 @@ Proof standards:
 - Capture the action and the result: a shot before the step that matters and after it, plus a tree
   for every state you assert on.
 - Prove a save from a second view (a list, Home, Profile), not from the sheet that closed.
-- Side effects on the server: you cannot read live Firestore from the run. Prove a write from a
+- Side effects on the server: a successful tap does not prove a staging Firestore write. Prove a write from a
   second screen that reads it back, and say which server effects you did not see.
 - The photo pickers (`ImagePicker.swift` PHPicker, `EditProfileView` PhotosPicker) run out of
   process; axe sees none of their cells. Pick by coordinate instead: `xcrun simctl addmedia <UDID>
@@ -253,7 +218,7 @@ Proof standards:
   `axe tap -x <x> -y <y> --tap-style physical --udid <UDID>`. The first cell is the first photo added.
   Prove the pick from the field or card shot, then from a relaunch.
 - Add a `feature=… entry=… result=…` line to `run.txt` for each feature you drove, and a
-  `live=…` line that names what the run wrote to the server.
+  `staging=…` line that names what the run wrote to the server.
 - In the PR: attach the key screenshots, name the evidence folder and the feature files you followed.
 
 ## Cleanup
@@ -295,24 +260,15 @@ deleted) by the next `start` of either project. `Scripts/slim-sim.sh slots` list
 - **A full-screen cover hides nothing from the tree.** `vt ui` and `vt tap --label` also see the Home tree under a
   card cover or the Trio disclosure, so a tap meant for a tab lands on the cover (a "Best Of" tap opened the
   guest "Create Free Account" sheet). Close every cover before you tap a tab or a Home element.
-- **Find Image runs on the server.** The `suggestanswerimages` Cloud Function calls Pexels, so the Mac's network
-  does not decide it. When the card shows `INTERNAL` or `UNAVAILABLE`, read the function log before you blame
-  anything else: `gcloud logging read 'resource.labels.service_name="suggestanswerimages"' --project ttbp-9d652
-  --freshness=1h --limit 5` (read-only). "billing is disabled for this project" means the Google Cloud billing
-  account is closed or lapsed (`gcloud billing accounts describe <id> --format="value(open)"` prints `False`): only
-  the owner can fix it. Report BLOCKED (server billing), not FAIL. The AI quick answers fail the same way.
-  A 401 "Invalid API Key" from the AI provider (Groq) in the function log is the same kind: the server secret is
-  wrong, only the owner can fix it. Report BLOCKED (server key), not FAIL (run `2026-11-30-110139-233f`: quick
-  answers and the wand failed this way; the wand shows no error on the card).
-  Separately, the downloaded photo itself loads from `images.pexels.com` on the device: if the field shows only a
-  `photo.fill` icon and no "Open image", check `curl -sI https://images.pexels.com | head -1`.
+- **Find Image runs on the server.** If the staging-safe fixture is unavailable or the card
+  shows `INTERNAL` or `UNAVAILABLE`, report what the staging UI showed. Do not query production
+  logs or use a live provider to make the verification pass.
 - **`/tmp/verify-triq.lock/evidence` holds only the evidence path.** Appending notes to it breaks `vt shot`; write
   notes to `run.txt` in the evidence folder.
 - **Tabs keep their stack.** A tab reopens on its last pushed screen. Read `$V ui` and tap
   `BackButton` before you use a tab's root.
-- **Live data changes.** Question text, categories and counts come from the live database and change
-  from day to day. Assert on identifiers and structure, not on a question's text.
-- **App Check.** See "Live Firebase": without the registered token nothing loads; with it, AI
+- **Staging fixtures can change.** Question text, categories and counts come from the isolated staging data. Assert on identifiers and structure, not on a question's text.
+- **App Check.** See "Staging Firebase": without the registered token nothing loads; with it, AI
   calls succeed. A Firestore "Missing or insufficient permissions" in the device log
   (`xcrun simctl spawn <UDID> log show --last 5m --predicate 'process == "TTB"'`) means first check
   `$V doctor`'s `appcheck` line.
@@ -370,7 +326,7 @@ deleted) by the next `start` of either project. `Scripts/slim-sim.sh slots` list
 - `Scripts/slim-sim.sh` (repo root, shared with Purrtine) — `template`, `test-sim`, `clone`,
   `release`, `slots`. `$V start` and `$V cleanup` call it; run `slots` to see who holds the slots.
 - `scripts/vt.sh` — the run: `start [--device NAME] [--lang en|tr]`, `build`, `hold`, `install`,
-  `launch`, `doctor`, `ui`, `tap [--once] AXE-TAP-ARGS…`, `shot NAME`, `tree NAME`, `revive` (boot
+  `launch`, `openurl URL`, `doctor`, `ui`, `tap [--once] AXE-TAP-ARGS…`, `shot NAME`, `tree NAME`, `revive` (boot
   the device if needed, end the app, launch it again), `cleanup`, `status`. `$V` alone prints this list.
 
 ## After a deploy or a merge (the check loop)
@@ -382,21 +338,15 @@ test; the loop is the proof.
    commit to the deployed one; the deploy's function list). For each path or function, find the
    journeys in [`features/changes.md`](features/changes.md). Done when every changed path has a
    journey, or a line saying why none is drivable (admin only, no entry point).
-2. **Drive.** One run: `start`, `build`, `install`, `launch`, `doctor`, guest onboarding, then each
+2. **Drive.** One run: `start`, `build`, `install`, `launch`, `openurl URL`, `doctor`, guest onboarding, then each
    picked journey as each account kind the map names (guest first, then the upgrade to the run's
    own account, then the account journeys). Follow the feature files; evidence as in "Evidence".
-3. **Server logs.** Right after the drive, read the errors the run caused (read-only, free):
-   `gcloud logging read 'resource.type="cloud_run_revision" AND severity>=ERROR AND NOT logName:"cloudaudit"' --project ttbp-9d652 --freshness=30m --limit 50 --format='value(timestamp,resource.labels.service_name,textPayload,jsonPayload.message,httpRequest.status)'`.
-   Without the `cloudaudit` filter, a deploy's quota failures show as ERROR lines with empty text
-   (2026-11-12); those belong to the deploy check, not to the run. No output means no error.
-   An error from a function the run called fails the loop. Paste the matching lines into `run.txt`.
-   No output can also mean a broken query, so also count the run's calls (read-only):
-   `gcloud logging read 'resource.type="cloud_run_revision" AND httpRequest.status>0' --project ttbp-9d652 --freshness=30m --limit 200 --format='value(resource.labels.service_name,httpRequest.status)' | sort | uniq -c`.
-   Each function the run drove must show up with status 200.
-   After a deploy, also confirm each deployed service runs its newest revision (global CLAUDE.md,
-   "Firebase deploys").
-4. **Verdict.** PASS only when every picked journey passed on each account kind and the log check is
-   clean. Otherwise FAIL with the journey, the step and the evidence path. A journey with no feature
+3. **Staging server evidence.** Use only staging-specific evidence. Capture a read-back in the UI
+   and a relevant staging log only where that is separately authorized. Never substitute production
+   logs. Say when server behavior could not be verified.
+4. **Verdict.** PASS only when every picked journey passed on each account kind and any required staging
+   server evidence is available and clean. Otherwise FAIL with the journey, the step and the evidence path.
+   A journey with no feature
    file: drive it from the screens, then add its feature file in a PR or record the gap in
    `STATUS.md`.
 5. **Report** to the owner in plain words: what changed, what was driven on which account kind, the
@@ -416,7 +366,7 @@ kinds in its prompt; the coordinator does step 1 and reads the verdict.
 The owner starts it by typing it; an agent cannot. A pass drives **every** feature on **one**
 device, in one language, in one run: `start`, `build` (background), `install`, `launch`,
 `doctor`, then guest onboarding first and the other features in the order of `features/README.md`.
-Writes and AI calls follow the standing yeses in "Live Firebase". Teardown (`$V cleanup`) happens once, after the last drive. A full pass
+Writes and AI calls follow the staging restrictions above. Teardown (`$V cleanup`) happens once, after the last drive. A full pass
 took about 45 minutes on 2026-10-21 (the favorites cap alone about 10).
 
 Keep the map honest as the app changes with `/maintain-verification-skill`.
