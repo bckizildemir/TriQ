@@ -1,65 +1,62 @@
 # TriQ verification map
 
-This directory is the maintained source for verifying what a user of TriQ sees. Read this index
-before you drive the app, then use the matching feature file as the recipe. The harness is
-`scripts/vt.sh` plus `axe` (the only driver, owner 2026-11-12) on the run's own fresh simulator; see
-`../SKILL.md` for launch, doctor, the live-Firebase rules and cleanup.
+Use this index to select the journeys affected by a PR, then read the linked recipe. Source and
+recipe inventory reviewed on 2026-12-19 against main at `85d1727`. The dates below describe **prior
+recorded simulator evidence**, not a rerun on this commit. [changes.md](./changes.md) maps source
+changes to journeys.
 
-## Baseline preconditions
+## Before running a recipe
 
-- A run is open: `vt.sh start` → `vt.sh build` → `vt.sh install` → `vt.sh launch`, and
-  `vt.sh doctor` exits 0. Every command below runs from the repo root; `vt` means
-  `.claude/skills/verify-triq/scripts/vt.sh` — type that full path in each command.
-- `<UDID>` is the run's device: the literal value in `/tmp/verify-triq.lock/udid`.
-- The app was launched with no arguments. A fresh device has no session, so the app opens on the
-  sign-in screen. Every other feature needs [Guest onboarding](./guest-onboarding.md) done first.
-- The app talks to live Firebase (`ttbp-9d652`). Each feature names its live-data class. A feature
-  marked **writes live** or **AI call** needs the owner's yes for that action before the drive.
-
-## Driving conventions
-
-- Tap with `vt tap <axe selector>`; it exits 1 when the screen did not change after two taps. Then
-  read `vt ui`. A tap that writes live uses `vt tap --once` (no second tap).
-- Match by identifier (`vt tap --id …`) first, by label (`--label`) with `--element-type` second.
-  Coordinates (`axe tap -x … -y … --tap-style physical --udid <UDID>`) only when an element has neither.
-- The tabs are `RadioButton`s; their identifiers are SF Symbol names (`lanyardcard.fill`,
-  `medal.star.fill`, `sparkles`). Labels: Home | Ana Sayfa, Best Of | En İyiler, Trio | Trio.
-- After each action, read `vt ui` and check the expected element before the next action.
-- Live content (question text, categories, counts) changes daily. Assert on identifiers and
-  structure, not on text from the database.
+- Use an isolated emulator or staging build for verification. Confirm the actual Firebase target
+  before launching or signing in. If it cannot be confirmed, report **blocked** and stop.
+- Some historical recipes describe the old live-Firebase setup, hostnames or standing approvals.
+  They are evidence of what a past run did, not permission to run it again. Do not follow their
+  live setup, run them against production, or substitute a launch flag to claim real-flow evidence.
+- **Blocked on safe staging** means the recipe is historical and cannot be run as written. Before a
+  new run, confirm a staging build (or equivalent emulator for the checks it supports), adapt every
+  link, CLI command and backend dependency to that target, and stop if any would still reach production.
+- On a safe test target, see [the skill](../SKILL.md) for the `vt.sh` harness and use the run's own
+  simulator. Match identifiers first, then labels. Inspect `vt ui` after each action; for a write,
+  use a single tap so retries do not duplicate side effects. Assert structure, not volatile feed data.
+- Record the target, account type, commit and outcome separately. A source-only path is a candidate
+  to test, not a pass. A historic simulator pass is not current signed-device or Universal Link proof.
 
 ## Features
 
-Status: a feature is **proved** only after a live run drove it as written. "(unproved draft)" means
-the file was written from source and nobody has driven it yet.
-
-| Feature | Live-data class | Status |
+| Feature | Test data / dependencies | Last recorded evidence |
 | --- | --- | --- |
-| [Guest onboarding](./guest-onboarding.md) | writes live (one anonymous Auth user + `users/<uid>`; free; standing yes); the sign-in form reads live (`resolveUsername`) | proved 2026-10-21; sign-in form and legal links 2026-11-12 |
-| [Home feed](./home-feed.md) | reads live | proved 2026-10-21; the fold and the scrolled chip tap proved 2026-10-28; re-proved 2026-11-12 |
-| [Guest favorites](./guest-favorites.md) | local only for a guest; the strip upgrade and the signed-in star write live | proved 2026-10-21, cap included; strip upgrade and signed-in star 2026-11-12 (cap not re-driven) |
-| [Question card](./question-card.md) | AI calls (open: `suggestQuickAnswers`, wand: `suggestAIAnswers`); live reads (`suggestAnswerImages`); writes live to save (`saveQuestionAnswers`, `saveSuggestedAnswerImage`) | proved 2026-10-21, save included; wand, Find Image, Save and Close 2026-11-12 |
-| [Profile and guest upgrade](./profile.md) | reads live; the upgrade and Delete Account write live | proved 2026-10-21; delete (guest and account) 2026-11-11 and 2026-11-12 |
-| [Trio question composer](./trio-composer.md) | AI call (ideas) and writes live (publish); a permanent account only | proved 2026-10-21; re-proved 2026-11-12 |
-| [Question lists](./question-lists.md) | writes live (`createQuestionList`, `setQuestionInList`, `updateQuestionList`, `deleteQuestionList`); an account only | proved 2026-11-12; receiving a shared list verified-unreachable |
+| [Guest onboarding](./guest-onboarding.md) | Anonymous Auth and profile; fresh account for intro; unknown username lookup on the sign-in form | Guest entry proved 2026-10-21; sign-in form and legal links 2026-11-12 |
+| [Account sign-in and sign-up](./account-sign-in.md) | Existing account plus separate sign-up account; Firebase Auth and username registry | Partial 2026-12-02: sign-out, username sign-in, wrong password, several sign-up validation paths, successful sign-up; email sign-in, reserved names, weak password and guest sign-out not driven in that run |
+| [Home feed](./home-feed.md) | Seeded questions/categories; Today and All Time have different data preconditions | Navigation and scrolled category chip re-proved 2026-11-12; a populated Today ranking was not driven |
+| [Guest favorites](./guest-favorites.md) | Guest favorites local; permanent account for migration and account writes | Guest cap proved 2026-10-21; upgrade strip and account star re-driven 2026-11-12, cap not re-driven |
+| [Question card](./question-card.md) | AI suggestions when enabled, image lookup/storage and answer writes | First save proved 2026-10-21; wand, Find Image, Save and Close re-driven 2026-11-12; picker recipe updated 2026-12-02 |
+| [Answer editing](./answer-edit.md) | Already-answered question; edit text, add/remove image, reopen after save | Text and image edit/save/relaunch/removal proved 2026-12-02 as guest; permanent-account parity not claimed. **Blocked on safe staging**: the old Storage CLI proof names the production bucket. |
+| [Profile and guest upgrade](./profile.md) | Guest and permanent test account; upload/edit/delete only disposable test data | Upgrade/profile/delete recorded 2026-11-12; newer verified-email-change flow is source-only here |
+| [Trio question composer](./trio-composer.md) | Permanent account, AI ideas if enabled; submitted question stays pending moderation | Composer and submission re-driven 2026-11-12; publication into the feed was not covered |
+| [Question lists](./question-lists.md) | Permanent account, seeded questions; also check guest gate | Own-list create/add/rename/delete and share sheet proved 2026-11-12; receiving now has a separate recipe |
+| [List share and receive](./list-share-receive.md) | Two separate permanent accounts; A shares, B previews/accepts/answers, A sees the reply | Partial 2026-12-02 on one simulator with sequential sessions: create, preview, accept, Shared tab, reply, owner compare; guest preview, share-sheet Copy and cleanup deletes not driven. **Blocked on safe staging**: the recipe assumes live writes and extracts production-host links. |
+| [Deep links](./deep-links.md) | Known and missing question IDs; bogus and real list codes; warm and cold app | Custom URL, queueing and bogus-list cases recorded 2026-12-02 with a historical web-path check; current canonical-host and signed-device association need independent retest. **Blocked on safe staging** for the historical web steps with production URLs. |
 
-[Change map](./changes.md): which journeys a changed function, rules path or screen needs (the
-check loop in `../SKILL.md`).
+For a broad pass: guest entry → Home and categories → favorites → question save/edit → profile and upgrade
+→ account auth → Trio and own lists → deep links and two-account share → disposable-account deletion last.
+A real share link needs two test accounts; it is no longer classified as unreachable. In the share pass,
+exercise **immediate** reply from the accepted-list screen as well as reopening from Shared. Historical
+one-device evidence does not replace verification across two signed-in devices.
 
-Order for a full pass: guest onboarding, Home feed, guest favorites, question card, profile, Trio as
-guest, then the upgrade of the run's guest to the run's own account (standing yes; see `../SKILL.md`;
-the favorites strip's "Keep them" is a good entry), the account part of Home (star, list button),
-Trio, question lists, and last Delete Account (account, then a second guest for the guest delete).
+## Explicit coverage gaps
 
-## Not reachable without a harness
-
-These states need a `-ui-test-*` harness flag or live data that a fresh run does not have. The
-skill does not use the flags, so a run reports them as not verifiable:
-
-- the AI daily-limit state (`DAILY_LIMITS` in `functions/aiUsageLimit.js`); the seeded Trio draft;
-- a shared question list received from a link (needs a second account that shares one; see
-  [Question lists](./question-lists.md));
-- a published Trio question in the app: it stays `pending` and no screen shows it until a moderator
-  approves it;
-- Best Of Today rankings on a fresh day: on 2026-10-21 and 2026-11-12 the Today tab started with "No
-  Rankings Yet" (it ranks a question once someone saved answers to it; All Time has rankings).
+- For a new share run, verify Auth, Functions and Firestore isolation and use only links generated
+  for that test target. For answer editing, also verify the Storage bucket and image provider or fake;
+  inspect only the test user's object, never the historical production bucket. A successful app build
+  or sign-in alone does not unblock either recipe.
+- For a failed username claim or guest upgrade, see [Username rollback](./changes.md#username-rollback).
+  This is separate from the ordinary successful auth and upgrade routes.
+- Use seeded data for populated Today, filled category chips, and a repeatable missing/available
+  question. Do not count an empty Today tab as ranking coverage. The AI daily-limit state and seeded
+  Trio draft were not verified with the normal verification flow.
+- Test pending shared-list routing during first-run onboarding, current public-host Universal Links,
+  unresolved/disabled/revoked links, sender link management, and recipient leave separately. Do not
+  infer these from a successful share receipt.
+- Verified email change and username sign-in afterward, the guest sign-out warning, and analytics
+  consent across onboarding and settings have source paths in [the change map](./changes.md), but
+  no current recorded end-to-end proof in this map.
