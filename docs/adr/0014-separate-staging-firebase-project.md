@@ -73,7 +73,11 @@ not confirmed on 2026-12-18).
 
 1. Reuse `triq-staging-20261217` if the owner owns it and nothing in it needs keeping; otherwise create one.
 2. Enable the Cloud Firestore API, then create the `(default)` database, Standard edition, `eur3` (the same as
-   production). A database location cannot be changed later. Then Storage and the Auth providers production uses.
+   production). A database location cannot be changed later. **Reported done, unverified (2026-12-19):** the owner
+   ran the two gcloud commands on `triq-staging-20261217` (API enabled, `(default)` in `eur3`, Native mode), per the
+   main channel; production was read back as `eur3` first. A read-only check still has to confirm it, for example
+   `gcloud firestore databases describe --database='(default)' --project triq-staging-20261217`. Next: Storage and
+   the Auth providers production uses, then the rules deploy (step 5).
 3. Register the iOS app `app.berke.can.kizildemir.ttb.staging`; put its plist in place of the placeholder.
 4. App Check: App Attest and the debug provider for that app; a debug token per simulator and for the phone.
 5. `firebase deploy --only firestore:rules,firestore:indexes,storage --project staging`.
