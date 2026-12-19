@@ -59,7 +59,7 @@ Preconditions: [Guest onboarding](./guest-onboarding.md) done; Home on screen.
 - Second view: open Profile again. Expect the username and email and no guest card.
   `vt shot profile-account`, `vt tree profile-account`.
 - Close with `vt tap --id xmark.circle.fill`.
-- Record: `feature=profile entry=home-profile-toolbar result=pass`; for the upgrade, a `live=` line with
+- Record: `feature=profile entry=home-profile-toolbar result=pass`; for the upgrade, a `staging=` line with
   the username, the uid and `claimUsername`.
 
 ## Delete account (proved 2026-11-11, run `2026-11-11-035301-3e84`; re-proved 2026-11-12, run `2026-11-12-180550-18bb`, iOS 27.0, English)
@@ -88,10 +88,8 @@ Permanent account (the signed-in profile has no "Delete Account" row; it lives i
 - Expect sign-in, no alert. Signing in with the same email and password shows "The supplied auth credential
   is malformed or has expired." That alert is the proof the account is gone. Take no shot while the
   password is shown.
-- Server check (read-only): `gcloud logging read` for the service `deleteownaccountdata` in europe-west1
-  shows `200` and "Callable request verification passed {app: VALID, auth: VALID}"; Auth
-  `accounts:lookup` for the email returns no user; Firestore `usernames/<name>` returns 404.
-- Record: `feature=profile entry=delete-account result=pass` and update the `live=` lines (deleted).
+- Server check: use only the staging UI result and authorized staging evidence. Do not query production.
+- Record: `feature=profile entry=delete-account result=pass` and update the `staging=` lines (deleted).
 
 ## Gotchas
 
