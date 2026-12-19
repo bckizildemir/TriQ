@@ -73,14 +73,14 @@ not confirmed on 2026-12-18).
 
 1. Reuse `triq-staging-20261217` if the owner owns it and nothing in it needs keeping; otherwise create one.
 2. Enable the Cloud Firestore API, then create the `(default)` database, Standard edition, `eur3` (the same as
-   production). A database location cannot be changed later. **Reported done, unverified (2026-12-19):** the owner
-   ran the two gcloud commands on `triq-staging-20261217` (API enabled, `(default)` in `eur3`, Native mode), per the
-   main channel; production was read back as `eur3` first. A read-only check still has to confirm it, for example
-   `gcloud firestore databases describe --database='(default)' --project triq-staging-20261217`. Next: Storage and
-   the Auth providers production uses, then the rules deploy (step 5).
+   production). A database location cannot be changed later. **Done and verified (2026-12-19):** the owner enabled the API and created
+   `(default)` on `triq-staging-20261217`; a read-only check on the Mac confirmed Native, Standard, `eur3`, created
+   2026-12-19 00:12 UTC. Production was read back as `eur3` first. Next: Storage and the Auth providers.
 3. Register the iOS app `app.berke.can.kizildemir.ttb.staging`; put its plist in place of the placeholder.
 4. App Check: App Attest and the debug provider for that app; a debug token per simulator and for the phone.
-5. `firebase deploy --only firestore:rules,firestore:indexes,storage --project staging`.
+5. `firebase deploy --only firestore:rules,firestore:indexes,storage --project staging`. **Firestore rules and
+   indexes done (2026-12-19, owner's yes):** deployed to `triq-staging-20261217` only, from #336 at d5b3489 (the same
+   rules and indexes as `main`); production untouched. Storage rules wait for the staging bucket.
 6. Functions need Blaze: billing account and budget alert (costs money, its own yes); staging secrets
    (`GROQ_API_KEY` from a separate staging key, `OPENROUTER_API_KEY`, `PEXELS_API_KEY`), then
    `firebase deploy --only functions --project staging`.
