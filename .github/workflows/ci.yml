@@ -77,6 +77,9 @@ jobs:
               - 'Scripts/check_model_*.sh'
               - 'Scripts/check_coverage.sh'
               - 'Scripts/test_check_coverage.sh'
+              - 'Scripts/evidence-gate.sh'
+              - 'Scripts/test_evidence-gate.sh'
+              - '.github/workflows/pr-evidence.yml'
               - 'Scripts/coverage-floor.txt'
               - '.github/workflows/ci.yml'
             formal:
@@ -256,6 +259,9 @@ jobs:
 
       - name: Coverage script tests
         run: bash Scripts/test_check_coverage.sh
+
+      - name: PR evidence gate tests
+        run: bash Scripts/test_evidence-gate.sh
 
   formal:
     name: TLA+ models (TLC)
