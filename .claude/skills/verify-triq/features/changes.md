@@ -1,47 +1,53 @@
-# Change map: what to drive after a deploy or a merge
+# Change map: affected verification journeys
 
-The check loop (`../SKILL.md`, "After a deploy or a merge") reads this file to pick the journeys a
-change touches. Find each changed path or function below; drive the union of the journeys, as each
-account kind listed. Built from source on 2026-11-12 (#138); `functions/index.js` exports 32
-functions (checked 2026-11-30): 31 callables and `questionSharePage` (HTTP). No Firestore triggers, no scheduled
-functions.
+Reviewed from main at `85d1727` on 2026-12-19. Find changed code below, then verify the union of the
+affected journeys on an isolated target. [The feature index](./README.md) separates historical
+evidence from current gaps. A source match is not evidence that a journey passed.
 
-## Server functions (`functions/`)
+`functions/index.js` exports 32 functions: 31 HTTPS callables and one HTTP endpoint
+(`questionSharePage`). It exports no scheduled or Firestore-triggered functions.
 
-| Changed function | Journey (feature file) | Account kinds |
+## Server functions
+
+| Changed function | Journey | Account kinds |
 | --- | --- | --- |
-| `claimUsername`, `releaseUsername` | guest upgrade ([profile](./profile.md)) | guest → account |
-| `resolveUsername` | sign in with a username or an unknown name ([guest onboarding](./guest-onboarding.md), sign-in form) | account |
-| `deleteOwnAccountData`, `purgeOwnAnswersForAccountDeletion` | Delete Account ([profile](./profile.md)) | guest and account |
-| `saveQuestionAnswers` | save answers ([question card](./question-card.md)) | guest and account |
-| `suggestQuickAnswers`, `suggestAIAnswers` (AI) | open a card, wand ([question card](./question-card.md)) | guest |
-| `suggestAnswerImages`, `saveSuggestedAnswerImage` | "Add image" → "Find Image" on a card ([question card](./question-card.md)); the library pick (system picker) is driven by coordinate (`../SKILL.md`) | guest and account |
-| `generateQuestionPrompt`, `generateQuestionVariations`, `generateTrioQuestionSuggestions` (AI) | ideas ([Trio composer](./trio-composer.md)) | account |
-| `toggleQuestionFavorite` | favorite as an account ([guest favorites](./guest-favorites.md), `fav-account`) | account |
-| `addQuestionFavorites` | guest favorites carried over by the upgrade ([guest favorites](./guest-favorites.md), [profile](./profile.md)) | guest → account |
-| `createQuestionList`, `updateQuestionList`, `deleteQuestionList`, `setQuestionInList` | Profile → Question Lists ([question lists](./question-lists.md)) | account |
-| `*QuestionListShare*`, `sendQuestionListShareReply`, `markQuestionListShareReplySeen`, `questionSharePage` | share a list: the share sheet only ([question lists](./question-lists.md)); receiving needs a second account: verified-unreachable | account × 2 |
-| `askAIQuestion` (AI) | no entry point outside previews (2026-11-12): nothing to drive; say so | — |
-| `publishPendingContentRelease`, `sendTestContentReleaseNotification` | admin only: not drivable; say so | — |
+| `claimUsername`, `releaseUsername` | [Profile upgrade](./profile.md) and [sign-up/name validation](./account-sign-in.md) | guest → account; new account |
+| `resolveUsername` | [Sign in by username](./account-sign-in.md), including an unknown name; email sign-in bypasses the lookup | account |
+| `deleteOwnAccountData`, `purgeOwnAnswersForAccountDeletion` | [Delete Account](./profile.md); close last using disposable accounts | guest and account |
+| `saveQuestionAnswers` | [First save](./question-card.md), [edit/reopen](./answer-edit.md), and [recipient answers](./list-share-receive.md) where applicable | guest and account |
+| `suggestQuickAnswers`, `suggestAIAnswers` | [Open card/wand](./question-card.md); [shared question deep link](./deep-links.md) also opens the quick-answer path when applicable | guest and account |
+| `suggestAnswerImages`, `saveSuggestedAnswerImage` | [Find Image and first save](./question-card.md), [replace/remove and reopen](./answer-edit.md); the local library pick is a separate entry | guest and account |
+| `generateQuestionPrompt`, `generateQuestionVariations`, `generateTrioQuestionSuggestions` | [Trio suggestions and submission](./trio-composer.md) | account |
+| `toggleQuestionFavorite`, `addQuestionFavorites` | [Account favorite and guest migration](./guest-favorites.md) | account; guest → account |
+| `createQuestionList`, `updateQuestionList`, `deleteQuestionList`, `setQuestionInList` | [Own question list](./question-lists.md); after deleting a shared source list, recheck the [recipient link](./list-share-receive.md) | account; two accounts for shared deletion |
+| `createQuestionListShare`, `previewQuestionListShare`, `acceptQuestionListShare`, `sendQuestionListShareReply`, `markQuestionListShareReplySeen` | [A shares → B previews/accepts/replies → A sees/compares](./list-share-receive.md); verify preview without acceptance and App Check behavior separately | two accounts; guest preview |
+| `disableQuestionListShare`, `regenerateQuestionListShareLink`, `revokeQuestionListShare`, `leaveQuestionListShare` | Sender link controls in `SharedQuestionListViews.swift` and recipient Leave; verify resulting [app preview](./list-share-receive.md) and [web fallback](./deep-links.md); source-only coverage | two accounts |
+| `questionSharePage` | [Question/list deep links](./deep-links.md) plus browser fallback: canonical question/list routes, legacy list route, available and unavailable lists, and no closed-list content in the fallback | signed-out browser; two accounts for a real list |
+| `askAIQuestion` | No current user journey identified from the app source; document the gap instead of claiming an app pass | — |
+| `publishPendingContentRelease`, `sendTestContentReleaseNotification` | Admin-only entry points, not a normal user journey; use isolated service tests, not a live notification | — |
 
-A shared module (`functions/aiProviderProxy.js`, `aiUsageLimit.js`, `package.json`,
-`package-lock.json`) touches every function that uses it. For a dependency bump, drive one journey
-per kind of call: guest onboarding + upgrade (`claimUsername`), a card open and a save
-(`suggestQuickAnswers`, `saveQuestionAnswers`), Trio ideas (`generate*`), Delete Account as the
-account (last; the guest delete only when `deleteOwnAccountData` itself changed). Proved this way on
-2026-11-12 (run `2026-11-12-004718-1aa9`).
+For shared modules, follow the calls that actually use them: `aiProviderProxy.js` → card and Trio AI;
+`aiUsageLimit.js` → AI and list-share quotas; `appCheckReplay.js` → the callables that consume a token;
+`questionListShares.js` → app sharing and browser fallback; `shareRoutes.js` / `listSharePage.js` →
+in-app link and web results. For shared dependencies, sample Auth/upgrade, first save, a two-account
+share, Trio ideas and account deletion last; name any untested caller rather than marking it passed.
 
-## Rules and app code
+## Rules, hosting and app code
 
-| Changed path | Journey |
+| Changed path or behavior | Journey |
 | --- | --- |
-| `firestore.rules` `users`, `usernames` | guest onboarding, profile (upgrade, edit, delete) |
-| `firestore.rules` `questions`, `userAnswers` | home feed, question card (save) |
-| `firestore.rules` `aiUsage*`, `aiConfig`, `users/*/aiQueries` | question card (open), Trio ideas |
-| `firestore.rules` `questionLists`, `questionListShares` | [question lists](./question-lists.md) (share receive: unreachable) |
-| `storage.rules` `answers/` | question card "Add image"; Delete Account |
-| `storage.rules` `profiles/` | profile photo (the picker runs out of process: drive it by coordinate, `../SKILL.md`) |
-| `TTB/Views/...` or `TTB/Models/...` | the feature file whose sub-features name that screen; when unsure, grep the view name in `features/` |
+| `firestore.rules`: `users`, `usernames`, notification devices | [Guest onboarding](./guest-onboarding.md), [sign-up/sign-in](./account-sign-in.md), [profile upgrade/edit/delete](./profile.md); separately verify notification registration on a safe test target |
+| `firestore.rules`: `questions`, `userAnswers`, `categories` | [Home/categories](./home-feed.md), [view by deep link](./deep-links.md), [save](./question-card.md), [edit and reopen](./answer-edit.md) |
+| `firestore.rules`: `questionLists`, `questionListShares`, recipients | [Own lists](./question-lists.md) and [two-account sharing](./list-share-receive.md), including Shared/Received and owner reply state |
+| `firestore.rules`: `aiUsage*`, `aiConfig`, `users/*/aiQueries` | [Question card suggestions](./question-card.md), [Trio ideas](./trio-composer.md); quota boundary is a separate case |
+| `firestore.rules`: `contentReleases`, `badges` | Content release detail and Profile badge display with seeded, non-production data; source-only here |
+| `storage.rules`: `answers/`, `profiles/` | [Answer image save/edit/remove](./answer-edit.md), [profile photo and account deletion](./profile.md) |
+| `firebase.json`, `Website/.well-known/apple-app-site-association`, `TTB/TTB.entitlements`, link router/presentation | [Deep links](./deep-links.md) for `triq.web.app` (canonical) and supported legacy routes; verify fallback in browser separately from the signed-device Universal Link path. The 2026-12-02 device recipe still uses historical host examples |
+| Auth, profile or `EmailChangeStore.swift` | [Account and guest sign-out/sign-in](./account-sign-in.md), [profile upgrade](./profile.md); check old email before verification and new email/username after verification (source-only) |
+| `OnboardingFlowView.swift`, `OnboardingStep.swift`, `AppDeepLinkRouter.swift` | First-run [onboarding](./guest-onboarding.md), including holding a list invite until onboarding ends, then the [receive path](./list-share-receive.md) |
+| `TTB/Analytics/`, `TTB/Views/Analytics/`, `AnalyticsSettingsSectionView.swift` | First-run consent and Profile toggle; no telemetry before opt-in or after opt-out, checked with a spy/no-network test setup (source-only) |
+| Answer card, `AnswerDraftStore.swift`, image services | [First save](./question-card.md) and [edit/relaunch/delete image](./answer-edit.md); check loaded existing answers as well as a fresh card |
+| `SharedQuestionListViews.swift`, `QuestionListShareService.swift`, list stores | [Own lists](./question-lists.md), [share/accept/reply](./list-share-receive.md), link lifecycle and the immediate reply action after accepting |
 
-A journey with **no feature file**: drive it anyway from the screens, then add the feature file in
-the same PR as the run's notes, or record the gap in `STATUS.md` (global rule, "Verify it yourself").
+If a changed feature has no recipe, record it as not covered and name the affected user journey.
+This map is a selector for tests, not authority to change `STATUS.md`, operate on a live target, or deploy.
