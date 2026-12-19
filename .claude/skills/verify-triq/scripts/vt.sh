@@ -8,11 +8,12 @@
 #   build                                 Scripts/xcb.sh build against that device, copy TTB.app
 #   hold                                  optional: take the machine-wide xcb lock for the drive (see below)
 #   install                               install the copied .app on the device
-#   launch                                launch the app with NO launch arguments
+#   launch                                launch the validated staging app with no launch arguments
+#   openurl URL                           open an in-app ttbp://q/ or ttbp://l/ route only
 #   doctor                                read-only: is this run worth driving?
 #   ui                                    compact tree: type | label | id | value | frame
 #   tap [--once] AXE-TAP-ARGS...          axe tap (physical style); waits up to 8 s for a change, then taps
-#                                         once more unless --once (use --once on taps that write live)
+#                                         once more unless --once (use --once on writes)
 #   shot NAME                             screenshot -> evidence/NN-NAME.png
 #   tree NAME                             accessibility tree -> evidence/NN-NAME.json
 #   revive                                boot the device if needed, end the app, launch it again
@@ -41,6 +42,7 @@ set -euo pipefail
 
 LOCK_DIR="${VT_LOCK_DIR:-/tmp/verify-triq.lock}"
 REPO_ROOT="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
+cd "$REPO_ROOT"
 SLIM_SIM="$REPO_ROOT/Scripts/slim-sim.sh"
 SLIM_PROFILE="$REPO_ROOT/Scripts/simslim-profile.json"
 LOCK_TIMEOUT="${VT_LOCK_TIMEOUT:-3600}"
@@ -48,13 +50,18 @@ STALE_MINUTES="${VT_STALE_MINUTES:-45}"
 # Owner decision 2026-10-15: verify runs default to the newest iOS on this Mac (27.0).
 DEFAULT_OS="${VT_OS:-27.0}"
 DEFAULT_DEVICE="${VT_DEVICE:-iPhone 12}"
-BUNDLE_ID="app.berke.can.kizildemir.ttb"
+BUNDLE_ID="app.berke.can.kizildemir.ttb.staging"
+PRODUCTION_BUNDLE_ID="app.berke.can.kizildemir.ttb"
+STAGING_PROJECT="triq-staging-20261217"
+STAGING_GUARD="$REPO_ROOT/.claude/skills/verify-triq/scripts/check-staging-bundle.py"
+STAGING_REFERENCE="$HOME/.config/verify-triq/GoogleService-Info-Staging.plist"
 APP_NAME="TTB.app"
 EVIDENCE_ROOT="$HOME/verify-evidence/triq"
 DEVICE_PREFIX="verify-triq-"
 XCB_LOCK_DIR="${XCB_CACHE_ROOT:-$HOME/Library/Caches/xcb}/build.lock"
 HOLD_MAX="${VT_HOLD_MAX:-1800}"
-APP_CHECK_TOKEN_FILE="${VT_APP_CHECK_TOKEN_FILE:-$HOME/.config/verify-triq/appcheck-debug-token}"
+# Separate identity and secret from the legacy verifier. Do not honor its environment variable.
+APP_CHECK_TOKEN_FILE="$HOME/.config/verify-triq/appcheck-staging-debug-token"
 
 fail() { printf 'vt: error: %s\n' "$*" >&2; exit 1; }
 say() { printf 'vt: %s\n' "$*"; }
@@ -63,8 +70,49 @@ state() { cat "$LOCK_DIR/$1" 2>/dev/null || true; }
 need_run() {
   [[ -d "$LOCK_DIR" ]] || fail "no run in progress (run: vt.sh start)"
   [[ -n "$(state udid)" ]] || fail "lock exists but holds no device; run vt.sh cleanup"
+  [[ "$(state backend)" == "$STAGING_PROJECT" && "$(state repo_root)" == "$REPO_ROOT" ]] \
+    || fail "run is not a staging run from this checkout; clean it up in its owning checkout first"
   touch "$LOCK_DIR/heartbeat"
 }
+
+require_staging_checkout() {
+  # The legacy bootstrap loads its bundled production configuration. Never build/run it here.
+  [[ -s "$REPO_ROOT/TTB/App/FirebaseEnvironment.swift" && \
+     -s "$REPO_ROOT/TTB/GoogleService-Info-Staging.plist" ]] \
+    && grep -Fq 'FirebaseConfigurator.configureDefaultApp(' "$REPO_ROOT/TTB/App/TTBApp.swift" \
+    || fail "this checkout lacks the TriQ staging bootstrap; no production fallback"
+  [[ -s "$STAGING_REFERENCE" ]] \
+    || fail "save the trusted staging Firebase config at $STAGING_REFERENCE first"
+}
+
+check_staging_bundle() {
+  /usr/bin/python3 "$STAGING_GUARD" "$1" "$STAGING_REFERENCE" \
+    || fail "staging bundle check failed; do not install or launch"
+}
+
+require_no_production_install() {
+  # Even a validated staging install is insufficient if AXe or a URL could reach production.
+  if xcrun simctl get_app_container "$(state udid)" "$PRODUCTION_BUNDLE_ID" app >/dev/null 2>&1; then
+    fail "production app is installed on this device; use a fresh staging run"
+  fi
+}
+
+require_installed_staging() {
+  require_staging_checkout
+  require_no_production_install
+  local udid app
+  udid="$(state udid)"
+  app="$(xcrun simctl get_app_container "$udid" "$BUNDLE_ID" app)" \
+    || fail "staging app is not installed on this run's device (run: vt.sh install)"
+  check_staging_bundle "$app"
+}
+
+# Simulator can forward prefixed caller variables into the launched app. Keep this launch clean.
+simctl_start_app() (
+  local key
+  for key in ${!SIMCTL_CHILD_@}; do unset "$key"; done
+  xcrun simctl "$@"
+)
 
 device_state() {
   xcrun simctl list devices -j | /usr/bin/python3 -c '
@@ -149,6 +197,7 @@ cmd_start() {
   done
   [[ "$lang" == en || "$lang" == tr ]] || fail "--lang takes en or tr"
   [[ "$os" =~ ^[0-9]+\.[0-9]+$ ]] || fail "--os takes a version like 27.0 or 26.5"
+  require_staging_checkout
   local runtime_id="com.apple.CoreSimulator.SimRuntime.iOS-${os/./-}" runtimes
   # Read into a variable first: `simctl | grep -q` under pipefail can fail when grep exits early.
   runtimes="$(xcrun simctl list runtimes)" || fail "simctl list runtimes failed"
@@ -165,6 +214,8 @@ cmd_start() {
   name="$DEVICE_PREFIX$run_id"
   mkdir -p "$evidence"
   echo "$run_id" > "$LOCK_DIR/run_id"
+  printf "%s\n" "$STAGING_PROJECT" > "$LOCK_DIR/backend"
+  printf "%s\n" "$REPO_ROOT" > "$LOCK_DIR/repo_root"
   echo "$evidence" > "$LOCK_DIR/evidence"
   echo "$name" > "$LOCK_DIR/device_name"
   echo "$lang" > "$LOCK_DIR/lang"
@@ -202,6 +253,7 @@ cmd_start() {
   simslim verify "$udid" --profile "$SLIM_PROFILE" >/dev/null 2>&1 || { slim=drift; say "WARN the clone does not match $SLIM_PROFILE (simslim verify $udid)"; }
   {
     echo "run_id=$run_id"; echo "udid=$udid"; echo "device=$device"; echo "os=$os"; echo "lang=$lang"
+    echo "firebase_project=$STAGING_PROJECT"
     echo "slim=$slim profile=$(tr -d ' \n' < "$SLIM_PROFILE")"
     echo "git_rev=$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
     echo "started=$(date '+%Y-%m-%d %H:%M:%S')"
@@ -214,6 +266,7 @@ cmd_start() {
 
 cmd_build() {
   need_run
+  require_staging_checkout
   [[ -f TTB/Secrets.xcconfig ]] \
     || fail "no TTB/Secrets.xcconfig in this checkout: cp TTB/Secrets.xcconfig.template TTB/Secrets.xcconfig (never commit it)"
   local name log out app
@@ -221,7 +274,8 @@ cmd_build() {
   out="$LOCK_DIR/build.out"
   # The build can wait up to an hour for the machine-wide build lock; keep our verify
   # lock fresh meanwhile so no other run declares it stale.
-  ( while [[ -d "$LOCK_DIR" ]]; do touch "$LOCK_DIR/heartbeat" 2>/dev/null; sleep 60; done ) &
+  ( while [[ -d "$LOCK_DIR" ]]; do touch "$LOCK_DIR/heartbeat" 2>/dev/null; sleep 60; done ) \
+    </dev/null >/dev/null 2>&1 &
   local beat=$! status=0
   # A killed parent must not leave the heartbeat loop running.
   trap 'kill "$beat" 2>/dev/null' EXIT
@@ -230,7 +284,7 @@ cmd_build() {
   # Build against this run's own device, so the build never names a shared simulator.
   set +e
   # xcb finds XCB_SIMULATOR by name only on the XCB_OS runtime, so pass the run's OS.
-  XCB_SIMULATOR="$name" XCB_OS="$(state os)" Scripts/xcb.sh build 2>&1 | tee "$out"
+  XCB_SIMULATOR="$name" XCB_OS="$(state os)" Scripts/xcb.sh build --configuration Debug 2>&1 | tee "$out"
   status="${PIPESTATUS[0]}"
   set -e
   { kill "$beat"; wait "$beat"; } 2>/dev/null || true
@@ -243,6 +297,7 @@ cmd_build() {
   [[ -d "$app" ]] || fail "no $APP_NAME next to the path xcb printed"
   rm -rf "$LOCK_DIR/app"; mkdir -p "$LOCK_DIR/app"
   cp -R "$app" "$LOCK_DIR/app/"
+  check_staging_bundle "$LOCK_DIR/app/$APP_NAME"
   # DerivedData is shared by every worktree. A build that started after ours could have
   # replaced the .app before the copy; its log would be newer than ours.
   if [[ -n "$(find "$(dirname "$log")" -name '*.log' -newer "$log" 2>/dev/null)" ]]; then
@@ -302,31 +357,31 @@ boot_if_needed() {
 
 cmd_install() {
   need_run
+  require_staging_checkout
   local app="$LOCK_DIR/app/$APP_NAME"
   [[ -d "$app" ]] || fail "no copied app (run vt.sh build)"
+  check_staging_bundle "$app"
   # Check first: an app launched without the token stores a random one in its place.
-  [[ -s "$APP_CHECK_TOKEN_FILE" ]] \
-    || fail "no App Check debug token at $APP_CHECK_TOKEN_FILE (see SKILL.md, Live Firebase)"
+  [[ -s "$APP_CHECK_TOKEN_FILE" && -f "$APP_CHECK_TOKEN_FILE" && ! -L "$APP_CHECK_TOKEN_FILE" ]] \
+    || fail "no staging App Check debug token at $APP_CHECK_TOKEN_FILE (see SKILL.md)"
+  require_no_production_install
   boot_if_needed
   xcrun simctl install "$(state udid)" "$app" || fail "simctl install failed"
-  say "installed $APP_NAME"
+  require_installed_staging
+  say "installed and validated $APP_NAME"
   set_app_check_token
 }
 
-# Firestore enforces App Check. A Debug build uses the App Check debug provider, which makes a
-# random token per install unless one is stored; Firebase rejects a token nobody registered, so
-# every read and write fails with "Missing or insufficient permissions" (seen 2026-10-15).
-# The owner registered one fixed debug token in the Firebase console (2026-10-15). It lives
-# outside the repo; never commit it or print it. AppCheckCore reads it from the app's
-# standard defaults under GACAppCheckDebugToken, so it must be there before the first launch.
+# Store only the independently registered staging App Check token before first launch.
+# Firebase trusts the token only in the project where it was registered. Never print it.
 set_app_check_token() {
-  [[ -s "$APP_CHECK_TOKEN_FILE" ]] \
-    || fail "no App Check debug token at $APP_CHECK_TOKEN_FILE (see SKILL.md, Live Firebase)"
+  [[ -s "$APP_CHECK_TOKEN_FILE" && -f "$APP_CHECK_TOKEN_FILE" && ! -L "$APP_CHECK_TOKEN_FILE" ]] \
+    || fail "no staging App Check debug token at $APP_CHECK_TOKEN_FILE (see SKILL.md)"
   local udid container; udid="$(state udid)"
   container="$(xcrun simctl get_app_container "$udid" "$BUNDLE_ID" data)" || fail "no data container for $BUNDLE_ID"
   xcrun simctl spawn "$udid" defaults write "$container/Library/Preferences/$BUNDLE_ID" \
     GACAppCheckDebugToken "$(cat "$APP_CHECK_TOKEN_FILE")" || fail "could not store the App Check debug token"
-  say "App Check debug token stored in the app's defaults"
+  say "staging App Check debug token stored in the app defaults"
 }
 
 app_check_token_ok() {
@@ -340,8 +395,19 @@ app_check_token_ok() {
 cmd_launch() {
   need_run
   # No launch arguments, ever: no -ui-test-* harness flag (TTB/App/UITestLaunchOptions.swift).
-  xcrun simctl launch "$(state udid)" "$BUNDLE_ID" || fail "simctl launch failed (installed? run vt.sh doctor)"
+  require_installed_staging
+  simctl_start_app launch "$(state udid)" "$BUNDLE_ID" || fail "simctl launch failed (run vt.sh doctor)"
   wait_for_tree
+}
+
+cmd_openurl() {
+  [[ "$#" -eq 1 && "$1" =~ ^ttbp://(q|l)/[A-Za-z0-9_-]+$ ]] \
+    || fail "expected one in-app ttbp://q/ or ttbp://l/ URL; web URLs are not allowed"
+  need_run
+  require_installed_staging
+  local udid
+  udid="$(state udid)"
+  simctl_start_app openurl "$udid" "$1" || fail "could not open the in-app staging route"
 }
 
 # Ready means usable: axe returns a tree with the app's labelled elements.
@@ -369,7 +435,8 @@ app_cpu_stays_high() {
 }
 
 cmd_doctor() {
-  [[ -d "$LOCK_DIR" ]] || fail "no run in progress"
+  need_run
+  require_installed_staging
   local udid ok=0 dstate; udid="$(state udid)"; dstate="$(device_state "$udid")"
   printf 'owner:   %s\n' "$(state owner)"
   printf 'device:  %s %s state=%s\n' "$(state device_name)" "$udid" "$dstate"
@@ -426,14 +493,9 @@ cmd_doctor() {
   elif [[ "${count:-0}" -eq 0 ]]; then
     echo "WARN empty accessibility tree: call xcodebuildmcp open_sim, then retry"
   fi
-  local copied="$LOCK_DIR/app/$APP_NAME"
-  if [[ -f "$copied/GoogleService-Info.plist" ]]; then
-    echo "live:    the app talks to live Firebase (ttbp-9d652); drive only what the feature file's live-data class allows"
-  elif [[ -d "$copied" ]]; then
-    echo "WARN the copied app has no GoogleService-Info.plist: Firebase cannot start; this is not the real app"
-  fi
+  printf 'backend: %s (installed staging app)\n' "$STAGING_PROJECT"
   if app_check_token_ok; then
-    echo "appcheck: the app holds the registered debug token"
+    echo "appcheck: the app holds the registered staging debug token"
   else
     echo "FAIL the app does not hold the registered App Check debug token: Firestore will refuse every read; run vt.sh install again"
     ok=1
@@ -452,11 +514,12 @@ cmd_doctor() {
 
 cmd_revive() {
   need_run
+  require_installed_staging
   boot_if_needed
   if xcrun simctl get_app_container "$(state udid)" "$BUNDLE_ID" >/dev/null 2>&1; then
     # A hung app (main thread in a layout loop, seen 2026-10-21) makes simctl launch wait forever.
     xcrun simctl terminate "$(state udid)" "$BUNDLE_ID" 2>/dev/null || true
-    xcrun simctl launch "$(state udid)" "$BUNDLE_ID" || fail "simctl launch failed"
+    simctl_start_app launch "$(state udid)" "$BUNDLE_ID" || fail "simctl launch failed"
     wait_for_tree
     say "app relaunched; its data on the device is kept"
   else
@@ -514,7 +577,11 @@ cmd_tap() {
   local once=0
   if [[ "${1:-}" == --once ]]; then once=1; shift; fi
   [[ $# -gt 0 ]] || fail "tap needs axe selector args, e.g. --id onboarding-continue-button"
-  local udid before
+  local udid before arg
+  for arg in "$@"; do
+    [[ "$arg" != --udid && "$arg" != --udid=* && "$arg" != -u && "$arg" != -u=* ]] || fail "tap uses this run's device; do not pass --udid"
+  done
+  require_installed_staging
   udid="$(state udid)"
   before="$(tree_hash)"
   axe tap "$@" --tap-style physical --wait-timeout 10 --udid "$udid" >/dev/null || fail "axe tap $* found no element"
@@ -553,7 +620,7 @@ cmd_cleanup() {
 cmd_status() {
   [[ -d "$LOCK_DIR" ]] || { say "no run in progress"; return 0; }
   local f
-  for f in owner run_id udid device_name os lang evidence; do printf '%-12s %s\n' "$f" "$(state "$f")"; done
+  for f in owner run_id udid device_name os lang evidence backend; do printf '%-12s %s\n' "$f" "$(state "$f")"; done
   if [[ -f "$LOCK_DIR/hold_pid" ]]; then
     printf '%-12s %s (PID %s)\n' hold "$(hold_alive && echo alive || echo NOT-RUNNING)" "$(state hold_pid)"
   else
@@ -568,6 +635,7 @@ case "$sub" in
   hold) cmd_hold ;;
   install) cmd_install ;;
   launch) cmd_launch ;;
+  openurl) cmd_openurl "$@" ;;
   doctor) cmd_doctor ;;
   ui) cmd_ui ;;
   tap) cmd_tap "$@" ;;
