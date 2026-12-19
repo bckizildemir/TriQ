@@ -11,7 +11,8 @@ evidence from current gaps. A source match is not evidence that a journey passed
 
 | Changed function | Journey | Account kinds |
 | --- | --- | --- |
-| `claimUsername`, `releaseUsername` | [Profile upgrade](./profile.md) and [sign-up/name validation](./account-sign-in.md) | guest → account; new account |
+| `claimUsername` | [Profile upgrade](./profile.md) and [sign-up/name validation](./account-sign-in.md) | guest → account; new account |
+| `releaseUsername` | [Username rollback](#username-rollback): failed sign-up and failed guest link, not the happy path | new account; guest → account |
 | `resolveUsername` | [Sign in by username](./account-sign-in.md), including an unknown name; email sign-in bypasses the lookup | account |
 | `deleteOwnAccountData`, `purgeOwnAnswersForAccountDeletion` | [Delete Account](./profile.md); close last using disposable accounts | guest and account |
 | `saveQuestionAnswers` | [First save](./question-card.md), [edit/reopen](./answer-edit.md), and [recipient answers](./list-share-receive.md) where applicable | guest and account |
@@ -31,6 +32,25 @@ For shared modules, follow the calls that actually use them: `aiProviderProxy.js
 `questionListShares.js` → app sharing and browser fallback; `shareRoutes.js` / `listSharePage.js` →
 in-app link and web results. For shared dependencies, sample Auth/upgrade, first save, a two-account
 share, Trio ideas and account deletion last; name any untested caller rather than marking it passed.
+
+## Username rollback
+
+Use disposable accounts in an isolated test target, or the existing dependency fakes for targeted
+rollback checks. In `AuthModel.swift`, sign-up and guest-link failures have different end states:
+
+- **Failed sign-up:** simulate the first username claim committing but its response being lost. Check
+  that the flow releases the claim while the new Auth user can still authenticate, then deletes that
+  user and returns to sign-in with the error. Confirm the test username can be claimed on retry and
+  cleanup does not create a stub profile.
+- **Failed guest upgrade:** simulate a lost first claim response or a failed credential link after a
+  claim. Check that the temporary claim is released, the same anonymous user remains signed in, and
+  the previous profile (username, email and anonymous status) is restored without losing guest data.
+- **Boundary:** after a successful link, a later token refresh or finalization failure must not release
+  the permanent account's name. Repeat a simulated release to check that cleanup is idempotent.
+
+Source anchors: `TTB/Models/AuthModel.swift`, `functions/usernameRegistry.js`. Existing focused checks:
+`Tests/AuthModelTests.swift` for client ordering and `functions/usernameRegistry.test.js` for registry
+state. A sandbox test is not a fresh end-to-end result; no production rollback is part of this recipe.
 
 ## Rules, hosting and app code
 
