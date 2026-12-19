@@ -14,6 +14,11 @@
 #      check. The guard only proves it still runs and still finds the `Question` model definition.
 #   3. Test file names (.claude/rules/testing.md): a file under Tests/ or TTBUITests/ that holds an XCTestCase or a
 #      @Test must be named *Tests.swift, and a *Tests.swift file must hold one (Tests/Support/ is exempt).
+#   4. Firebase environments (docs/adr/0014): Debug builds and every test talk to staging, never to production.
+#      The production plist names ttbp-9d652; the staging plist names another project and the .staging bundle;
+#      no plain GoogleService-Info.plist exists (a bare FirebaseApp.configure() would read it); no Swift file
+#      calls FirebaseApp.configure() outside TTB/App/FirebaseEnvironment.swift; .firebaserc has no "default"
+#      alias, so every deploy names --project. A staging plist still on the placeholder is a NOTE, not a failure.
 set -u
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -76,6 +81,46 @@ if [ -n "$bad" ]; then
   status=1
 else
   echo "guard ok 3: test files are named *Tests.swift"
+fi
+
+# 4. Firebase environments.
+prod_id=ttbp-9d652
+plist_value() { # plist_value <file> <key>: the <string> right after <key>, or nothing
+  sed -n "/<key>$2<\/key>/{n;s/.*<string>\(.*\)<\/string>.*/\1/p;}" "$1" 2>/dev/null | head -1
+}
+bad=""
+[ -e TTB/GoogleService-Info.plist ] && bad="$bad
+  TTB/GoogleService-Info.plist exists: a bare FirebaseApp.configure() would load it"
+if [ "$(plist_value TTB/GoogleService-Info-Production.plist PROJECT_ID)" != "$prod_id" ]; then
+  bad="$bad
+  TTB/GoogleService-Info-Production.plist does not name $prod_id"
+fi
+staging_id=$(plist_value TTB/GoogleService-Info-Staging.plist PROJECT_ID)
+case "$staging_id" in
+  "") bad="$bad
+  TTB/GoogleService-Info-Staging.plist is missing or has no PROJECT_ID" ;;
+  "$prod_id") bad="$bad
+  TTB/GoogleService-Info-Staging.plist names the production project $prod_id" ;;
+esac
+case "$(plist_value TTB/GoogleService-Info-Staging.plist BUNDLE_ID)" in
+  *.staging) ;;
+  *) bad="$bad
+  TTB/GoogleService-Info-Staging.plist is not for the .staging bundle id" ;;
+esac
+calls=$(grep -rnE 'FirebaseApp\.configure\(' TTB --include='*.swift' | grep -v '^TTB/App/FirebaseEnvironment\.swift:' \
+  | grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' || true)
+[ -n "$calls" ] && bad="$bad
+  FirebaseApp.configure() outside TTB/App/FirebaseEnvironment.swift (use FirebaseConfigurator):
+$(echo "$calls" | sed 's/^/    /')"
+grep -qE '"default"[[:space:]]*:' .firebaserc && bad="$bad
+  .firebaserc has a \"default\" alias: every deploy must name --project prod or --project staging"
+if [ -n "$bad" ]; then
+  echo "guard FAIL 4 (Firebase environments, docs/adr/0014):$bad"
+  status=1
+else
+  echo "guard ok 4: Debug and tests stay off production (staging project: $staging_id)"
+  [ "$staging_id" = "triq-staging-placeholder" ] \
+    && echo "guard NOTE 4: the staging plist is still the placeholder; replace it with the console's plist"
 fi
 
 [ "$status" -eq 0 ] && echo "guard: all checks pass" || echo "guard: FAILED"

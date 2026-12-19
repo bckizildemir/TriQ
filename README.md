@@ -25,7 +25,7 @@ Pick the `TTB` scheme and an iOS simulator, then run.
 
 ### Use your own Firebase project
 
-`TTB/GoogleService-Info.plist` points at the maintainer's Firebase project. Its API key is a client identifier restricted to this app's bundle ID, not a secret. For a fork, create your own Firebase project, replace the plist, and deploy the rules and functions:
+`TTB/GoogleService-Info-Production.plist` points at the maintainer's Firebase project, and Debug builds use `TTB/GoogleService-Info-Staging.plist` (see `docs/adr/0014`). Its API key is a client identifier restricted to this app's bundle ID, not a secret. For a fork, create your own Firebase project, replace the plist, and deploy the rules and functions:
 
 ```bash
 firebase use --add

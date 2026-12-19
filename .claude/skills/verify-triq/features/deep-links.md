@@ -21,7 +21,7 @@ code needs a second account: see [List share receive](./list-share-receive.md).
   "Question", `Loading...` first, then "Question not found" and "This question may have been removed or is no longer
   published." with a "Close" button (`SharedQuestionSheetView.swift:24-44`; no identifiers: read the labels).
   `getShareableQuestion` (`QuestionService.swift:48`) throws for a missing or not-approved question.
-- `link-question-cold` after `xcrun simctl terminate <UDID> app.berke.can.kizildemir.ttb` the same `openurl` starts
+- `link-question-cold` after `xcrun simctl terminate <UDID> app.berke.can.kizildemir.ttb.staging` the same `openurl` starts
   the app and shows the cover over Home (`.onOpenURL`, `AppRootBehaviourModifier.swift:174`). The presenter retries 20
   × 250 ms and then drops the link if the app is active (`:119-135`): a slow start may show nothing (expected,
   unproved).
@@ -70,7 +70,7 @@ Preconditions: [Guest onboarding](./guest-onboarding.md) done; Home on screen wi
   cover for `<id2>` (the latest wins), not the not-found sheet. Close it with `question-card-fullscreen-close`.
 - Not found: `xcrun simctl openurl <UDID> 'ttbp://q/nosuchquestion000'`. Expect "Question not found" (read `vt ui |
   awk '/Question not found/{f=1} f'`). `vt shot link-q-notfound`. `vt tap --label Close --element-type Button`.
-- Cold: `xcrun simctl terminate <UDID> app.berke.can.kizildemir.ttb`, then `openurl` `ttbp://q/<id1>`. Wait up to 10
+- Cold: `xcrun simctl terminate <UDID> app.berke.can.kizildemir.ttb.staging`, then `openurl` `ttbp://q/<id1>`. Wait up to 10
   s, then `vt ui`. Expect `question-card-fullscreen-root`; close it. Expect Home under it (the session survives).
 - Web form: `xcrun simctl openurl <UDID> 'https://ttbp-9d652.web.app/q/<id1>'`. Expect either the cover (app opened)
   or Safari: say which in `run.txt`. If Safari: `vt shot link-q-web-safari`, `vt launch`.

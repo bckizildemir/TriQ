@@ -48,7 +48,7 @@ STALE_MINUTES="${VT_STALE_MINUTES:-45}"
 # Owner decision 2026-10-15: verify runs default to the newest iOS on this Mac (27.0).
 DEFAULT_OS="${VT_OS:-27.0}"
 DEFAULT_DEVICE="${VT_DEVICE:-iPhone 12}"
-BUNDLE_ID="app.berke.can.kizildemir.ttb"
+BUNDLE_ID="app.berke.can.kizildemir.ttb.staging" # Debug builds talk to staging (docs/adr/0014)
 APP_NAME="TTB.app"
 EVIDENCE_ROOT="$HOME/verify-evidence/triq"
 DEVICE_PREFIX="verify-triq-"

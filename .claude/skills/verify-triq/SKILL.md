@@ -41,8 +41,19 @@ allow rule matches that path, and a worktree session refuses a command name held
 
 ## Live Firebase (read before you drive)
 
-`TTB/GoogleService-Info.plist` is tracked in git (project `ttbp-9d652`), so **every** build talks
-to the real backend. There is no offline mode. Every feature file carries one live-data class:
+**Staging, not production (owner, 2026-12-18; docs/adr/0014).** A Debug build loads
+`TTB/GoogleService-Info-Staging.plist` and talks to the staging project; its bundle id is
+`app.berke.can.kizildemir.ttb.staging` and its name on the home screen is "TriQ Staging". The production
+plist is not even in a Debug bundle, and a Debug launch that would load `ttbp-9d652` stops at launch. No run
+writes to production or makes an AI call there. "Live" below means the staging project; the standing yeses
+below cover staging. Staging functions run `AI_PROVIDER=fake` (`functions/.env.staging`): AI answers are
+fixed test text, no key and no quota. `Scripts/seed_questions/reset_staging.js` resets staging.
+Until the owner replaces the placeholder staging plist, a real launch stops with "still the placeholder":
+that run is BLOCKED, not FAIL. Universal links on `triq.web.app` open the production app, not the staging
+one, until the staging host step of docs/adr/0014 is done: `deep-links.md` journeys that use a web link are
+BLOCKED until then; `ttbp://` links still work.
+
+Every feature file carries one live-data class:
 
 | Class | Meaning | Before the drive |
 | --- | --- | --- |
@@ -137,7 +148,7 @@ read and write. The owner registered one fixed debug token (`verify-triq`) in th
 .claude/skills/verify-triq/scripts/vt.sh start                       # verify lock, fresh device, English; add --lang tr for Turkish
 .claude/skills/verify-triq/scripts/vt.sh build                       # Scripts/xcb.sh build against this device; copies TTB.app
 .claude/skills/verify-triq/scripts/vt.sh install
-.claude/skills/verify-triq/scripts/vt.sh launch                      # prints "app.berke.can.kizildemir.ttb: <pid>"
+.claude/skills/verify-triq/scripts/vt.sh launch                      # prints "app.berke.can.kizildemir.ttb.staging: <pid>"
 .claude/skills/verify-triq/scripts/vt.sh doctor                      # must exit 0
 ```
 
