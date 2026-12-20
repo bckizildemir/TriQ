@@ -1,0 +1,7 @@
+# Files this model describes, one per line. Scripts/formal-skills.sh fails when one of them changed
+# since the sync commit in SKILL.md: re-read the change against the model, then move the sync commit.
+functions/aiUsageLimit.js
+functions/index.js
+functions/accountDeletion.js
+functions/appCheckReplay.js
+firestore.rules

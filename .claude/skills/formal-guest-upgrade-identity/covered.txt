@@ -1,0 +1,6 @@
+# Files this model describes, one per line. Scripts/formal-skills.sh fails when one of them changed
+# since the sync commit in SKILL.md: re-read the change against the model, then move the sync commit.
+TTB/Models/AuthModel.swift
+functions/usernameRegistry.js
+TTB/Views/Authentication/GuestUpgradeView.swift
+TTB/Views/Authentication/RegistrationView.swift

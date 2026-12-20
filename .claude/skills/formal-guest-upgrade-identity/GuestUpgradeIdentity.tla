@@ -60,7 +60,7 @@ Reclaimable ==
   \/ owner = "g" /\ gAcct \in {"anonymous", "abandoned"} /\ up = "idle"
 
 ---------------------------------------------------------------------------
-\* linkAnonymousAccount (AuthModel.swift:328), from GuestUpgradeView "Create account".
+\* linkAnonymousAccount (AuthModel.swift:331), from GuestUpgradeView "Create account".
 
 \* :348 profileSnapshot (try: a failed read ends the call before any claim), then the first claimUsername(isAnonymous: true).
 \* Its success and failure are separate steps below; the tap itself only reads the profile.
@@ -152,7 +152,7 @@ ReleaseFails ==
   /\ UNCHANGED <<oHeld, device, gAcct, sAcct, owner, gName, sName, prev, su>>
 
 ---------------------------------------------------------------------------
-\* signUp (AuthModel.swift:247), from the sign-in screen when nobody is signed in.
+\* signUp (AuthModel.swift:242), from the sign-in screen when nobody is signed in.
 
 \* :275 createUser: a new permanent uid, signed in on the device.
 SignUpCreatesUser ==

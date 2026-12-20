@@ -70,3 +70,7 @@ Residual (not modelled as a break): a Guest killed between claim and link keeps 
 until someone reclaims it or the Guest tries again.
 
 `replay-server.mjs` runs each path through the real `claimUsername` / `releaseUsername` and prints HOLDS.
+
+## Coverage record
+
+Sync commit: `75ae1f2385a360b86b9a1f9c65d7545892a20839` (2026-12-20; re-read #173, #183, #268 and #269 against the model: `AuthModel` lost the badge backfill before sign-in completes, `resolveUsername` reads the current Auth email for username sign-in, the views gained analytics; `linkAnonymousAccount`, `signUp`, `claimUsername` and `releaseUsername` are unchanged, so the model still describes the code). The covered files are listed in `covered.txt`. Move the sync commit only after you re-read every change to them since it.
