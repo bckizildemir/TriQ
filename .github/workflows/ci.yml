@@ -298,7 +298,18 @@ jobs:
 
       # formal.sh only checks the saved cfgs; it stays green when the code moves away from a model.
       # Each skill's run.sh reads flags from the code and replays the real code (node, functions deps).
-      # The two check.sh skills need the /statechart tool, which CI lacks: they are listed as skipped.
+      # The two check.sh skills (guest upgrade, list sharing) need the /statechart tool from pstack
+      # (cursor/plugins, MIT, by Lauren Tan). It is pinned to one commit: move the pin only in a PR that
+      # shows every check.sh result unchanged. Node 22.18+ runs it; TLA2TOOLS points it at the cached jar.
+      - name: Check out the /statechart tool (pinned)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: cursor/plugins
+          ref: 6e5454d3122958dd6a90e7299668a37cf2440ec3
+          path: .formal-tools/cursor-plugins
+          sparse-checkout: pstack/skills/statechart
+          persist-credentials: false
+
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
@@ -310,4 +321,6 @@ jobs:
         run: npm ci
 
       - name: Check each formal model against the code
+        env:
+          STATECHART: ${{ github.workspace }}/.formal-tools/cursor-plugins/pstack/skills/statechart/scripts/statechart
         run: Scripts/formal-skills.sh

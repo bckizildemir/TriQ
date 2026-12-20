@@ -9,7 +9,7 @@
 # is the gate (0 = the known result).
 #
 # A skill with only a check.sh needs the /statechart tool (STATECHART=<its script>). Without it the
-# skill is listed as skipped, not failed: CI has no copy of that tool.
+# skill is listed as skipped, not failed. CI checks out a pinned copy of the tool and sets STATECHART.
 #
 # A check that says the covered code changed since the model's sync commit is reported as a
 # warning (a GitHub annotation in CI), not a failure: re-reading the model is a person's or an
