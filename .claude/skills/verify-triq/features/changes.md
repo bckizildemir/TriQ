@@ -1,6 +1,7 @@
 # Change map: affected verification journeys
 
-Reviewed from main at `85d1727` on 2026-12-19. Find changed code below, then verify the union of the
+Reviewed from main at `85d1727` on 2026-12-19; rechecked on 2026-12-20 at `8ebb9f8` (no app, rules or
+function source changed in between; every `functions/index.js` export and every path named here exists). Find changed code below, then verify the union of the
 affected journeys on an isolated target. [The feature index](./README.md) separates historical
 evidence from current gaps. A source match is not evidence that a journey passed.
 
@@ -30,7 +31,10 @@ evidence from current gaps. A source match is not evidence that a journey passed
 For shared modules, follow the calls that actually use them: `aiProviderProxy.js` → card and Trio AI;
 `aiUsageLimit.js` → AI and list-share quotas; `appCheckReplay.js` → the callables that consume a token;
 `questionListShares.js` → app sharing and browser fallback; `shareRoutes.js` / `listSharePage.js` →
-in-app link and web results. For shared dependencies, sample Auth/upgrade, first save, a two-account
+in-app link and web results. `accountDeletion.js` → Delete Account; `questionMutations.js` → answer save;
+`questionLists.js` → own lists; `pexelsImageSuggestions.js` → Find Image; `contentRelease*.js` → the
+admin-only release entry points; `firestoreIds.js` → id checks in the callables that take a document id
+(sample one save, one list and one share). For shared dependencies, sample Auth/upgrade, first save, a two-account
 share, Trio ideas and account deletion last; name any untested caller rather than marking it passed.
 
 ## Username rollback

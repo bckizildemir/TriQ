@@ -80,6 +80,9 @@ jobs:
               - 'Scripts/check_coverage.sh'
               - 'Scripts/test_check_coverage.sh'
               - 'Scripts/coverage-floor.txt'
+              - '.claude/skills/verify-triq/**'
+              - 'Scripts/test_verify_triq_*.py'
+              - 'functions/index.js'
               - '.github/workflows/ci.yml'
             formal:
               # Code a formal model covers (each skill's covered.txt): Scripts/formal-skills.sh fails a
@@ -273,6 +276,13 @@ jobs:
 
       - name: Formal skill runner tests
         run: bash Scripts/test_formal-skills.sh
+
+      # verify-triq must never reach production: the staging bundle guard, the vt.sh entry points
+      # (fake simulator tools, no device) and the skill text are checked offline.
+      - name: verify-triq staging isolation tests
+        run: |
+          python3 -I Scripts/test_verify_triq_isolation.py
+          python3 -I Scripts/test_verify_triq_entrypoint.py
 
   formal:
     name: TLA+ models (TLC)

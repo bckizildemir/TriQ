@@ -5,10 +5,10 @@ Sign Up screen creates a new account and shows an error alert for each bad input
 Status: partly proved 2026-12-02 (run `2026-12-02-104235-5ff5`): sign-out (no confirmation), sign-in by username, wrong password, sign-up empty / bad email / mismatch / taken name, successful sign-up of a second account. Not driven: sign-in by email, reserved names, weak password, guest sign-out. The sign-in form's unknown-name alert is proved in [Guest
 onboarding](./guest-onboarding.md); the rest here is not.
 
-**Live-data class: writes live.** Sign-in by username calls `resolveUsername` (read-only, App Check) and then Firebase
+**Data class: writes staging.** Sign-in by username calls `resolveUsername` (read-only, App Check) and then Firebase
 Auth; sign-in by email is Auth only. Sign Up creates an Auth user and calls `claimUsername`; when the server refuses
 the name, the app deletes the new Auth user again (`AuthModel.swift:242-298`), so each refused Sign Up leaves a
-short-lived Auth user (`staging=` line each). Standing yes for live writes (`../SKILL.md`). The successful Sign Up is
+short-lived Auth user (`staging=` line each). Staging writes only (`../SKILL.md`, "Staging Firebase"). The successful Sign Up is
 driven in [List share receive](./list-share-receive.md), step 4 (account B); this file covers the error cases only.
 
 ## Sub-features

@@ -5,16 +5,16 @@ answers and saves them, or closes the card. All sub-features proved on 2026-10-2
 `2026-10-21-140704-1396`, iOS 27.0, English, as a guest). Re-driven 2026-11-12 (run
 `2026-11-12-180550-18bb`, iOS 27.0, English, as a guest): wand, Find Image, Save and Close, relaunch.
 
-**Live-data class:**
+**Data class:**
 
 - **Opening a card = AI call.** The card shows up to 5 quick answers; when the question has fewer
   than 5 stored ones, it calls the AI callable `suggestQuickAnswers` by itself, with no tap
-  (`QuestionCardExpandedView.loadQuickAnswerSuggestions`; seen in the log on 2026-10-21). The
-  standing yes for AI calls while the provider is free covers it (`../SKILL.md`).
+  (`QuestionCardExpandedView.loadQuickAnswerSuggestions`; seen in the log on 2026-10-21). It runs only
+  against the staging fake AI provider (`../SKILL.md`, "Staging Firebase").
 - **Wand = AI call** (`suggestAIAnswers`); **Find Image = live call** (`suggestAnswerImages`, Pexels
   photos); a saved suggested image calls `saveSuggestedAnswerImage` at save. The server log of the
-  2026-11-12 run shows each once with status 200. Standing yes covers them (see `../SKILL.md`).
-- **Save answers = writes live** (not AI): the callable `saveQuestionAnswers`
+  2026-11-12 run shows each once with status 200. They run only against staging fixtures (see `../SKILL.md`, "Staging Firebase").
+- **Save answers = writes staging** (not AI): the callable `saveQuestionAnswers`
   (`functions/questionMutations.js`). It updates `questions/<qid>` (`answerStats`,
   `totalRespondents`, `todayRespondents`, `todayDate`, `lastAnsweredAt`) and sets
   `questions/<qid>/userAnswers/<uid>`. For a permanent account whose save fills all three answers
@@ -26,7 +26,7 @@ answers and saves them, or closes the card. All sub-features proved on 2026-10-2
 - `card-open` a tap on a card opens `question-card-fullscreen-root` (a StaticText with the question as
   its label) as a full-screen cover.
 - `guest-banner` a guest sees "Save your answers" with "Dismiss guest warning" and "Create Free
-  Account" (the upgrade, writes live).
+  Account" (the upgrade, writes staging).
 - `quick-answers` chips `question-card-quick-suggestion-<index>` (the position, from 0; find a chip by its
   label text, because the identifier no longer holds the answer text) under "Quick Suggestions". Taps on two
   chips on 2026-11-12 reported "screen changed" and left the fields empty: not proved, type the
@@ -97,7 +97,7 @@ answers and saves them, or closes the card. All sub-features proved on 2026-10-2
 ## Driving it with axe
 
 Preconditions: [Guest onboarding](./guest-onboarding.md) done; Home shows at least one card; the
-standing yeses for the AI calls and the save (`../SKILL.md`, Live Firebase).
+staging fake AI provider is configured (`../SKILL.md`, "Staging Firebase").
 
 - `vt ui | grep 'question-card-'` and pick a card id; note its question id. `vt shot home-before-card`.
 - `vt tap --id <card id>`. Expect `question-card-fullscreen-root`. `vt shot card-open`, `vt tree card-open`.
@@ -115,7 +115,7 @@ standing yeses for the AI calls and the save (`../SKILL.md`, Live Firebase).
 - Second view: `vt revive` (ends the app and launches it again), reopen the same card. The three
   fields show the saved answers: after a relaunch they come back from the server, not from the
   closed card.
-- Record: `feature=question-card entry=<sourceID> save+dirty-close+relaunch result=pass` and `live=`
+- Record: `feature=question-card entry=<sourceID> save+dirty-close+relaunch result=pass` and `staging=`
   lines for `suggestQuickAnswers`, `suggestAIAnswers`, `suggestAnswerImages`,
   `saveSuggestedAnswerImage` and for `saveQuestionAnswers` with the question id.
 

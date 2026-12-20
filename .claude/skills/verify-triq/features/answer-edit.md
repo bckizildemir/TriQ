@@ -5,12 +5,12 @@ image and saves again. A removed image is deleted from Storage after the text sa
 Status: proved 2026-12-02 (run `2026-12-02-104235-5ff5`, guest): change text, add image, add-and-remove in one session, save with image, relaunch shows the image, remove the saved image, save, relaunch shows none. First save and Find Image are proved in [Question
 card](./question-card.md); this file covers the second and third save.
 
-**Live-data class: writes live and AI call.** Opening the card is an AI call (`suggestQuickAnswers` below 5 stored
+**Data class: writes staging and AI call.** Opening the card is an AI call (`suggestQuickAnswers` below 5 stored
 quick answers). Every save calls `saveQuestionAnswers` (`QuestionService.swift:184`); a Find Image pick calls
 `saveSuggestedAnswerImage` at save (`AnswerImageSuggestionService.swift:79`) and then `saveQuestionAnswers` once more
 with the image URL (`AnswerDraftStore.finish`, `AnswerDraftStore.swift:193-300`); Find Image itself is the live call
 `suggestAnswerImages`. A removed image is a client Storage delete of `answers/<uid>/<questionId>/slot_<n>.jpg`
-(`ImageService.swift:78,213`; no function log). Standing yes for live writes and AI calls (`../SKILL.md`). Record the
+(`ImageService.swift:78,213`; no function log). Staging writes and the fake AI provider only (`../SKILL.md`, "Staging Firebase"). Record the
 question id.
 
 ## Sub-features

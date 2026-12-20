@@ -1,7 +1,8 @@
 # TriQ verification map
 
 Use this index to select the journeys affected by a PR, then read the linked recipe. Source and
-recipe inventory reviewed on 2026-12-19 against main at `85d1727`. The dates below describe **prior
+recipe inventory reviewed on 2026-12-19 against main at `85d1727` and rechecked on 2026-12-20 at
+`8ebb9f8` (no app, rules or function source changed in between). The dates below describe **prior
 recorded simulator evidence**, not a rerun on this commit. [changes.md](./changes.md) maps source
 changes to journeys.
 

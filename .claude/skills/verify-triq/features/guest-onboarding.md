@@ -7,9 +7,9 @@ here. Proved end to end on 2026-10-15 (run `2026-10-15-005622-39fa`, iPhone 12, 
 and on 2026-10-21 (run `2026-10-21-140704-1396`, iOS 27.0, English, Back included). Re-driven
 2026-11-12 (run `2026-11-12-180550-18bb`, iOS 27.0, English), sign-in form and legal links included.
 
-**Live-data class: writes live (free).** The guest tap creates one anonymous Firebase Auth user and
-the finish writes onboarding fields to `users/<uid>`. Standing yes from the owner: one guest per run
-(see `../SKILL.md`, Live Firebase). Record the uid in a `live=` line in `run.txt`.
+**Data class: writes staging (free).** The guest tap creates one anonymous Firebase Auth user and
+the finish writes onboarding fields to `users/<uid>`. One disposable guest per run, on staging only
+(see `../SKILL.md`, "Staging Firebase"). Record the uid in a `staging=` line in `run.txt`.
 
 ## Sub-features
 
@@ -47,7 +47,7 @@ the finish writes onboarding fields to `users/<uid>`. Standing yes from the owne
 Preconditions: a fresh run through `vt doctor` (exit 0, `appcheck:` line present). `vt ui` shows
 `Button | Continue as Guest`.
 
-- `vt shot login`. Sign-in form (optional, reads live): `vt tap --label 'Username or email field'`,
+- `vt shot login`. Sign-in form (optional, reads staging): `vt tap --label 'Username or email field'`,
   `axe type 'nobodyxyzq'`, `vt tap --label 'Show password'`, `vt tap --label 'Password field'`,
   `axe type 'milk1234'`, `vt tap --once --label 'Sign In' --element-type Button`. Expect the "Error" /
   "User not found." sheet in `vt ui`; `vt tap --label OK --element-type Button`. Then `vt tap
@@ -67,8 +67,8 @@ Preconditions: a fresh run through `vt doctor` (exit 0, `appcheck:` line present
   tabs. `vt shot home`, `vt tree home`.
 - The guest uid: `xcrun simctl spawn <UDID> log show --last 15m --predicate 'process == "TTB"' | grep -oE 'users/[A-Za-z0-9]{20,}' | sort -u`.
   On 2026-11-12 this printed nothing (no `users/<uid>` line in the log): write `uid not in log` in the
-  `live=` line and name the account by its username once it has one.
-- Record: `feature=guest-onboarding entry=first-launch result=pass` and the `live=` line with the uid.
+  `staging=` line and name the account by its username once it has one.
+- Record: `feature=guest-onboarding entry=first-launch result=pass` and the `staging=` line with the uid.
 - On the last step, read the legal links from `vt ui` (`Link | Terms of Service`, `Link | Privacy Policy`):
   do not tap them.
 

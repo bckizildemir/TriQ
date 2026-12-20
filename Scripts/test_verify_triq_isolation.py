@@ -2,6 +2,7 @@
 """Exercise the verify-triq staging bundle guard without starting a simulator or Firebase."""
 from pathlib import Path
 import plistlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -114,6 +115,60 @@ class StagingBundleTests(unittest.TestCase):
         (self.app / PLIST).rename(self.app / "elsewhere.plist")
         (self.app / PLIST).symlink_to(self.app / "elsewhere.plist")
         self.blocked("missing or not a regular bundle file")
+
+
+class RecipeTextTests(unittest.TestCase):
+    """The skill text must not point a run at production or grant a live-write standing yes."""
+
+    SKILL_DIR = ROOT / ".claude/skills/verify-triq"
+    # The production Firebase project, the old production App Check token file, and the
+    # wording that once granted standing permission to write to the live project.
+    FORBIDDEN = (
+        "ttbp-9d652",
+        "appcheck-debug-token",
+        "standing yes",
+        "writes live",
+        "Live Firebase",
+    )
+
+    def test_no_production_target_in_skill_text(self):
+        hits = []
+        for path in sorted(self.SKILL_DIR.rglob("*")):
+            if not path.is_file() or path.suffix not in {".md", ".sh", ".py"}:
+                continue
+            text = path.read_text(encoding="utf-8").lower()
+            for needle in self.FORBIDDEN:
+                if needle.lower() in text:
+                    hits.append(f"{path.relative_to(ROOT)}: {needle}")
+        self.assertEqual(hits, [], "verify-triq text still names a production target:\n" + "\n".join(hits))
+
+
+class FeatureMapTests(unittest.TestCase):
+    """Keep the verify-triq feature and change maps from going stale silently."""
+
+    FEATURES = ROOT / ".claude/skills/verify-triq/features"
+
+    def test_every_function_export_is_mapped(self):
+        index = (ROOT / "functions/index.js").read_text(encoding="utf-8")
+        exports = sorted(set(re.findall(r"^exports\.([A-Za-z0-9_]+)\s*=", index, re.MULTILINE)))
+        self.assertTrue(exports, "found no exports in functions/index.js")
+        changes = (self.FEATURES / "changes.md").read_text(encoding="utf-8")
+        missing = [name for name in exports if f"`{name}`" not in changes]
+        self.assertEqual(missing, [], "functions/index.js exports missing from features/changes.md")
+
+    def test_every_named_source_path_exists(self):
+        missing = []
+        for page in sorted(self.FEATURES.glob("*.md")):
+            text = page.read_text(encoding="utf-8")
+            for raw in re.findall(r"`((?:TTB|functions|Tests)/[^`\s]+)`", text):
+                path = raw.split(":", 1)[0].rstrip("/")
+                if "*" in path:
+                    found = any(ROOT.glob(path))
+                else:
+                    found = (ROOT / path).exists()
+                if not found:
+                    missing.append(f"{page.name}: {raw}")
+        self.assertEqual(missing, [], "feature map names paths that no longer exist")
 
 
 if __name__ == "__main__":

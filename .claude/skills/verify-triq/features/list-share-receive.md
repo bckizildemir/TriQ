@@ -6,13 +6,13 @@ link sees the preview and cannot accept. This replaces the old "verified-unreach
 both accounts one after the other (sign out A, sign up B).
 Status: partly proved 2026-12-02 (run `2026-12-02-104235-5ff5`, iOS 27.0, English): share create, preview, accept, Shared tab, reply, owner compare. Not driven: guest preview, the share-sheet Copy, the cleanup deletes.
 
-**Live-data class: writes live.** Callables: `claimUsername` (A upgrade, B sign-up), `createQuestionList`,
+**Data class: writes staging.** Callables: `claimUsername` (A upgrade, B sign-up), `createQuestionList`,
 `setQuestionInList` (`question-lists.md`), `saveQuestionAnswers` (A and B), `createQuestionListShare` (App Check,
 daily quota `shareWrites`: 5 guest / 50 account, `functions/aiUsageLimit.js:34`), `previewQuestionListShare` (B, the
 guest), `acceptQuestionListShare`, `sendQuestionListShareReply` (App Check, same quota),
 `markQuestionListShareReplySeen` (A), `resolveUsername` (sign-in by username), `deleteOwnAccountData` (each account
 and the extra guest), plus Auth sign-up of B and an anonymous Auth user for the extra guest. Opening a card is an AI
-call (`suggestQuickAnswers`). All covered by the standing yeses (`../SKILL.md`); write each account, uid, list and
+call (`suggestQuickAnswers`). All run on staging only (`../SKILL.md`, "Staging Firebase"); write each account, uid, list and
 share id in `staging=` lines. Account deletion removes A's lists and shares and B's recipient document
 (`functions/accountDeletion.js:47-52,206-215`).
 
