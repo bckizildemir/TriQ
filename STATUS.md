@@ -88,9 +88,15 @@ Previous focus, done 3/3: #151 (guest upgrade username) fixed in #161; #152 (old
 
 ## Last updated
 
-2026-12-09
+2026-12-20
 
 Last session:
+- 2026-12-20 (cloud thread): one draft PR closes the three verification gaps. verify-triq refuses any target but
+  the staging app (`triq-staging-20261217`, bundle `…ttb.staging`), so it is BLOCKED on main until the staging
+  setup in #336 lands; the feature and change maps are rechecked at `8ebb9f8`; the guard job now runs the
+  verify-triq isolation tests, which also fail on an unmapped function export or a map path that no longer exists.
+  The TLA+ trigger gap was already closed by #350 (formal job runs on any `TTB/**`, `functions/**` or
+  `firestore.rules` change). It carries the commits of drafts #337 and #338; #339 is redundant after #350.
 - 2026-12-09 (live, 09.12.2026): PR #321 (guardrails: SwiftLint rules, guard script, formal checks in CI) merged
   2026-12-08. Proof PR #322 closed unmerged. The CI jobs `lint`, `guard` and `formal` are required checks on main
   (ruleset `main-ci`). Not done yet (see "Next step" 4): part B, the TLA+ wrapper checks, more lint rules.

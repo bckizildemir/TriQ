@@ -6,10 +6,10 @@ composer. Proved on 2026-10-21 (run `2026-10-21-140704-1396`, iOS 27.0, English)
 a guest, the composer as the run's own account. Re-driven 2026-11-12 (run `2026-11-12-180550-18bb`,
 iOS 27.0, English): guest gate, validation, ideas, submit.
 
-**Live-data class:** the Trio tab = reads live. **Generate ideas = AI call**: the callable
-`generateTrioQuestionSuggestions`. **Submit = writes live**: a client Firestore write of one
+**Data class:** the Trio tab = reads staging. **Generate ideas = AI call**: the callable
+`generateTrioQuestionSuggestions`. **Submit = writes staging**: a client Firestore write of one
 `questions/<uuid>` document (`source: userCreated`, `moderationStatus: pending`, `createdBy: <uid>`),
-not a callable. Both are covered by the standing yeses in `../SKILL.md` (AI calls while the provider is free; live writes until release). The composer needs a permanent account: the
+not a callable. Both run on staging only, with the fake AI provider (`../SKILL.md`, "Staging Firebase"). The composer needs a permanent account: the
 run's own account (see `../SKILL.md`, "A run's own account").
 
 ## Sub-features
@@ -54,7 +54,7 @@ Preconditions: [Guest onboarding](./guest-onboarding.md) done.
   `vt tap --label Continue --element-type Button`. `vt shot trio-feed`.
 - As a guest: `vt tap --id trio-create-question-button`. Expect `guest-upgrade-sheet`, not
   `trio-create-question-sheet`. `vt shot trio-guest-gate`. Close it with "Cancel".
-- As the account (upgrade the run's guest first, standing yes; [Profile](./profile.md)):
+- As the account (upgrade the run's guest first; [Profile](./profile.md)):
   `vt tap --id trio-create-question-button`. Expect `trio-create-question-sheet` and
   `trio-publish-button` with value `blocked`. `vt shot trio-composer`.
 - Tap `trio-draft-field`, type `Abc`: expect `trio-validation-error` and an ideas button `[disabled]`.
@@ -62,11 +62,11 @@ Preconditions: [Guest onboarding](./guest-onboarding.md) done.
   under 180 characters.". Clear it with Backspace: `axe key-sequence --keycodes 42,42,…` (100 codes a
   call, `--delay 0.01`; `axe key 42` did nothing), then type a topic of 2 words (`coffee shops`):
   expect value `ready` and no validation line.
-- Ideas (AI call, standing yes): `vt tap --once --id trio-generate-ideas-button`. Expect
+- Ideas (AI call, staging fake provider): `vt tap --once --id trio-generate-ideas-button`. Expect
   `trio-suggestion-0..2`. `vt shot trio-ideas`. `vt tap --id trio-suggestion-0`: the draft changes to that suggestion.
-- Submit (writes live, standing yes): `vt tap --once --id trio-publish-button`, then `vt shot
+- Submit (writes staging): `vt tap --once --id trio-publish-button`, then `vt shot
   trio-published` at once, to catch the toast.
-- Record: `feature=trio-composer entry=trio-tab+plus result=pass` and `live=` lines for the AI call
+- Record: `feature=trio-composer entry=trio-tab+plus result=pass` and `staging=` lines for the AI call
   and for the pending question (its text; the id is not in the log).
 
 ## Gotchas

@@ -5,9 +5,9 @@ Required" note instead. An account creates a list, adds questions, renames it, d
 open a share sheet for it. Proved on 2026-11-12 (run `2026-11-12-180550-18bb`, iOS 27.0, English,
 as the run's own account) except receiving a shared list.
 
-**Live-data class: writes live.** The callables `createQuestionList`, `setQuestionInList`,
-`updateQuestionList`, `deleteQuestionList` (server log 2026-11-12: each 200 once). Covered by the
-standing yes for live writes (`../SKILL.md`). Record each list in a `live=` line. The share sheet
+**Data class: writes staging.** The callables `createQuestionList`, `setQuestionInList`,
+`updateQuestionList`, `deleteQuestionList` (server log 2026-11-12: each 200 once). Staging data
+only (`../SKILL.md`, "Staging Firebase"). Record each list in a `staging=` line. The share sheet
 creates a share link only when its toolbar share button is tapped; the recipe does not tap it.
 
 ## Sub-features
@@ -83,7 +83,7 @@ As the account:
 - Server check (read-only): the count query in `../SKILL.md` ("After a deploy or a merge", step 3)
   shows `createquestionlist`, `setquestioninlist`, `updatequestionlist`, `deletequestionlist` with 200.
 - Record: `feature=question-lists entry=profile-question-lists create+add+rename+delete result=pass` and a
-  `live=` line for the list (name, id).
+  `staging=` line for the list (name, id).
 
 ## Gotchas
 
