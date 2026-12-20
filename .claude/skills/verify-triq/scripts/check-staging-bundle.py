@@ -26,6 +26,33 @@ def read_plist(path: Path) -> dict:
     return data
 
 
+def check_no_other_firebase_config(app: Path) -> None:
+    """Refuse any Firebase config in the bundle other than the root staging plist.
+
+    Bundle lookups also search .lproj folders and nested bundles, and app code can load a
+    plist by any name, so a check of two names at the root is not enough.
+    """
+    staging = app / STAGING_PLIST
+    for path in sorted(app.rglob("*.plist")):
+        relative = path.relative_to(app)
+        if path == staging:
+            continue
+        if path.name.startswith("GoogleService-Info"):
+            raise ValueError(f"bundle contains another Firebase config ({relative}); only the root staging plist is allowed")
+        if path.is_symlink() or not path.is_file():
+            continue
+        try:
+            with path.open("rb") as stream:
+                data = plistlib.load(stream)
+        except Exception:
+            continue
+        if isinstance(data, dict) and (
+            ("PROJECT_ID" in data and data.get("PROJECT_ID") != STAGING_PROJECT)
+            or ("GOOGLE_APP_ID" in data and "PROJECT_ID" not in data)
+        ):
+            raise ValueError(f"bundle contains a non-staging Firebase config ({relative})")
+
+
 def check_bundle(app: Path, staging_reference: Path) -> None:
     if not app.is_dir() or app.is_symlink():
         raise ValueError("no regular .app bundle was supplied")
@@ -33,6 +60,7 @@ def check_bundle(app: Path, staging_reference: Path) -> None:
         candidate = app / unsafe_name
         if candidate.exists() or candidate.is_symlink():
             raise ValueError(f"bundle contains {unsafe_name}; only the staging plist is allowed")
+    check_no_other_firebase_config(app)
     if read_plist(app / "Info.plist").get("CFBundleIdentifier") != STAGING_BUNDLE_ID:
         raise ValueError("app does not have the pinned TriQ staging bundle identifier")
     config = read_plist(app / STAGING_PLIST)

@@ -8,7 +8,7 @@ changes to journeys.
 
 ## Before running a recipe
 
-- Use an isolated emulator or staging build for verification. Confirm the actual Firebase target
+- Use the staging build for verification (`vt.sh` accepts only the staging app). Confirm the actual Firebase target
   before launching or signing in. If it cannot be confirmed, report **blocked** and stop.
 - Some historical recipes describe the old live-Firebase setup, hostnames or standing approvals.
   They are evidence of what a past run did, not permission to run it again. Do not follow their

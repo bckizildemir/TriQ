@@ -198,7 +198,7 @@ printf 'xcb: app %s\\nxcb: log %s\\n' "$TEST_PRODUCT" "$TEST_PRODUCT_LOG"
 
     def test_launch_revive_and_tap_gate_installed_identity(self):
         self.plist(self.installed / PLIST, self.config | {"API_KEY": "foreign-fixture"})
-        for args in (("launch",), ("revive",), ("tap", "--id", "save-button")):
+        for args in (("launch",), ("revive",), ("doctor",), ("tap", "--id", "save-button")):
             with self.subTest(args=args):
                 self.assertIn("trusted staging reference", self.vt_run(*args))
         logs = self.logs.read_text()
@@ -236,6 +236,11 @@ printf 'xcb: app %s\\nxcb: log %s\\n' "$TEST_PRODUCT" "$TEST_PRODUCT_LOG"
 
     def test_legacy_lock_never_drives(self):
         (self.lock / "backend").unlink()
+        self.assertIn("not a staging run", self.vt_run("launch"))
+        self.assertEqual(self.logs.read_text(), "")
+
+    def test_lock_from_another_checkout_never_drives(self):
+        (self.lock / "repo_root").write_text(str(self.root / "other-checkout"))
         self.assertIn("not a staging run", self.vt_run("launch"))
         self.assertEqual(self.logs.read_text(), "")
 

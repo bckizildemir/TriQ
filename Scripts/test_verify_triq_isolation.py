@@ -111,6 +111,24 @@ class StagingBundleTests(unittest.TestCase):
         (self.app / PLIST).write_text("must-not-enter-evidence")
         self.blocked("could not be read as a plist")
 
+    def test_localized_production_config(self):
+        (self.app / "en.lproj").mkdir()
+        with (self.app / "en.lproj/GoogleService-Info.plist").open("wb") as stream:
+            plistlib.dump({**self.config, "PROJECT_ID": "ttbp-9d652"}, stream)
+        self.blocked("another Firebase config")
+
+    def test_renamed_production_config(self):
+        with (self.app / "Prod.plist").open("wb") as stream:
+            plistlib.dump({**self.config, "PROJECT_ID": "ttbp-9d652"}, stream)
+        self.blocked("non-staging Firebase config")
+
+    def test_unrelated_plist_is_allowed(self):
+        (self.app / "Base.lproj").mkdir()
+        with (self.app / "Base.lproj/Settings.plist").open("wb") as stream:
+            plistlib.dump({"Key": "value"}, stream)
+        result = self.guard()
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_disallowed_symlink(self):
         (self.app / PLIST).rename(self.app / "elsewhere.plist")
         (self.app / PLIST).symlink_to(self.app / "elsewhere.plist")
@@ -129,6 +147,7 @@ class RecipeTextTests(unittest.TestCase):
         "standing yes",
         "writes live",
         "Live Firebase",
+        "triq.web.app",
     )
 
     def test_no_production_target_in_skill_text(self):

@@ -82,7 +82,10 @@ jobs:
               - 'Scripts/coverage-floor.txt'
               - '.claude/skills/verify-triq/**'
               - 'Scripts/test_verify_triq_*.py'
-              - 'functions/index.js'
+              # FeatureMapTests read functions/index.js and every path the maps name.
+              - 'functions/**'
+              - 'TTB/**'
+              - 'Tests/**'
               - '.github/workflows/ci.yml'
             formal:
               # Code a formal model covers (each skill's covered.txt): Scripts/formal-skills.sh fails a

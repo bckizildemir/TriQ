@@ -178,7 +178,9 @@ axe tap -x 195 -y 420 --tap-style physical --udid <UDID>   # only when an elemen
 axe swipe --start-x 195 --start-y 600 --end-x 195 --end-y 250 --udid <UDID>   # scroll down
 ```
 
-`<UDID>` is the literal value from `/tmp/verify-triq.lock/udid`.
+`<UDID>` is the literal value from `/tmp/verify-triq.lock/udid`, never another device. Raw `axe` calls skip
+`vt tap`'s checks; they are safe only because `install` and `launch` put nothing but the checked staging
+app on that device. Never run raw `axe` on a device the run did not create.
 
 - Prefer `--id` (identifiers do not change with the language), then `--label` with
   `--element-type`. The sign-in screen and the tab bar have no identifiers; use labels.
@@ -332,7 +334,8 @@ deleted) by the next `start` of either project. `Scripts/slim-sim.sh slots` list
 ## After a deploy or a merge (the check loop)
 
 Run this after every server deploy and every merge a user can feel (#138). Nobody asks the owner to
-test; the loop is the proof.
+test; the loop is the proof. It drives the same commit on staging: it is not proof that the production
+deploy works, so say that in the report.
 
 1. **What changed.** `git diff --name-only <before>..<after>` (for a deploy: the last deployed
    commit to the deployed one; the deploy's function list). For each path or function, find the

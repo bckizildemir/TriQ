@@ -86,7 +86,7 @@ require_staging_checkout() {
 }
 
 check_staging_bundle() {
-  /usr/bin/python3 "$STAGING_GUARD" "$1" "$STAGING_REFERENCE" \
+  /usr/bin/python3 -I "$STAGING_GUARD" "$1" "$STAGING_REFERENCE" \
     || fail "staging bundle check failed; do not install or launch"
 }
 
@@ -115,7 +115,7 @@ simctl_start_app() (
 )
 
 device_state() {
-  xcrun simctl list devices -j | /usr/bin/python3 -c '
+  xcrun simctl list devices -j | /usr/bin/python3 -I -c '
 import json, sys
 udid = sys.argv[1]
 for entries in json.load(sys.stdin)["devices"].values():
@@ -545,7 +545,7 @@ cmd_ui() {
   need_run
   local json
   json="$(axe describe-ui --udid "$(state udid)" 2>&1)" || fail "axe describe-ui failed: ${json:0:200}"
-  printf '%s' "$json" | /usr/bin/python3 -c '
+  printf '%s' "$json" | /usr/bin/python3 -I -c '
 import json, sys
 def walk(nodes):
     for n in nodes:
