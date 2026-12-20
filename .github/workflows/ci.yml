@@ -217,6 +217,11 @@ jobs:
       - name: Unit tests
         run: npm test
 
+      # Mutation test of the AI and share quota (functions/stryker.config.json): fails when a change
+      # to aiUsageLimit.js survives the tests, below the score in thresholds.break. About two minutes.
+      - name: Mutation test of the quota (Stryker)
+        run: npm run test:mutation
+
       - name: Security rules and account deletion tests (emulator)
         run: npx -y firebase-tools@15.36.0 emulators:exec --project demo-ttb-rules --only firestore,storage,auth "node --test rules-emulator/securityRules.spec.js rules-emulator/accountDeletion.spec.js"
 
