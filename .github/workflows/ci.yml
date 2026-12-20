@@ -82,6 +82,11 @@ jobs:
               - 'Scripts/coverage-floor.txt'
               - '.github/workflows/ci.yml'
             formal:
+              # Code a formal model covers (each skill's covered.txt): Scripts/formal-skills.sh fails a
+              # change to it until the model's sync commit moves, so the job must run for it.
+              - 'TTB/**'
+              - 'functions/**'
+              - 'firestore.rules'
               - '**/*.tla'
               - '**/*.cfg'
               - 'Scripts/formal.sh'
