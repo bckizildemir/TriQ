@@ -109,3 +109,5 @@ buildServer.json
 
 # Backups made by agent-skills/bin/sync-skills.sh
 .claude/skills/.trash/
+functions/.stryker-tmp/
+functions/reports/
