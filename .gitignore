@@ -111,3 +111,4 @@ buildServer.json
 .claude/skills/.trash/
 functions/.stryker-tmp/
 functions/reports/
+.formal-tools/
