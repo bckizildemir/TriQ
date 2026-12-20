@@ -483,7 +483,7 @@ async function currentShareOwnerDisplayName(db, share) {
 }
 
 function shareIsClaimable(share) {
-  return share.status === "active" && share.isLinkEnabled === true;
+  return share.status === "active";
 }
 
 function shareResponse(shareId, shareCode) {
