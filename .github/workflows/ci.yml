@@ -79,6 +79,9 @@ jobs:
               - 'Scripts/check_model_*.sh'
               - 'Scripts/check_coverage.sh'
               - 'Scripts/test_check_coverage.sh'
+              - 'Scripts/evidence-gate.sh'
+              - 'Scripts/test_evidence-gate.sh'
+              - '.github/workflows/pr-evidence.yml'
               - 'Scripts/coverage-floor.txt'
               - '.firebaserc'
               - 'TTB.xcodeproj/project.pbxproj'
@@ -292,6 +295,8 @@ jobs:
       - name: Test failure report script tests
         run: bash Scripts/test_ci_test_report.sh
 
+      - name: PR evidence gate tests
+        run: bash Scripts/test_evidence-gate.sh
       - name: Formal skill runner tests
         run: bash Scripts/test_formal-skills.sh
 
