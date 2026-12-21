@@ -45,8 +45,11 @@ not confirmed on 2026-12-18).
 - **The real staging plist.** `.firebaserc` names the staging project `triq-staging-20261217` (from the Mac's
   read-only check, 2026-12-18). The staging plist is still the placeholder (`triq-staging-placeholder`); a real
   Debug launch stops until it is replaced with the plist of the iOS app registered in that project.
-- **Web host and universal links.** `triq.web.app` is still written in `Question.swift`,
-  `QuestionListShare.swift` and `AppDeepLinkRouter.swift`; server-generated share URLs also use the production host.
+- **Web host and universal links.** The app side is done: `TTB/App/AppWebHost.swift` gives a Debug build
+  `triq-staging-20261217.web.app` and a Release build `triq.web.app`, for share links, the terms and privacy links and
+  the hosts the link router opens (a staging build opens no production host, and the reverse). `Scripts/guard.sh`
+  check 4 refuses a web host written anywhere else under `TTB/`. Still open: the staging site has no pages yet (terms,
+  privacy, share pages need a Hosting deploy to staging), and server-generated share URLs also use the production host.
   Debug now has only the staging Associated Domain. The staging host still needs its AASA with the staging App ID,
   stage-aware app and server link generation, and a signed two-account device test. While this is pending, use only
   the guarded in-app route on an isolated device; do not open production URLs or count the scheme as AASA proof.

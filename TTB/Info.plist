@@ -25,9 +25,5 @@
 	<string>$(TRIQ_EXPECTED_STAGING_FIREBASE_APP_ID)</string>
 	<key>TRIQ_EXPECTED_STAGING_FIREBASE_API_KEY</key>
 	<string>$(TRIQ_EXPECTED_STAGING_FIREBASE_API_KEY)</string>
-	<key>PRIVACY_URL</key>
-	<string>https://triq.web.app/privacy.html</string>
-	<key>TERMS_URL</key>
-	<string>https://triq.web.app/terms.html</string>
 </dict>
 </plist>

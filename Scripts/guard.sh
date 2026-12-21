@@ -18,7 +18,7 @@
 #      The production plist names ttbp-9d652; the staging plist names another project and the .staging bundle;
 #      no plain GoogleService-Info.plist exists (a bare FirebaseApp.configure() would read it); no Swift file
 #      calls FirebaseApp.configure() outside TTB/App/FirebaseEnvironment.swift; .firebaserc has no "default"
-#      alias, so every deploy names --project. A staging plist still on the placeholder is a NOTE, not a failure.
+#      alias, so every deploy names --project; no web host is written in TTB/ outside TTB/App/AppWebHost.swift. A staging plist still on the placeholder is a NOTE, not a failure.
 set -u
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -112,6 +112,11 @@ calls=$(grep -rnE 'FirebaseApp\.configure\(' TTB --include='*.swift' | grep -v '
 [ -n "$calls" ] && bad="$bad
   FirebaseApp.configure() outside TTB/App/FirebaseEnvironment.swift (use FirebaseConfigurator):
 $(echo "$calls" | sed 's/^/    /')"
+hosts=$(grep -rnE 'triq\.web\.app|ttbp-9d652\.(web\.app|firebaseapp\.com)' TTB --include='*.swift' --include='*.plist' \
+  | grep -v '^TTB/App/AppWebHost\.swift:' | grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' || true)
+[ -n "$hosts" ] && bad="$bad
+  a web host written outside TTB/App/AppWebHost.swift (a Debug build would link to production):
+$(echo "$hosts" | sed 's/^/    /')"
 grep -qE '"default"[[:space:]]*:' .firebaserc && bad="$bad
   .firebaserc has a \"default\" alias: every deploy must name --project prod or --project staging"
 if ! python3 -I Scripts/check_firebase_environment.py; then
