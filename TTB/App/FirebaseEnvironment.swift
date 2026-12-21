@@ -12,6 +12,7 @@ enum FirebaseEnvironment: Equatable, Sendable {
 
     /// The production project. A staging launch must never load it.
     static let productionProjectID = "ttbp-9d652"
+    static let stagingProjectID = "triq-staging-20261217"
 
     /// The project id in the staging plist until the owner drops in the real one from the console.
     static let stagingPlaceholderProjectID = "triq-staging-placeholder"
@@ -43,6 +44,8 @@ enum FirebaseEnvironmentProblem: Error, Equatable, CustomStringConvertible {
     case stagingPointsAtProduction
     case productionPointsElsewhere(projectID: String)
     case stagingNotSetUp
+    case unexpectedStagingProject
+    case testHostPointsAtProduction
 
     var description: String {
         switch self {
@@ -55,6 +58,10 @@ enum FirebaseEnvironmentProblem: Error, Equatable, CustomStringConvertible {
                 + "Debug builds never talk to production."
         case .productionPointsElsewhere(let projectID):
             "The production plist names \(projectID), not \(FirebaseEnvironment.productionProjectID)."
+        case .unexpectedStagingProject:
+            "Only the pinned TriQ staging Firebase project is allowed in a Debug build."
+        case .testHostPointsAtProduction:
+            "A test host must not configure the production Firebase project."
         case .stagingNotSetUp:
             "TTB/GoogleService-Info-Staging.plist is still the placeholder. Download the staging app's plist "
                 + "from the Firebase console and replace it (docs/adr/0014)."
@@ -78,11 +85,14 @@ enum FirebaseEnvironmentPolicy {
             if projectID == FirebaseEnvironment.productionProjectID {
                 return .stagingPointsAtProduction
             }
-            if projectID == FirebaseEnvironment.stagingPlaceholderProjectID, !allowsPlaceholder {
-                return .stagingNotSetUp
+            if projectID == FirebaseEnvironment.stagingPlaceholderProjectID {
+                return allowsPlaceholder ? nil : .stagingNotSetUp
             }
-            return nil
+            return projectID == FirebaseEnvironment.stagingProjectID ? nil : .unexpectedStagingProject
         case .production:
+            if allowsPlaceholder {
+                return .testHostPointsAtProduction
+            }
             if projectID == FirebaseEnvironment.productionProjectID {
                 return nil
             }

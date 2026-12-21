@@ -46,9 +46,10 @@ not confirmed on 2026-12-18).
   read-only check, 2026-12-18). The staging plist is still the placeholder (`triq-staging-placeholder`); a real
   Debug launch stops until it is replaced with the plist of the iOS app registered in that project.
 - **Web host and universal links.** `triq.web.app` is still written in `Question.swift`,
-  `QuestionListShare.swift` and `AppDeepLinkRouter.swift`, and `TTB.entitlements` lists only production hosts.
-  Staging needs its own host (`<staging-id>.web.app`), a staging entitlements file, its app id in the AASA,
-  and a URL scheme other than `ttbp`. Until then, web links open the production app.
+  `QuestionListShare.swift` and `AppDeepLinkRouter.swift`; server-generated share URLs also use the production host.
+  Debug now has only the staging Associated Domain. The staging host still needs its AASA with the staging App ID,
+  stage-aware app and server link generation, and a signed two-account device test. While this is pending, use only
+  the guarded in-app route on an isolated device; do not open production URLs or count the scheme as AASA proof.
 - **An icon mark** for TriQ Staging (Icon Composer, on the Mac).
 - **A scheduled reset** (a GitHub Actions cron with a staging service account secret).
 
@@ -76,8 +77,10 @@ not confirmed on 2026-12-18).
    production). A database location cannot be changed later. **Done and verified (2026-12-19):** the owner enabled the API and created
    `(default)` on `triq-staging-20261217`; a read-only check on the Mac confirmed Native, Standard, `eur3`, created
    2026-12-19 00:12 UTC. Production was read back as `eur3` first. Next: Storage and the Auth providers.
-3. Register the iOS app `app.berke.can.kizildemir.ttb.staging`; put its plist in place of the placeholder.
-4. App Check: App Attest and the debug provider for that app; a debug token per simulator and for the phone.
+3. Verify or register the iOS app `app.berke.can.kizildemir.ttb.staging` and the Auth providers used for testing.
+   Put its trusted plist in the checkout and keep a separately downloaded copy for the verifier.
+4. App Check: verify the provider and that only staging test-device registrations are used. APNs: verify the
+   staging App ID, provisioning profile and staging Firebase Messaging APNs setup before push testing.
 5. `firebase deploy --only firestore:rules,firestore:indexes,storage --project staging`. **Firestore rules and
    indexes done (2026-12-19, owner's yes):** deployed to `triq-staging-20261217` only, from #336 at d5b3489 (the same
    rules and indexes as `main`); production untouched. Storage rules wait for the staging bucket.

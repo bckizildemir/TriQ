@@ -74,20 +74,36 @@ jobs:
               - '**/*.swift'
               - 'Scripts/guard.sh'
               - 'Scripts/guard-model-conflicts.allow'
+              - 'Scripts/formal-skills.sh'
+              - 'Scripts/test_formal-skills.sh'
               - 'Scripts/check_model_*.sh'
               - 'Scripts/check_coverage.sh'
               - 'Scripts/test_check_coverage.sh'
               - 'Scripts/coverage-floor.txt'
-              - 'TTB/GoogleService-Info*.plist'
               - '.firebaserc'
+              - 'TTB.xcodeproj/project.pbxproj'
               - 'Scripts/seed_questions/stagingGuard*.js'
               - 'Scripts/ci-test-report.sh'
               - 'Scripts/test_ci_test_report.sh'
+              - 'Scripts/*firebase_environment*.py'
+              - '.claude/skills/verify-triq/**'
+              - 'Scripts/test_verify_triq_*.py'
+              # FeatureMapTests read functions/index.js and every path the maps name.
+              - 'functions/**'
+              - 'TTB/**'
+              - 'Tests/**'
               - '.github/workflows/ci.yml'
             formal:
+              # Code a formal model covers (each skill's covered.txt): Scripts/formal-skills.sh fails a
+              # change to it until the model's sync commit moves, so the job must run for it.
+              - 'TTB/**'
+              - 'functions/**'
+              - 'firestore.rules'
               - '**/*.tla'
               - '**/*.cfg'
               - 'Scripts/formal.sh'
+              - 'Scripts/formal-skills.sh'
+              - '.claude/skills/formal-*/**'
               - '.github/workflows/ci.yml'
 
   build:
@@ -222,6 +238,11 @@ jobs:
       - name: Unit tests
         run: npm test
 
+      # Mutation test of the AI and share quota (functions/stryker.config.json): fails when a change
+      # to aiUsageLimit.js survives the tests, below the score in thresholds.break. About two minutes.
+      - name: Mutation test of the quota (Stryker)
+        run: npm run test:mutation
+
       - name: Security rules and account deletion tests (emulator)
         run: npx -y firebase-tools@15.36.0 emulators:exec --project demo-ttb-rules --only firestore,storage,auth "node --test rules-emulator/securityRules.spec.js rules-emulator/accountDeletion.spec.js"
 
@@ -265,8 +286,21 @@ jobs:
       - name: Staging reset guard tests
         run: node --test Scripts/seed_questions/stagingGuard.test.js
 
+      - name: Firebase environment wiring fixtures
+        run: python3 -I Scripts/test_firebase_environment.py
+
       - name: Test failure report script tests
         run: bash Scripts/test_ci_test_report.sh
+
+      - name: Formal skill runner tests
+        run: bash Scripts/test_formal-skills.sh
+
+      # verify-triq must never reach production: the staging bundle guard, the vt.sh entry points
+      # (fake simulator tools, no device) and the skill text are checked offline.
+      - name: verify-triq staging isolation tests
+        run: |
+          python3 -I Scripts/test_verify_triq_isolation.py
+          python3 -I Scripts/test_verify_triq_entrypoint.py
 
   formal:
     name: TLA+ models (TLC)
@@ -276,6 +310,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A run.sh compares the code with its model's sync commit, which needs the history.
+          fetch-depth: 0
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -291,3 +328,32 @@ jobs:
 
       - name: Check every model
         run: Scripts/formal.sh
+
+      # formal.sh only checks the saved cfgs; it stays green when the code moves away from a model.
+      # Each skill's run.sh reads flags from the code and replays the real code (node, functions deps).
+      # The two check.sh skills (guest upgrade, list sharing) need the /statechart tool from pstack
+      # (cursor/plugins, MIT, by Lauren Tan). It is pinned to one commit: move the pin only in a PR that
+      # shows every check.sh result unchanged. Node 22.18+ runs it; TLA2TOOLS points it at the cached jar.
+      - name: Check out the /statechart tool (pinned)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: cursor/plugins
+          ref: 6e5454d3122958dd6a90e7299668a37cf2440ec3
+          path: .formal-tools/cursor-plugins
+          sparse-checkout: pstack/skills/statechart
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+
+      - name: Install Functions dependencies (for the replays)
+        working-directory: functions
+        run: npm ci
+
+      - name: Check each formal model against the code
+        env:
+          STATECHART: ${{ github.workspace }}/.formal-tools/cursor-plugins/pstack/skills/statechart/scripts/statechart
+        run: Scripts/formal-skills.sh

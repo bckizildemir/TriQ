@@ -19,8 +19,18 @@ struct FirebaseEnvironmentPolicyTests {
 
     @Test func stagingAcceptsItsOwnProject() {
         let problem = FirebaseEnvironmentPolicy.problem(
-            environment: .staging, projectID: "triq-staging", allowsPlaceholder: false)
+            environment: .staging, projectID: FirebaseEnvironment.stagingProjectID, allowsPlaceholder: false)
         #expect(problem == nil)
+    }
+
+    @Test func stagingRejectsAnUnrecognizedProject() {
+        #expect(FirebaseEnvironmentPolicy.problem(
+            environment: .staging, projectID: "other-project", allowsPlaceholder: false) == .unexpectedStagingProject)
+    }
+
+    @Test func aReleaseTestHostCannotConfigureProduction() {
+        #expect(FirebaseEnvironmentPolicy.problem(
+            environment: .production, projectID: Self.production, allowsPlaceholder: true) == .testHostPointsAtProduction)
     }
 
     @Test func aRealLaunchRefusesThePlaceholder() {

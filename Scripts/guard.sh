@@ -114,6 +114,10 @@ calls=$(grep -rnE 'FirebaseApp\.configure\(' TTB --include='*.swift' | grep -v '
 $(echo "$calls" | sed 's/^/    /')"
 grep -qE '"default"[[:space:]]*:' .firebaserc && bad="$bad
   .firebaserc has a \"default\" alias: every deploy must name --project prod or --project staging"
+if ! python3 -I Scripts/check_firebase_environment.py; then
+  bad="$bad
+  Pinned Firebase environment wiring failed"
+fi
 if [ -n "$bad" ]; then
   echo "guard FAIL 4 (Firebase environments, docs/adr/0014):$bad"
   status=1

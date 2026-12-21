@@ -6,7 +6,7 @@ guest to an email account. Proved on 2026-10-21 (run `2026-10-21-140704-1396`, i
 Re-driven 2026-11-12 (run `2026-11-12-180550-18bb`, iOS 27.0, English): guest and account profile, the
 upgrade by the favorites strip, Edit Profile, both deletes.
 
-**Live-data class:** opening = reads live. **The upgrade = writes live**: the guest's Auth user gets
+**Data class:** opening = reads staging. **The upgrade = writes staging**: the guest's Auth user gets
 an email and password, the callable `claimUsername` claims `usernames/<username>`, and `users/<uid>`
 gets the username. It makes a permanent account, so it needs the owner's yes for that one account.
 
@@ -50,7 +50,7 @@ Preconditions: [Guest onboarding](./guest-onboarding.md) done; Home on screen.
 
 - `vt tap --label Profile`. Expect `Heading` "Profile" and `profile-guest-upgrade-button`.
   `vt shot profile-guest`, `vt tree profile-guest`.
-- Upgrade (standing yes for one new account; write the run's credentials file first, see
+- Upgrade (one disposable staging account; write the run's credentials file first, see
   `../SKILL.md`, "A run's own account"): `vt tap --id profile-guest-upgrade-button`. Tap both "Show password" buttons
   first, then fill Username, Email, Password, Confirm password from the file. Take no shot or tree
   while the sheet shows the password. `vt tap --once --label 'Create Account' --element-type Button`.
@@ -59,12 +59,12 @@ Preconditions: [Guest onboarding](./guest-onboarding.md) done; Home on screen.
 - Second view: open Profile again. Expect the username and email and no guest card.
   `vt shot profile-account`, `vt tree profile-account`.
 - Close with `vt tap --id xmark.circle.fill`.
-- Record: `feature=profile entry=home-profile-toolbar result=pass`; for the upgrade, a `live=` line with
+- Record: `feature=profile entry=home-profile-toolbar result=pass`; for the upgrade, a `staging=` line with
   the username, the uid and `claimUsername`.
 
 ## Delete account (proved 2026-11-11, run `2026-11-11-035301-3e84`; re-proved 2026-11-12, run `2026-11-12-180550-18bb`, iOS 27.0, English)
 
-**Writes live** (covered by the standing yes until release): `deleteOwnAccountData` removes the Auth user,
+**Writes staging** (disposable staging account only): `deleteOwnAccountData` removes the Auth user,
 `users/<uid>` and the claimed username.
 
 Guest:
@@ -88,10 +88,8 @@ Permanent account (the signed-in profile has no "Delete Account" row; it lives i
 - Expect sign-in, no alert. Signing in with the same email and password shows "The supplied auth credential
   is malformed or has expired." That alert is the proof the account is gone. Take no shot while the
   password is shown.
-- Server check (read-only): `gcloud logging read` for the service `deleteownaccountdata` in europe-west1
-  shows `200` and "Callable request verification passed {app: VALID, auth: VALID}"; Auth
-  `accounts:lookup` for the email returns no user; Firestore `usernames/<name>` returns 404.
-- Record: `feature=profile entry=delete-account result=pass` and update the `live=` lines (deleted).
+- Server check: use only the staging UI result and authorized staging evidence. Do not query production.
+- Record: `feature=profile entry=delete-account result=pass` and update the `staging=` lines (deleted).
 
 ## Gotchas
 
@@ -104,8 +102,8 @@ Permanent account (the signed-in profile has no "Delete Account" row; it lives i
   (2026-11-12). It is not a result: only `Welcome` or a new error is. With the keyboard up the red
   button's lower part is under the keys, so a tap at y ≈ 545 hit the keyboard and did nothing (no
   `deleteownaccountdata` call in the log); tap at y ≈ 495.
-- "Sign Out" loses a guest for good; tap it only with the owner's yes. "Delete Account" writes live
-  and is covered by the standing yes until release (see above).
+- "Sign Out" loses a guest for good; tap it only with the owner's yes. "Delete Account" writes staging
+  and is allowed only on a disposable staging account (see above).
 - The upgrade sheet's "Create Account" sits under the keyboard: swipe the sheet up ~250 px first, or a
   tap lands on a key. Both "Show password" buttons share one label: tap the eyes by coordinate.
 - After Sign In, a system "Save Password?" popup appears that axe cannot see: dismiss "Not Now" by
