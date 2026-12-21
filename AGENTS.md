@@ -121,6 +121,9 @@ alone after a change to code a formal check covers (each `formal-*` skill's desc
 ## Testing Guidelines
 Testing rules load from `.claude/rules/testing.md` when you work in `Tests/` or `TTBUITests/`. Read them before you write a test.
 
+- **No tautological tests.** Assert observable behavior against an independently defined expectation. Do not copy the implementation or merely assert a value the test itself set.
+- **Prove new checks can fail.** Before relying on a new test, lint rule, or CI check, run it against an intentionally broken version and confirm it fails for the intended reason. Include the failing result and the passing result after restoring the fix in the PR.
+
 CI (`.github/workflows/ci.yml`) builds once with `build-for-testing` on scheme `TTB`, then runs the `TTBTests` unit tests with `test-without-building` and uploads `TestResults.xcresult` after the build step runs, pass or fail. It skips the iOS job for docs-only changes (`Documentation/`, `docs/`, `.claude/`, and Markdown in the repo root or `Scripts/`) and runs the `functions` job only for `functions/`, the Firestore and Storage rules, `firestore.indexes.json`, or `firebase.json`. The Release device build runs on push to `main` only. CI does not run UI tests.
 
 Before you add or edit a live Firebase adapter — a type that calls the Firebase SDK — read `.claude/skills/ttb-live-adapter-tests/SKILL.md`.
