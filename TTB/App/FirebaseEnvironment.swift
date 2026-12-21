@@ -46,6 +46,7 @@ enum FirebaseEnvironmentProblem: Error, Equatable, CustomStringConvertible {
     case stagingNotSetUp
     case unexpectedStagingProject
     case testHostPointsAtProduction
+    case untrustedStagingRegistration
 
     var description: String {
         switch self {
@@ -62,6 +63,8 @@ enum FirebaseEnvironmentProblem: Error, Equatable, CustomStringConvertible {
             "Only the pinned TriQ staging Firebase project is allowed in a Debug build."
         case .testHostPointsAtProduction:
             "A test host must not configure the production Firebase project."
+        case .untrustedStagingRegistration:
+            "The staging plist does not match the independently registered staging app and API key (docs/adr/0014)."
         case .stagingNotSetUp:
             "TTB/GoogleService-Info-Staging.plist is still the placeholder. Download the staging app's plist "
                 + "from the Firebase console and replace it (docs/adr/0014)."
@@ -70,6 +73,18 @@ enum FirebaseEnvironmentProblem: Error, Equatable, CustomStringConvertible {
 }
 
 enum FirebaseEnvironmentPolicy {
+    static func matchesStagingRegistration(
+        apiKey: String?,
+        googleAppID: String?,
+        expectedAPIKey: String?,
+        expectedGoogleAppID: String?
+    ) -> Bool {
+        guard let expectedAPIKey, !expectedAPIKey.isEmpty, !expectedAPIKey.hasPrefix("$("),
+              let expectedGoogleAppID, !expectedGoogleAppID.isEmpty, !expectedGoogleAppID.hasPrefix("$(")
+        else { return false }
+        return apiKey == expectedAPIKey && googleAppID == expectedGoogleAppID
+    }
+
     /// Nil when `projectID` is allowed for `environment`.
     ///
     /// `allowsPlaceholder` is true only for launches that connect to nothing: the unit-test host and
@@ -124,6 +139,16 @@ enum FirebaseConfigurator {
             allowsPlaceholder: allowsPlaceholder
         ) {
             preconditionFailure(problem.description)
+        }
+        if environment == .staging, options.projectID == FirebaseEnvironment.stagingProjectID {
+            guard FirebaseEnvironmentPolicy.matchesStagingRegistration(
+                apiKey: options.apiKey,
+                googleAppID: options.googleAppID,
+                expectedAPIKey: bundle.object(forInfoDictionaryKey: "TRIQ_EXPECTED_STAGING_FIREBASE_API_KEY") as? String,
+                expectedGoogleAppID: bundle.object(forInfoDictionaryKey: "TRIQ_EXPECTED_STAGING_FIREBASE_APP_ID") as? String
+            ) else {
+                preconditionFailure(FirebaseEnvironmentProblem.untrustedStagingRegistration.description)
+            }
         }
         FirebaseApp.configure(options: options)
     }

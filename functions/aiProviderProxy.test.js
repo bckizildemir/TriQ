@@ -444,7 +444,7 @@ test("trio suggestions tolerate numbered output without category", async () => {
 const fakeOptions = {
   user: { uid: "user-1" },
   provider: "fake",
-  projectId: "triq-staging",
+  projectId: "triq-staging-20261217",
   fetchImpl: async () => {
     throw new Error("the fake provider must not call the network");
   },
@@ -493,4 +493,12 @@ test("fake provider refuses the production project", async () => {
     }),
     (error) => error.code === "failed-precondition" && error.details?.reason === "configuration"
   );
+});
+
+test("staging cannot fall through to an external provider", async () => {
+  const data = { question: "Question?", category: "Life" };
+  for (const provider of [undefined, "groq", "openrouter"]) {
+    const result = await askAIQuestion({ ...fakeOptions, provider, data });
+    assert.equal(result.responses.length, 3);
+  }
 });

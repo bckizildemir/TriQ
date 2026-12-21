@@ -2,14 +2,14 @@
 //
 // Tests, the emulator and agent runs on staging set AI_PROVIDER=fake: no network call, no API key,
 // no quota spent, and the same input always gives the same answer. It never runs on production: the
-// production project id is refused, so a wrong .env file fails loudly instead of serving fake text to
-// real users.
+// pinned staging or named demo project is required.
 //
 // The text is shaped like a real model's reply for each kind of call, so the same parsers in
 // aiProviderProxy.js run on it and a parser regression still shows up.
 
 const FAKE_PROVIDER = "fake";
-const PRODUCTION_PROJECT_ID = "ttbp-9d652";
+const STAGING_PROJECT_ID = "triq-staging-20261217";
+const FAKE_PROJECT_IDS = new Set([STAGING_PROJECT_ID, "demo-ttb-rules"]);
 
 class FakeProviderRefused extends Error {
   constructor(message) {
@@ -19,7 +19,7 @@ class FakeProviderRefused extends Error {
 }
 
 // The project the function runs in. Cloud Functions and the emulator set GCLOUD_PROJECT; FIREBASE_CONFIG
-// carries it too. Unknown outside both (unit tests), which is allowed.
+// carries it too. Missing identity is refused by the fake provider.
 function currentProjectId(env = process.env) {
   if (env.GCLOUD_PROJECT) return env.GCLOUD_PROJECT;
   if (env.GOOGLE_CLOUD_PROJECT) return env.GOOGLE_CLOUD_PROJECT;
@@ -45,12 +45,12 @@ function shortHash(text) {
  * @param {object} options
  * @param {string} options.prompt   the prompt the real provider would get
  * @param {{kind: "list"|"question"|"json", count?: number}} options.expect  the reply shape the caller parses
- * @param {string} [options.projectId]  the running project; production is refused
+ * @param {string} [options.projectId]  the running project; unknown and production project IDs are refused
  * @returns {string} the reply text
  */
 function fakeProviderContent({ prompt, expect, projectId }) {
-  if (projectId === PRODUCTION_PROJECT_ID) {
-    throw new FakeProviderRefused("The fake AI provider never runs on the production project.");
+  if (!FAKE_PROJECT_IDS.has(projectId)) {
+    throw new FakeProviderRefused("The fake AI provider requires the pinned staging or local demo project.");
   }
   const tag = shortHash(String(prompt || ""));
   const count = Number.isInteger(expect?.count) && expect.count > 0 ? expect.count : 3;
@@ -71,9 +71,9 @@ function fakeProviderContent({ prompt, expect, projectId }) {
 }
 
 module.exports = {
+  STAGING_PROJECT_ID,
   FAKE_PROVIDER,
   FakeProviderRefused,
-  PRODUCTION_PROJECT_ID,
   currentProjectId,
   fakeProviderContent,
 };

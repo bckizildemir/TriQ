@@ -33,6 +33,15 @@ struct FirebaseEnvironmentPolicyTests {
             environment: .production, projectID: Self.production, allowsPlaceholder: true) == .testHostPointsAtProduction)
     }
 
+    @Test func realStagingRequiresIndependentlyMatchedRegistration() {
+        let matches = FirebaseEnvironmentPolicy.matchesStagingRegistration
+        #expect(matches("stage-key", "stage-app", "stage-key", "stage-app"))
+        #expect(!matches("prod-key", "stage-app", "stage-key", "stage-app"))
+        #expect(!matches("stage-key", "other-app", "stage-key", "stage-app"))
+        #expect(!matches("stage-key", "stage-app", nil, "stage-app"))
+        #expect(!matches("stage-key", "stage-app", "stage-key", "$(UNSET)"))
+    }
+
     @Test func aRealLaunchRefusesThePlaceholder() {
         let problem = FirebaseEnvironmentPolicy.problem(
             environment: .staging, projectID: Self.placeholder, allowsPlaceholder: false)

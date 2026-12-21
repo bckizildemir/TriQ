@@ -78,14 +78,17 @@ not confirmed on 2026-12-18).
    `(default)` on `triq-staging-20261217`; a read-only check on the Mac confirmed Native, Standard, `eur3`, created
    2026-12-19 00:12 UTC. Production was read back as `eur3` first. Next: Storage and the Auth providers.
 3. Verify or register the iOS app `app.berke.can.kizildemir.ttb.staging` and the Auth providers used for testing.
-   Put its trusted plist in the checkout and keep a separately downloaded copy for the verifier.
+   Put its plist in the checkout and keep a separately downloaded copy for the verifier. From that independent
+   registration, set `TRIQ_EXPECTED_STAGING_FIREBASE_APP_ID` and `TRIQ_EXPECTED_STAGING_FIREBASE_API_KEY` in the
+   ignored local `TTB/Secrets.xcconfig`. A normal Debug launch will stop unless both values match; offline tests
+   keep the placeholder without enabling the live environment.
 4. App Check: verify the provider and that only staging test-device registrations are used. APNs: verify the
    staging App ID, provisioning profile and staging Firebase Messaging APNs setup before push testing.
 5. `firebase deploy --only firestore:rules,firestore:indexes,storage --project staging`. **Firestore rules and
    indexes done (2026-12-19, owner's yes):** deployed to `triq-staging-20261217` only, from #336 at d5b3489 (the same
    rules and indexes as `main`); production untouched. Storage rules wait for the staging bucket.
 6. Functions need Blaze: billing account and budget alert (costs money, its own yes); staging secrets
-   (`GROQ_API_KEY` from a separate staging key, `OPENROUTER_API_KEY`, `PEXELS_API_KEY`), then
-   `firebase deploy --only functions --project staging`.
+   only when actually needed by approved staging functions. The pinned staging project always picks the fake AI
+   provider locally in this branch. Do not assume the deployed staging version has that protection until verified.
 7. Seed categories and badges once; `node reset_staging.js --project <id> --commit` seeds the questions.
 8. Apple Developer: the staging App ID with Associated Domains, App Attest and Push; automatic signing on the Mac.
