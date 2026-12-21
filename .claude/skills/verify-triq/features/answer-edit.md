@@ -5,12 +5,12 @@ image and saves again. A removed image is deleted from Storage after the text sa
 Status: proved 2026-12-02 (run `2026-12-02-104235-5ff5`, guest): change text, add image, add-and-remove in one session, save with image, relaunch shows the image, remove the saved image, save, relaunch shows none. First save and Find Image are proved in [Question
 card](./question-card.md); this file covers the second and third save.
 
-**Live-data class: writes live and AI call.** Opening the card is an AI call (`suggestQuickAnswers` below 5 stored
+**Data class: writes staging and AI call.** Opening the card is an AI call (`suggestQuickAnswers` below 5 stored
 quick answers). Every save calls `saveQuestionAnswers` (`QuestionService.swift:184`); a Find Image pick calls
 `saveSuggestedAnswerImage` at save (`AnswerImageSuggestionService.swift:79`) and then `saveQuestionAnswers` once more
 with the image URL (`AnswerDraftStore.finish`, `AnswerDraftStore.swift:193-300`); Find Image itself is the live call
 `suggestAnswerImages`. A removed image is a client Storage delete of `answers/<uid>/<questionId>/slot_<n>.jpg`
-(`ImageService.swift:78,213`; no function log). Standing yes for live writes and AI calls (`../SKILL.md`). Record the
+(`ImageService.swift:78,213`; no function log). Staging writes and the fake AI provider only (`../SKILL.md`, "Staging Firebase"). Record the
 question id.
 
 ## Sub-features
@@ -59,13 +59,12 @@ first full save also changes badges and statistics: [Profile edit](./profile-edi
   0 shows `Water`, the others the old values, no image. `vt shot edit-after-revive`.
 - Save an image: reopen, "Add image" on field 1 → Find Image → pick → `vt tap --once --id
   question-card-fullscreen-save`. Wait ~10 s (text save, image copy, URL save). `vt revive`, reopen: field 1 shows
-  `Open image`. `vt shot edit-image-saved`. Optional read-only proof of the Storage file: `gcloud storage ls -l
-  "gs://ttbp-9d652.firebasestorage.app/answers/*/<qid>/"` lists `slot_1.jpg` with today's time (it lists every user's
-  file for that question: pick the newest).
+  `Open image`. `vt shot edit-image-saved`. Use the staging UI read-back as proof; do not list
+  objects in a production bucket.
 - Remove a saved image: reopen, `vt tap --label 'Delete image' --element-type Button`, save with
-  `question-card-fullscreen-save`. Wait ~7 s, `vt revive`, reopen: no `Open image` on field 1. The same `gcloud
-  storage ls` no longer lists `slot_1.jpg` for this uid (expected, unproved).
-- Record: `feature=answer-edit entry=home-card change+image+remove+relaunch result=pass` and `live=` lines for
+  `question-card-fullscreen-save`. Wait ~7 s, `vt revive`, reopen: no `Open image` on field 1.
+  Physical object deletion remains unproved without separate authorized staging evidence.
+- Record: `feature=answer-edit entry=home-card change+image+remove+relaunch result=pass` and `staging=` lines for
   `suggestQuickAnswers`, `suggestAnswerImages`, `saveSuggestedAnswerImage`, `saveQuestionAnswers` (question id, one
   per save) and the Storage delete.
 

@@ -1,13 +1,18 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
+const fs = require("node:fs");
+const path = require("node:path");
+
 const {
   AI_QUERY_GROUP,
+  IMAGE_SAVE_GROUP,
   IMAGE_SUGGESTION_GROUP,
   PROJECT_DAILY_LIMITS,
   PROJECT_MINUTE_LIMIT,
   PROJECT_USAGE_COLLECTION,
   QUICK_ANSWER_GROUP,
+  SHARE_WRITE_GROUP,
   USAGE_COLLECTION,
   consumeDailyQuota,
   dayKeyFor,
@@ -28,10 +33,34 @@ test("anonymous callers get the guest limit and permanent callers get the full l
   assert.equal(limitFor(QUICK_ANSWER_GROUP, false), 200);
 });
 
+test("image suggestions, image saves and share writes each have their own guest and account limit", () => {
+  assert.equal(limitFor(IMAGE_SUGGESTION_GROUP, true), 30);
+  assert.equal(limitFor(IMAGE_SUGGESTION_GROUP, false), 100);
+  assert.equal(limitFor(IMAGE_SAVE_GROUP, true), 15);
+  assert.equal(limitFor(IMAGE_SAVE_GROUP, false), 60);
+  assert.equal(limitFor(SHARE_WRITE_GROUP, true), 5);
+  assert.equal(limitFor(SHARE_WRITE_GROUP, false), 50);
+});
+
+// The group names are keys inside stored counter documents and the collection names are matched
+// by firestore.rules. Renaming one resets every caller's count on deploy or leaves the counter
+// outside its server-only rule, so they are pinned to the stored and rule values.
+test("stored group keys and counter collections keep their persisted names", () => {
+  assert.deepEqual(
+    [AI_QUERY_GROUP, QUICK_ANSWER_GROUP, IMAGE_SUGGESTION_GROUP, IMAGE_SAVE_GROUP, SHARE_WRITE_GROUP],
+    ["aiQuery", "quickAnswers", "imageSuggestions", "answerImageSaves", "shareWrites"]
+  );
+  const rules = fs.readFileSync(path.join(__dirname, "..", "firestore.rules"), "utf8");
+  for (const collection of [USAGE_COLLECTION, PROJECT_USAGE_COLLECTION]) {
+    assert.match(rules, new RegExp(`match /${collection}/\\{`), `firestore.rules has no rule for ${collection}`);
+  }
+  assert.deepEqual([USAGE_COLLECTION, PROJECT_USAGE_COLLECTION], ["aiUsageDaily", "aiUsageProjectDaily"]);
+});
+
 test("an unknown group is a programming error, not a request the caller can make", () => {
   assert.throws(
     () => limitFor("notAGroup", false),
-    (error) => error.code === "internal"
+    (error) => error.code === "internal" && error.message === "Unknown AI usage group: notAGroup."
   );
 });
 
@@ -249,6 +278,80 @@ test("the limits stay under the provider's free tier: 1000 requests a day and 30
   }
   assert.ok(dailyTotal <= 200, `project daily total ${dailyTotal} must stay at or under 200`);
   assert.ok(PROJECT_MINUTE_LIMIT < 30);
+});
+
+test("a token without provider or email fields is a guest, and a missing token does not throw", () => {
+  assert.equal(isGuestToken(undefined), true);
+  assert.equal(isGuestToken({}), true);
+  assert.equal(isGuestToken({ email_verified: true }), false);
+});
+
+test("an authenticated request without a token is charged as a non-anonymous caller in the guest pool", async () => {
+  const db = createFakeDb({
+    [`${USAGE_COLLECTION}/user-1`]: { dayKey: "2026-07-31", counts: { [AI_QUERY_GROUP]: 5 } },
+  });
+  const guarded = withDailyQuota(
+    { db, group: AI_QUERY_GROUP, now: () => new Date("2026-07-31T09:00:00Z") },
+    async () => "handler ran"
+  );
+
+  assert.equal(await guarded({ auth: { uid: "user-1" } }), "handler ran");
+  assert.equal(db.documents.get(`${USAGE_COLLECTION}/user-1`).counts[AI_QUERY_GROUP], 6);
+  assert.equal(db.documents.get(PROJECT_DOC).counts[`${AI_QUERY_GROUP}:guest`], 1);
+});
+
+test("without an injected clock the call counts against the real current UTC day", async () => {
+  const db = createFakeDb();
+  const before = dayKeyFor(new Date());
+  await withDailyQuota({ db, group: IMAGE_SUGGESTION_GROUP }, async () => "ran")({
+    auth: { uid: "user-1", token: { email_verified: true } },
+  });
+  const after = dayKeyFor(new Date());
+
+  assert.ok([before, after].includes(db.documents.get(`${USAGE_COLLECTION}/user-1`).dayKey));
+});
+
+// The client shows these messages; a rejection that loses its text reaches the user as a blank error.
+test("each rejection carries the message the client shows", async () => {
+  const atLimit = createFakeDb({ [`${USAGE_COLLECTION}/user-1`]: { dayKey: "2026-07-31", counts: { [AI_QUERY_GROUP]: 20 } } });
+  await assert.rejects(() => consume(atLimit), { message: "Daily limit reached." });
+
+  const poolSpent = createFakeDb({
+    [PROJECT_DOC]: { dayKey: "2026-07-31", counts: { [`${AI_QUERY_GROUP}:verified`]: PROJECT_DAILY_LIMITS[AI_QUERY_GROUP].verified } },
+  });
+  await assert.rejects(() => consume(poolSpent), { message: "Daily limit reached." });
+
+  const minuteSpent = createFakeDb({
+    [PROJECT_DOC]: { dayKey: "2026-07-31", counts: {}, minuteKey: "2026-07-31T09:00", minuteCount: PROJECT_MINUTE_LIMIT },
+  });
+  await assert.rejects(() => consume(minuteSpent), { message: "Too many requests. Try again in a minute." });
+
+  const guarded = withDailyQuota({ db: createFakeDb(), group: AI_QUERY_GROUP }, async () => "ran");
+  await assert.rejects(() => guarded({ data: {} }), { message: "Authentication is required." });
+});
+
+test("a stored day or minute key that is not a string is ignored, never kept", async () => {
+  const db = createFakeDb({
+    [`${USAGE_COLLECTION}/user-1`]: { dayKey: ["2099-01-01"], counts: { [AI_QUERY_GROUP]: 20 } },
+    [PROJECT_DOC]: { dayKey: "2026-07-31", counts: {}, minuteKey: ["2099-01-01T00:00"], minuteCount: PROJECT_MINUTE_LIMIT },
+  });
+
+  const result = await consume(db);
+
+  assert.deepEqual(result, { used: 1, limit: 20 });
+  assert.equal(db.documents.get(`${USAGE_COLLECTION}/user-1`).dayKey, "2026-07-31");
+  assert.equal(db.documents.get(PROJECT_DOC).minuteKey, "2026-07-31T09:00");
+  assert.equal(db.documents.get(PROJECT_DOC).minuteCount, 1);
+});
+
+test("a minute count that is not a number counts as zero in the same minute", async () => {
+  const db = createFakeDb({
+    [PROJECT_DOC]: { dayKey: "2026-07-31", counts: {}, minuteKey: "2026-07-31T09:00", minuteCount: "19" },
+  });
+
+  await consume(db);
+
+  assert.equal(db.documents.get(PROJECT_DOC).minuteCount, 1);
 });
 
 test("only a non-anonymous account with a verified email is outside the guest pool", () => {

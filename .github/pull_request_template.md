@@ -4,7 +4,7 @@
 
 <!--
 When TTB/**, functions/**, firestore.rules, or storage.rules changes, fill in
-one option below and delete the other field:
+one option below and leave the other field blank or delete it:
 - Result: PASS
   Evidence: ~/verify-evidence/triq/<run-folder>/
 - Result: not-needed

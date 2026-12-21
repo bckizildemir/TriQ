@@ -5,7 +5,7 @@ database. A chip row pinned above the feed opens a category's full list. Proved 
 `2026-10-15-005622-39fa`, iOS 26.5) and on 2026-10-21 (run `2026-10-21-140704-1396`, iOS 27.0,
 English), Best Of and the scroll included. Re-driven 2026-11-12 (run `2026-11-12-180550-18bb`, iOS 27.0, English).
 
-**Live-data class: reads live.** Snapshot listeners on `questions` and `categories`; no write.
+**Data class: reads staging.** Snapshot listeners on `questions` and `categories`; no write.
 
 ## Sub-features
 

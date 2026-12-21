@@ -35,6 +35,9 @@ run 0 function '["functions/share.js"]' "$pass"
 run 0 firestore '["firestore.rules"]' "$pass"
 run 0 storage '["storage.rules"]' "$skip"
 run 0 mixed '["docs/feature-map.md", "functions/share.js"]' "$skip"
+run 0 template-pass "$bare" $'## Verification\nResult: PASS\nEvidence: ~/verify-evidence/triq/sample/\nReason:'
+run 0 template-not-needed "$bare" $'## Verification\nResult: not-needed\nEvidence:\nReason: Documentation-only clarification.'
+run 1 duplicate-unused-field "$bare" "$skip"$'\nEvidence:\nEvidence:'
 run 0 crlf "$bare" $'## Verification\r\nResult: not-needed\r\nReason: Test fixture.\r'
 run 0 markdown "$bare" $'## Verification ##\n- Result: PASS\n- Evidence: \x60/Users/test/verify-evidence/triq/sample-01\x60'
 run 0 commented-example "$bare" "$skip"$'\n<!--\nResult: PASS\nEvidence: example\n-->'

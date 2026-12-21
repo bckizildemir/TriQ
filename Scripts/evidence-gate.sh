@@ -76,6 +76,7 @@ status=$(jq -nr --rawfile body "$body_file" --rawfile files "$files_file" '
   def evidence_path:
     sub("^\u0060(?<path>[^\u0060]+)\u0060$"; "\(.path)")
     | test("^(?:~/|/)?(?:[^\\s<>:\u0060]+/)?verify-evidence/triq/[A-Za-z0-9][A-Za-z0-9._-]*/?$");
+  def absent_or_blank: . == [] or . == [""];
   def reason: length > 0 and (test("^<[^>]+>$") | not);
 
   ($files | fromjson) as $paths
@@ -91,9 +92,9 @@ status=$(jq -nr --rawfile body "$body_file" --rawfile files "$files_file" '
           | ($sections[0] | values("Evidence")) as $evidence
           | ($sections[0] | values("Reason")) as $reasons
           | if $results == ["PASS"] and ($evidence | length) == 1
-               and ($evidence[0] | evidence_path) and $reasons == [] then "pass"
+               and ($evidence[0] | evidence_path) and ($reasons | absent_or_blank) then "pass"
             elif $results == ["not-needed"] and ($reasons | length) == 1
-                 and ($reasons[0] | reason) and $evidence == [] then "not-needed"
+                 and ($reasons[0] | reason) and ($evidence | absent_or_blank) then "not-needed"
             else "invalid-verification"
             end
         end

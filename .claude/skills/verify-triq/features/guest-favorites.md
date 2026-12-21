@@ -6,9 +6,9 @@ sub-features proved on 2026-10-21 (run `2026-10-21-140704-1396`, iOS 27.0, Engli
 2026-11-12 (run `2026-11-12-180550-18bb`): toggle, milestone toast, strip, the strip CTA into the
 upgrade and the migration toast, and the signed-in star. The cap (`fav-cap`) was not re-driven.
 
-**Live-data class:** local only for a guest (no `toggleQuestionFavorite` / `addQuestionFavorites`
+**Data class:** local only for a guest (no `toggleQuestionFavorite` / `addQuestionFavorites`
 in the device log). For a signed-in account the same tap calls the callable
-`toggleQuestionFavorite` (writes live); this file covers the guest only.
+`toggleQuestionFavorite` (writes staging); this file covers the guest only.
 
 ## Sub-features
 
@@ -57,16 +57,16 @@ Preconditions: [Guest onboarding](./guest-onboarding.md) done; Home shows a card
 - Upgrade by the strip: with the strip on screen, `vt tap --id guest-favorite-strip-cta` (on
   2026-11-12 the first tap showed no sheet and the second opened it: read `vt ui` for
   `guest-upgrade-sheet` before you tap again), then fill the form as in [Profile](./profile.md). The
-  upgrade **writes live** (standing yes). Take `vt shot` right after "Create Account": the toast
+  upgrade **writes staging** (disposable staging account). Take `vt shot` right after "Create Account": the toast
   goes away within seconds.
-- Signed-in star (writes live): `vt tap --once --id question-card-favorite-home.today-<questionId>`.
+- Signed-in star (writes staging): `vt tap --once --id question-card-favorite-home.today-<questionId>`.
   Expect "Remove from favorites" on that id, then Profile → `profile-content-favorites` lists it.
 - Record: `feature=guest-favorites entry=category-list-star+profile-favorites+cap result=pass`.
 
 ## Gotchas
 
 - `favorite-limit-create-account` and the strip's `guest-favorite-strip-cta` open the account upgrade,
-  which writes live (covered by the standing yes until release; see
+  which writes staging (disposable staging data only; see
   [Profile and guest upgrade](./profile.md)).
 - A guest's favorites stay on the device only; a fresh device starts with none. On 2026-11-12 the
   upgrade carried the 3 favorites over: `addquestionfavorites` 200 in the server log (on 2026-10-21 the
