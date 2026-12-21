@@ -87,8 +87,10 @@ not confirmed on 2026-12-18).
 5. `firebase deploy --only firestore:rules,firestore:indexes,storage --project staging`. **Firestore rules and
    indexes done (2026-12-19, owner's yes):** deployed to `triq-staging-20261217` only, from #336 at d5b3489 (the same
    rules and indexes as `main`); production untouched. Storage rules wait for the staging bucket.
-6. Functions need Blaze: billing account and budget alert (costs money, its own yes); staging secrets
-   only when actually needed by approved staging functions. The pinned staging project always picks the fake AI
-   provider locally in this branch. Do not assume the deployed staging version has that protection until verified.
+6. Functions deployment needs Blaze and a separate cost approval. The pinned staging project always picks
+   fake AI in this branch, but the existing callable configuration still binds and reads `GROQ_API_KEY` and
+   `OPENROUTER_API_KEY`. Do not copy real provider keys: review staging-only placeholders or split the bindings
+   before any deploy. Treat Pexels/external features separately. Do not assume the deployed staging version
+   has these protections until verified.
 7. Seed categories and badges once; `node reset_staging.js --project <id> --commit` seeds the questions.
 8. Apple Developer: the staging App ID with Associated Domains, App Attest and Push; automatic signing on the Mac.
