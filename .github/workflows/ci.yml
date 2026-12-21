@@ -79,6 +79,9 @@ jobs:
               - 'Scripts/check_model_*.sh'
               - 'Scripts/check_coverage.sh'
               - 'Scripts/test_check_coverage.sh'
+              - 'Scripts/evidence-gate.sh'
+              - 'Scripts/test_evidence-gate.sh'
+              - '.github/workflows/pr-evidence.yml'
               - 'Scripts/coverage-floor.txt'
               - '.claude/skills/verify-triq/**'
               - 'Scripts/test_verify_triq_*.py'
@@ -277,6 +280,8 @@ jobs:
       - name: Coverage script tests
         run: bash Scripts/test_check_coverage.sh
 
+      - name: PR evidence gate tests
+        run: bash Scripts/test_evidence-gate.sh
       - name: Formal skill runner tests
         run: bash Scripts/test_formal-skills.sh
 
