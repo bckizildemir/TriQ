@@ -30,6 +30,8 @@ class ProfileModel: ObservableObject {
   /// Edit Profile disables its photo and save controls while this is `true`, so an upload and a
   /// delete never race on the same Storage path.
   @Published private(set) var isRemovingPhoto: Bool = false
+  /// True during `updateProfile()`, when `username` holds a draft. `isLoading` also covers loads.
+  private var isSaving = false
 
   /// The download URL the photo was loaded from or uploaded to; the image cache key.
   private var profileImageURL: String?
@@ -43,6 +45,9 @@ class ProfileModel: ObservableObject {
   private let usernameClaimer: any ProfileUsernameClaiming
   private var loadedUsername: String = ""
   private var loadedEmail: String = ""
+  /// False until the user document was read once. At a sign-up the first read comes before the
+  /// server wrote the document, and a first read can also fail offline.
+  private var hasLoadedProfile = false
   private let loadsRemoteData: Bool
   private(set) var userId: String {
     didSet {
@@ -160,6 +165,8 @@ class ProfileModel: ObservableObject {
     email = ""
     loadedUsername = ""
     loadedEmail = ""
+    hasLoadedProfile = false
+    isLoading = false
     profileImage = nil
     profileImageURL = nil
     tempImage = nil
@@ -179,7 +186,11 @@ class ProfileModel: ObservableObject {
     isLoading = true
 
     do {
-      if let data = try await documentReader.userDocument(userId: loadedUserId) {
+      let document = try await documentReader.userDocument(userId: loadedUserId)
+      // The user changed during the read: the new user's own load sets the state.
+      guard userId == loadedUserId else { return }
+      if let data = document {
+        hasLoadedProfile = true
         username = data["username"] as? String ?? ""
         loadedUsername = username
         email = data["email"] as? String ?? ""
@@ -191,10 +202,12 @@ class ProfileModel: ObservableObject {
         applyStatistics(from: data)
 
         await applyProfilePhoto(storedValue: data["profileImageURL"])
+        guard userId == loadedUserId else { return }
       }
       isLoading = false
       await syncStoredEmail(forUserId: loadedUserId)
     } catch {
+      guard userId == loadedUserId else { return }
       alertMessage = String(
         format: String(localized: "profile.error.loadProfile"),
         locale: AppLocalization.currentLocale,
@@ -271,12 +284,38 @@ class ProfileModel: ObservableObject {
   }
 
   /// The app-wide model outlives each profile presentation (#70). Drop an alert flag that no screen
-  /// showed, such as a failed load at launch, and fetch the counters that answers saved on other
-  /// screens changed since then. The photo and username stay as they are.
+  /// showed, such as a failed load at launch, and read the user document again: answers saved on
+  /// other screens changed the counters, and a guest upgrade changed the name under the same uid.
+  /// The photo stays as it is, unless the document was never read.
   func refreshForPresentation() async {
     showingAlert = false
-    guard loadsRemoteData else { return }
-    await loadStatistics()
+    guard loadsRemoteData, !userId.isEmpty else { return }
+    guard hasLoadedProfile else {
+      await loadUserProfile()
+      return
+    }
+
+    let refreshedUserId = userId
+    let savedUsername = loadedUsername
+    let savedEmail = loadedEmail
+    do {
+      let document = try await documentReader.userDocument(userId: refreshedUserId)
+      guard userId == refreshedUserId, let data = document else { return }
+      applyStatistics(from: data)
+      // A save or an email sync during the read is newer than what the read returned.
+      guard !isSaving else { return }
+      if loadedUsername == savedUsername {
+        username = data["username"] as? String ?? ""
+        loadedUsername = username
+      }
+      if loadedEmail == savedEmail {
+        email = data["email"] as? String ?? ""
+        loadedEmail = email
+      }
+    } catch {
+      guard userId == refreshedUserId else { return }
+      showStatisticsError(error)
+    }
   }
 
   /// Refreshes just the answer counters. `loadUserProfile()` already applies them from the document
@@ -287,13 +326,17 @@ class ProfileModel: ObservableObject {
     do {
       applyStatistics(from: try await documentReader.userDocument(userId: userId))
     } catch {
-      alertMessage = String(
-        format: String(localized: "profile.error.loadStatistics"),
-        locale: AppLocalization.currentLocale,
-        error.localizedDescription
-      )
-      showingAlert = true
+      showStatisticsError(error)
     }
+  }
+
+  private func showStatisticsError(_ error: any Error) {
+    alertMessage = String(
+      format: String(localized: "profile.error.loadStatistics"),
+      locale: AppLocalization.currentLocale,
+      error.localizedDescription
+    )
+    showingAlert = true
   }
 
   /// Read-only: the answer counters are server-owned (`saveAnswer`), and the rules refuse a client
@@ -314,9 +357,11 @@ class ProfileModel: ObservableObject {
   func updateProfile() async {
     guard !userId.isEmpty else { return }
     isLoading = true
+    isSaving = true
     var didSave = false
     defer {
       isLoading = false
+      isSaving = false
       // The edit sheet writes its drafts into this shared model before the save; a failed save
       // must not leave them on screen as if they were saved.
       if !didSave {
