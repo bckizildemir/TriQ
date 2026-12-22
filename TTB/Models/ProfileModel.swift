@@ -35,6 +35,7 @@ class ProfileModel: ObservableObject {
   private var profileImageURL: String?
 
   private let fileManager = LocalFileManager.shared
+  private let documentReader: any ProfileDocumentReading
   private let photoRemover: any ProfilePhotoRemoving
   /// Owns "change email" (#262). The profile never writes a typed email: it writes the Auth email
   /// only once Auth has it.
@@ -69,12 +70,14 @@ class ProfileModel: ObservableObject {
     userId: String = "",
     startsAuthListener: Bool = true,
     loadsRemoteData: Bool = true,
+    documentReader: any ProfileDocumentReading = LiveProfileDocumentReader(),
     photoRemover: any ProfilePhotoRemoving = LiveProfilePhotoRemover(),
     emailChanger: any ProfileEmailChanging = LiveProfileEmailChanger(),
     usernameClaimer: any ProfileUsernameClaiming = LiveProfileUsernameClaimer()
   ) {
     self.userId = userId
     self.loadsRemoteData = loadsRemoteData
+    self.documentReader = documentReader
     self.photoRemover = photoRemover
     self.usernameClaimer = usernameClaimer
     self.emailChange = EmailChangeStore(changer: emailChanger)
@@ -171,14 +174,12 @@ class ProfileModel: ObservableObject {
 
   @MainActor
   func loadUserProfile() async {
-    let db = Firestore.firestore()
     guard !userId.isEmpty else { return }
     let loadedUserId = userId
     isLoading = true
 
     do {
-      let document = try await db.collection("users").document(userId).getDocument()
-      if let data = document.data() {
+      if let data = try await documentReader.userDocument(userId: loadedUserId) {
         username = data["username"] as? String ?? ""
         loadedUsername = username
         email = data["email"] as? String ?? ""
@@ -282,11 +283,9 @@ class ProfileModel: ObservableObject {
   /// it fetches, so this is for standalone refreshes rather than the initial load.
   @MainActor
   func loadStatistics() async {
-    let db = Firestore.firestore()
     guard !userId.isEmpty else { return }
     do {
-      let document = try await db.collection("users").document(userId).getDocument()
-      applyStatistics(from: document.data())
+      applyStatistics(from: try await documentReader.userDocument(userId: userId))
     } catch {
       alertMessage = String(
         format: String(localized: "profile.error.loadStatistics"),
