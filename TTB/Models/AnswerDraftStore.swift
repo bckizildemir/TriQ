@@ -182,6 +182,7 @@ final class AnswerDraftStore {
         newestSave[plan.questionId] = plan.sequence
         host.cache(plan.optimistic, for: plan.questionId)
         host.setPendingImages(plan.previews, for: plan.questionId)
+        host.keepUnsavedDraft(nil, for: plan.questionId)
     }
 
     /// Persists the answer, uploads any images, then reconciles the URLs that arrived.
@@ -208,6 +209,8 @@ final class AnswerDraftStore {
             // A newer save of this question reports its own outcome; an error for this older one
             // would be about an answer the user has already replaced.
             if !isSuperseded(plan) {
+                // The editor closed when the save started, so this is the only copy of the answer.
+                host.keepUnsavedDraft(plan.draft, for: plan.questionId)
                 host.report(.textSaveFailed)
             }
             return

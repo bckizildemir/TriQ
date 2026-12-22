@@ -199,7 +199,8 @@ struct QuestionCardExpandedView: View {
         )
 
         baseline = opened
-        _draft = State(initialValue: AnswerDraft(opened))
+        // Over the stored baseline, so a draft whose save failed counts as unsaved changes.
+        _draft = State(initialValue: model.unsavedDraft(for: questionId) ?? AnswerDraft(opened))
     }
 
     var body: some View {
@@ -299,6 +300,10 @@ struct QuestionCardExpandedView: View {
             hasUnsavedChanges: hasUnsavedChanges,
             onSave: { _ = commitDraft() }
         )
+        .onAppear {
+            // This editor holds the kept draft now: saving or dropping it is decided here.
+            model.keepUnsavedDraft(nil, for: question.id)
+        }
         .task(id: question.id) {
             analytics.capture(.questionCardOpened)
             await loadQuickAnswerSuggestions()
