@@ -3,7 +3,7 @@ import FirebaseAuth
 import FirebaseFirestore
 import SwiftUI
 
-private enum ProfileModelError: LocalizedError {
+enum ProfileModelError: LocalizedError {
   case creatorAttributionBatchTooLarge
 
   var errorDescription: String? {
@@ -40,6 +40,7 @@ class ProfileModel: ObservableObject {
   /// only once Auth has it.
   let emailChange: EmailChangeStore
   private let usernameClaimer: any ProfileUsernameClaiming
+  private let editSaver: any ProfileEditSaving
   private var loadedUsername: String = ""
   private var loadedEmail: String = ""
   private let loadsRemoteData: Bool
@@ -71,12 +72,14 @@ class ProfileModel: ObservableObject {
     loadsRemoteData: Bool = true,
     photoRemover: any ProfilePhotoRemoving = LiveProfilePhotoRemover(),
     emailChanger: any ProfileEmailChanging = LiveProfileEmailChanger(),
-    usernameClaimer: any ProfileUsernameClaiming = LiveProfileUsernameClaimer()
+    usernameClaimer: any ProfileUsernameClaiming = LiveProfileUsernameClaimer(),
+    editSaver: any ProfileEditSaving = LiveProfileEditSaver()
   ) {
     self.userId = userId
     self.loadsRemoteData = loadsRemoteData
     self.photoRemover = photoRemover
     self.usernameClaimer = usernameClaimer
+    self.editSaver = editSaver
     self.emailChange = EmailChangeStore(changer: emailChanger)
     if startsAuthListener {
       setupAuthListener()
@@ -101,7 +104,8 @@ class ProfileModel: ObservableObject {
     profileImageURL: String? = nil,
     photoRemover: any ProfilePhotoRemoving = LiveProfilePhotoRemover(),
     emailChanger: any ProfileEmailChanging = LiveProfileEmailChanger(),
-    usernameClaimer: any ProfileUsernameClaiming = LiveProfileUsernameClaimer()
+    usernameClaimer: any ProfileUsernameClaiming = LiveProfileUsernameClaimer(),
+    editSaver: any ProfileEditSaving = LiveProfileEditSaver()
   ) {
     self.init(
       userId: userId,
@@ -109,7 +113,8 @@ class ProfileModel: ObservableObject {
       loadsRemoteData: false,
       photoRemover: photoRemover,
       emailChanger: emailChanger,
-      usernameClaimer: usernameClaimer
+      usernameClaimer: usernameClaimer,
+      editSaver: editSaver
     )
     self.profileImage = profileImage
     self.profileImageURL = profileImageURL
@@ -336,7 +341,11 @@ class ProfileModel: ObservableObject {
         email: loadedEmail.isEmpty ? nil : loadedEmail
       )
 
-      try await commitProfileUpdate(username: normalizedUsername)
+      try await editSaver.commitUsername(
+        normalizedUsername,
+        userId: userId,
+        renamesQuestions: normalizedUsername != loadedUsername
+      )
 
       username = normalizedUsername
       loadedUsername = normalizedUsername
@@ -356,35 +365,14 @@ class ProfileModel: ObservableObject {
     }
   }
 
-  private func commitProfileUpdate(username: String) async throws {
-    let db = Firestore.firestore()
-    let batch = db.batch()
-    let userRef = db.collection("users").document(userId)
-
-    batch.updateData([
-      "username": username,
-      "updatedAt": FieldValue.serverTimestamp(),
-    ], forDocument: userRef)
-
-    if username != loadedUsername {
-      let authoredQuestions = try await db.collection("questions")
-        .whereField("createdBy", isEqualTo: userId)
-        .getDocuments()
-
-      let userCreatedQuestionRefs = authoredQuestions.documents
-        .filter { $0.data()["source"] as? String == QuestionSource.userCreated.rawValue }
-        .map(\.reference)
-
-      guard userCreatedQuestionRefs.count <= 499 else {
-        throw ProfileModelError.creatorAttributionBatchTooLarge
-      }
-
-      for questionRef in userCreatedQuestionRefs {
-        batch.updateData(["creatorUsername": username], forDocument: questionRef)
-      }
-    }
-
-    try await batch.commit()
+  /// Saves what the edit sheet holds. Returns `true` when everything was saved, so the sheet can close.
+  func saveEdits(username: String, photo: UIImage?) async -> Bool {
+    self.username = username
+    if let photo { tempImage = photo }
+    await updateProfile()
+    guard !showingAlert else { return false }
+    await updateProfileImage()
+    return !showingAlert
   }
 
   @MainActor
@@ -404,18 +392,10 @@ class ProfileModel: ObservableObject {
   @MainActor
   @discardableResult
   func uploadProfileImage(_ image: UIImage) async -> Bool {
-    let db = Firestore.firestore()
     guard !userId.isEmpty else { return false }
 
     do {
-      let downloadURL = try await ImageService.shared.uploadProfileImage(image)
-
-      // Persist download URL to Firestore so other devices can load it
-      try await db.collection("users").document(userId).updateData([
-        "profileImageURL": downloadURL,
-        "hasProfilePicture": true,
-        "updatedAt": FieldValue.serverTimestamp(),
-      ])
+      let downloadURL = try await editSaver.uploadPhoto(image, userId: userId)
       profileImageURL = downloadURL
 
       // Also cache locally for offline access. The JPEG encode plus disk write is several hundred

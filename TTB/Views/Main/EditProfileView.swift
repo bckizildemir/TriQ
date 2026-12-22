@@ -135,13 +135,7 @@ struct EditProfileView: View {
                         Task {
                             isSaving = true
                             defer { isSaving = false }
-                            model.username = tempUsername
-                            await model.updateProfile()
-                            guard !model.showingAlert else { return }
-                            if model.tempImage != nil {
-                                await model.updateProfileImage()
-                            }
-                            guard !model.showingAlert else { return }
+                            guard await model.saveEdits(username: tempUsername, photo: nil) else { return }
                             dismiss()
                         }
                     } label: {
