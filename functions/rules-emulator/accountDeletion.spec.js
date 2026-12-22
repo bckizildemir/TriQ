@@ -93,11 +93,14 @@ async function seedWorld() {
     "questions/seeded1": {
       source: "seeded",
       favoriteUserIds: ["alice", "bob"],
-      answerStats: { 0: { tea: 2 }, 1: { cake: 1, pie: 1 } },
+      answerStats: { 0: { tea: 4 }, 1: { cake: 3 } },
       totalRespondents: 2,
       todayRespondents: 0,
       todayDate: "",
       lastAnsweredAt: answeredAt,
+    },
+    "questions/seeded1/serverState/answerStats": {
+      slots: { 0: { tea: 4 }, 1: { cake: 3, pie: 1 } },
     },
     "questions/seeded1/userAnswers/alice": { userId: "alice", answers: ["tea", "cake"], answeredAt },
     "questions/seeded1/userAnswers/bob": { userId: "bob", answers: ["tea", "pie"], answeredAt },
@@ -291,7 +294,12 @@ describe("deleteOwnAccountData", () => {
     const seeded = await data("questions/seeded1");
     assert.deepEqual(seeded.favoriteUserIds, ["bob"]);
     assert.equal(seeded.totalRespondents, 1);
-    assert.deepEqual(seeded.answerStats, { 0: { tea: 1 }, 1: { pie: 1 } });
+    // Two people are left with "cake", too few to publish; the server keeps the full counts.
+    assert.deepEqual(seeded.answerStats, { 0: { tea: 3 } });
+    assert.deepEqual((await data("questions/seeded1/serverState/answerStats")).slots, {
+      0: { tea: 3 },
+      1: { cake: 2, pie: 1 },
+    });
 
     assert.equal((await data("questionListShares/bobShare")).acceptedRecipientCount, 1);
     assert.equal((await data("questionListShares/carolShare")).acceptedRecipientCount, 0);

@@ -207,7 +207,7 @@ test("saveQuestionAnswers writes per-user answers and aggregate stats", async ()
   });
 
   assert.deepEqual(result, { didWrite: true });
-  assert.deepEqual(db.getDocument("questions/q1").answerStats, {
+  assert.deepEqual(db.getDocument("questions/q1/serverState/answerStats").slots, {
     0: { One: 1 },
     1: { Two: 1 },
     2: { Three: 1 },
@@ -258,7 +258,7 @@ test("saveQuestionAnswers edits previous answers without double-counting complet
     createTimestampFromDate: (date) => date,
   });
 
-  assert.deepEqual(db.getDocument("questions/q1").answerStats, {
+  assert.deepEqual(db.getDocument("questions/q1/serverState/answerStats").slots, {
     0: { New: 1 },
     1: { Two: 1 },
     2: { Three: 1 },
@@ -266,6 +266,51 @@ test("saveQuestionAnswers edits previous answers without double-counting complet
   assert.equal(db.getDocument("questions/q1").totalRespondents, 1);
   assert.equal(db.getDocument("questions/q1").todayRespondents, 1);
   assert.equal(db.getDocument("users/user-1").totalAnswered, 1);
+});
+
+test("saveQuestionAnswers publishes an answer only once three people gave it", async () => {
+  const db = createFakeDb({
+    "questions/q1": { source: "seeded", category: "Daily", answerStats: {}, totalRespondents: 0 },
+  });
+  const save = (uid, answers) => saveQuestionAnswers({
+    db,
+    user: { uid, isAnonymous: true },
+    data: { questionId: "q1", answers },
+    createTimestampFromDate: (date) => date,
+  });
+  const published = () => db.getDocument("questions/q1").answerStats;
+
+  await save("user-1", ["Tea", "My name is Ada", ""]);
+  assert.deepEqual(published(), {});
+  await save("user-2", ["Tea", "", ""]);
+  assert.deepEqual(published(), {});
+  await save("user-3", ["Tea", "", ""]);
+  assert.deepEqual(published(), { 0: { Tea: 3 } });
+  await save("user-3", ["Coffee", "", ""]);
+  assert.deepEqual(published(), {});
+});
+
+test("saveQuestionAnswers keeps the counts a question published before the threshold", async () => {
+  const db = createFakeDb({
+    "questions/q1": {
+      source: "seeded",
+      category: "Daily",
+      answerStats: { 0: { Tea: 2, "My name is Ada": 1 } },
+      totalRespondents: 3,
+    },
+  });
+
+  await saveQuestionAnswers({
+    db,
+    user: { uid: "user-4", isAnonymous: true },
+    data: { questionId: "q1", answers: ["Tea", "", ""] },
+    createTimestampFromDate: (date) => date,
+  });
+
+  assert.deepEqual(db.getDocument("questions/q1").answerStats, { 0: { Tea: 3 } });
+  assert.deepEqual(db.getDocument("questions/q1/serverState/answerStats").slots, {
+    0: { Tea: 3, "My name is Ada": 1 },
+  });
 });
 
 function createFakeDb(initialDocuments) {

@@ -350,6 +350,23 @@ describe("account deletion: the owner's client cannot delete server-owned data",
   });
 });
 
+describe("answer counts", () => {
+  test("no client reads the full counts, which hold answers only one person gave", async () => {
+    const path = "questions/q1/serverState/answerStats";
+    await seed(async (admin) => {
+      await admin.doc("questions/q1").set({ source: "seeded", isAnnounced: true });
+      await admin.doc(path).set({ slots: { 0: { "My name is Ada": 1 } } });
+      await admin.doc("users/admin").set({ isAdmin: true });
+    });
+
+    await assertFails(db("alice").doc(path).get());
+    await assertFails(db("admin").doc(path).get());
+    await assertFails(db("alice").collection("questions/q1/serverState").get());
+    await assertFails(db("alice").collectionGroup("serverState").get());
+    await assertFails(db("alice").doc(path).set({ slots: {} }));
+  });
+});
+
 describe("storage", () => {
   const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
 

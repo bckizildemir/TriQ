@@ -1,5 +1,6 @@
 const { HttpsError } = require("firebase-functions/v2/https");
 const { USAGE_COLLECTION, dayKeyFor } = require("./aiUsageLimit");
+const { fullAnswerStatsRef, fullAnswerStatsValue, publishedAnswerStats } = require("./answerStats");
 const { FieldPath, FieldValue, Timestamp } = require("firebase-admin/firestore");
 
 // Firestore allows 500 writes in one batch. Stay under it.
@@ -295,12 +296,14 @@ async function deleteAnswerImagesIfPresent(bucket, userId, questionId) {
 
 async function deleteAnswerForAccountDeletion(db, questionRef, userId) {
   const userAnswerRef = questionRef.collection("userAnswers").doc(userId);
+  const fullStatsRef = fullAnswerStatsRef(questionRef);
   const replacementLastAnsweredAt = await latestRemainingAnsweredAt(questionRef, userId);
 
   return db.runTransaction(async (transaction) => {
-    const [questionSnapshot, userAnswerSnapshot] = await Promise.all([
+    const [questionSnapshot, userAnswerSnapshot, fullStatsSnapshot] = await Promise.all([
       transaction.get(questionRef),
       transaction.get(userAnswerRef),
+      transaction.get(fullStatsRef),
     ]);
 
     if (!userAnswerSnapshot.exists) {
@@ -319,7 +322,7 @@ async function deleteAnswerForAccountDeletion(db, questionRef, userId) {
 
     const updatedState = applyQuestionAnswerDeletion(
       {
-        answerStats: answerStatsFromFirestore(questionData.answerStats),
+        answerStats: answerStatsFromFirestore(fullAnswerStatsValue(fullStatsSnapshot, questionData)),
         totalRespondents: numberOrZero(questionData.totalRespondents),
         todayRespondents: numberOrZero(questionData.todayRespondents),
         todayDate: typeof questionData.todayDate === "string" ? questionData.todayDate : "",
@@ -331,7 +334,7 @@ async function deleteAnswerForAccountDeletion(db, questionRef, userId) {
     );
 
     transaction.update(questionRef, {
-      answerStats: answerStatsForFirestore(updatedState.answerStats),
+      answerStats: publishedAnswerStats(updatedState.answerStats),
       totalRespondents: updatedState.totalRespondents,
       todayRespondents: updatedState.todayRespondents,
       todayDate: updatedState.todayDate,
@@ -339,6 +342,7 @@ async function deleteAnswerForAccountDeletion(db, questionRef, userId) {
         ? Timestamp.fromDate(updatedState.lastAnsweredAt)
         : FieldValue.delete(),
     });
+    transaction.set(fullStatsRef, { slots: answerStatsForFirestore(updatedState.answerStats) });
     transaction.delete(userAnswerRef);
     return true;
   });
