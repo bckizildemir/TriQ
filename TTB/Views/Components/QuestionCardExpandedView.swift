@@ -76,8 +76,8 @@ struct QuestionCardExpandedView: View {
     /// The stored answer when the editor opened. `baseline` follows the model when the parent
     /// renders again; this does not.
     @State private var openedAnswer: NormalizedAnswer
-    /// A save started, so this editor is closing. A draft that fails now is for the next editor.
-    @State private var didHandOffDraft = false
+    /// A save started or the user closed. A draft whose save fails now is for the next editor.
+    @State private var isClosing = false
 
     /// What the editor opened with, for deciding whether anything changed and which images went away.
     private let baseline: NormalizedAnswer
@@ -310,7 +310,7 @@ struct QuestionCardExpandedView: View {
         .modifier(UnsavedDraftRecovery(
             model: model,
             questionId: question.id,
-            isEditing: !didHandOffDraft,
+            isEditing: !isClosing,
             onRecover: { draft = draft.recovering($0, openedWith: openedAnswer) }
         ))
         .task(id: question.id) {
@@ -1172,7 +1172,7 @@ struct QuestionCardExpandedView: View {
         )
 
         if started {
-            didHandOffDraft = true
+            isClosing = true
             analytics.capture(.answerSaved(hasImage: draft.indices.contains { draft[$0].image.isPresent }))
         }
 
@@ -1196,6 +1196,7 @@ struct QuestionCardExpandedView: View {
     }
 
     private func dismissFullscreen() {
+        isClosing = true
         if let onClose {
             onClose()
         } else {

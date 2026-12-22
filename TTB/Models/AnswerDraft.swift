@@ -191,14 +191,14 @@ struct AnswerDraft {
     /// This draft with what `kept`, a draft whose save failed, still holds and this one lacks.
     ///
     /// For an editor reopened while that save ran: it opened from the optimistic answer, which has
-    /// the text but not the picked images. A text edited since opening stays as it is.
+    /// the text but not the picked images. A text or image changed since opening stays as it is.
     func recovering(_ kept: AnswerDraft, openedWith opened: NormalizedAnswer) -> AnswerDraft {
         var recovered = self
         for index in indices {
             if slots[index].text == opened.texts[index] {
                 recovered[index].text = kept[index].text
             }
-            if !slots[index].image.isPresent, kept[index].image.isPending {
+            if !slots[index].image.isPending, slots[index].image.savedURL == opened.urls[index] {
                 recovered[index].image = kept[index].image
             }
         }

@@ -89,6 +89,23 @@ struct AnswerDraftStoreUnsavedDraftTests {
         #expect(recovered[0].image.pendingLocalImage === image)
     }
 
+    /// A snapshot can put the stored answer back while the save runs, so the reopened editor may
+    /// show the old photos.
+    @Test func reopenedEditorGetsBackAReplacedAndARemovedImage() {
+        let image = UIImage()
+        let kept = AnswerDraft.fixture(["One", "Two", ""], images: [0: .pendingLocal(image)])
+        let opened = NormalizedAnswer(
+            texts: ["One", "Two", ""],
+            urls: ["https://example.com/0.jpg", "https://example.com/1.jpg", nil],
+            attributions: [nil, nil, nil]
+        )
+
+        let recovered = AnswerDraft(opened).recovering(kept, openedWith: opened)
+
+        #expect(recovered[0].image.pendingLocalImage === image)
+        #expect(!recovered[1].image.isPresent)
+    }
+
     @Test func questionModelForgetsKeptDraftsWithTheSession() {
         let model = QuestionModel(localQuestions: [])
         model.keepUnsavedDraft(.fixture(["One", "", ""]), for: questionId)
