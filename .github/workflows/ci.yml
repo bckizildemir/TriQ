@@ -117,6 +117,9 @@ jobs:
         with:
           xcode-version: '26.6'
 
+      - name: Test the dSYM upload script
+        run: bash Scripts/test_upload-dsyms.sh
+
       - name: Create Secrets.xcconfig from the template
         run: cp TTB/Secrets.xcconfig.template TTB/Secrets.xcconfig
 
