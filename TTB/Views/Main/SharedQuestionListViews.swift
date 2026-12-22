@@ -413,7 +413,7 @@ struct QuestionListSharesHubView: View {
                                 } label: {
                                     SharedQuestionListRow(
                                         title: acceptedShare.share.listName,
-                                        subtitle: "\(UserHandleFormatter.handle(acceptedShare.share.ownerDisplayName)) · \(acceptedShare.share.questionIds.count) questions",
+                                        summary: SharedQuestionListRowSummary(share: acceptedShare.share, direction: .received),
                                         iconName: "tray.and.arrow.down.fill",
                                         badgeText: acceptedShare.recipient.repliedAt == nil ? "Open" : "Replied",
                                         showsUnreadDot: false
@@ -456,7 +456,7 @@ struct QuestionListSharesHubView: View {
     private func sentShareRowContent(for share: QuestionListShare) -> some View {
         SharedQuestionListRow(
             title: share.listName,
-            subtitle: "\(share.questionIds.count) questions",
+            summary: SharedQuestionListRowSummary(share: share, direction: .sent),
             iconName: "paperplane.fill",
             badgeText: badgeText(for: share),
             showsUnreadDot: hasUnreadReply(in: share.id)
@@ -1193,7 +1193,7 @@ struct SharedQuestionComparisonCard: View {
 
 private struct SharedQuestionListRow: View {
     let title: String
-    let subtitle: LocalizedStringKey
+    let summary: SharedQuestionListRowSummary
     let iconName: String
     let badgeText: String
     let showsUnreadDot: Bool
@@ -1221,10 +1221,14 @@ private struct SharedQuestionListRow: View {
                     .foregroundStyle(.primary)
                     .lineLimit(1)
 
-                Text(subtitle)
+                questionSummary
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+
+                answerMode
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
             }
 
             Spacer()
@@ -1234,5 +1238,22 @@ private struct SharedQuestionListRow: View {
                 .foregroundStyle(.secondary)
         }
         .padding(.vertical, 4)
+    }
+
+    private var questionSummary: Text {
+        if let senderHandle = summary.senderHandle {
+            Text("\(senderHandle) · \(summary.questionCount) questions")
+        } else {
+            Text("\(summary.questionCount) questions")
+        }
+    }
+
+    private var answerMode: Text {
+        switch summary.answerMode {
+        case .answersIncluded:
+            Text(.sharedListAnswersIncluded)
+        case .questionsOnly:
+            Text(.sharedListQuestionsOnly)
+        }
     }
 }

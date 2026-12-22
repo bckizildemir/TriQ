@@ -14102,6 +14102,42 @@
     "Share Options" : {
 
     },
+    "sharedList.answersIncluded" : {
+      "comment" : "Sent and Received list row: answers-included sharing mode, not a count of available answers.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With sender’s answers"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gönderenin yanıtlarıyla"
+          }
+        }
+      }
+    },
+    "sharedList.questionsOnly" : {
+      "comment" : "Sent and Received list row: only the questions were shared, without the sender’s answers.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questions only"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yalnızca sorular"
+          }
+        }
+      }
+    },
     "share.answerLine" : {
       "extractionState" : "manual",
       "localizations" : {
