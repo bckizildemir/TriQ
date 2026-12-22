@@ -495,10 +495,46 @@ test("fake provider refuses the production project", async () => {
   );
 });
 
-test("staging cannot fall through to an external provider", async () => {
+test("staging uses the provider configured in AI_PROVIDER", async (t) => {
+  const previousProvider = process.env.AI_PROVIDER;
+  t.after(() => {
+    if (previousProvider === undefined) delete process.env.AI_PROVIDER;
+    else process.env.AI_PROVIDER = previousProvider;
+  });
   const data = { question: "Question?", category: "Life" };
-  for (const provider of [undefined, "groq", "openrouter"]) {
-    const result = await askAIQuestion({ ...fakeOptions, provider, data });
-    assert.equal(result.responses.length, 3);
+  for (const [provider, url, authorization] of [
+    ["groq", "https://api.groq.com/openai/v1/chat/completions", "Bearer groq-key"],
+    ["openrouter", "https://openrouter.ai/api/v1/chat/completions", "Bearer or-key"],
+  ]) {
+    process.env.AI_PROVIDER = provider;
+    let calls = 0;
+    const result = await askAIQuestion({
+      ...baseOptions,
+      provider: undefined,
+      projectId: "triq-staging-20261217",
+      data,
+      fetchImpl: successFetch("1. First\n2. Second\n3. Third", (actualUrl, options) => {
+        calls += 1;
+        assert.equal(actualUrl, url);
+        assert.equal(options.headers.Authorization, authorization);
+      }),
+    });
+    assert.equal(calls, 1);
+    assert.deepEqual(result.responses, ["First", "Second", "Third"]);
+  }
+});
+
+test("a missing provider key has the same configuration error on staging and production", async () => {
+  for (const projectId of ["triq-staging-20261217", "ttbp-9d652"]) {
+    await assert.rejects(
+      () => askAIQuestion({
+        ...baseOptions,
+        projectId,
+        openRouterApiKey: "",
+        data: { question: "Question?", category: "Life" },
+        fetchImpl: async () => assert.fail("missing key must prevent a fetch"),
+      }),
+      { code: "failed-precondition", message: "OPENROUTER_API_KEY is not configured.", details: { reason: "configuration" } }
+    );
   }
 });

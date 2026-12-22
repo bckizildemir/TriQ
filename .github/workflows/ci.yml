@@ -292,6 +292,9 @@ jobs:
       - name: Firebase environment wiring fixtures
         run: python3 -I Scripts/test_firebase_environment.py
 
+      - name: Staging site build tests
+        run: python3 -I Scripts/test_build_staging_site.py
+
       - name: Test failure report script tests
         run: bash Scripts/test_ci_test_report.sh
 

@@ -12,7 +12,7 @@ try {
 }
 
 const logger = require("firebase-functions/logger");
-const { STAGING_PROJECT_ID, FAKE_PROVIDER, FakeProviderRefused, currentProjectId, fakeProviderContent } = require("./aiFakeProvider");
+const { FAKE_PROVIDER, FakeProviderRefused, currentProjectId, fakeProviderContent } = require("./aiFakeProvider");
 
 const PROVIDERS = {
   groq: {
@@ -185,7 +185,7 @@ async function makeProviderCall({
   expect,
   projectId = currentProjectId(),
 }) {
-  const providerName = projectId === STAGING_PROJECT_ID ? FAKE_PROVIDER : normalizedProvider(provider);
+  const providerName = normalizedProvider(provider);
   if (providerName === FAKE_PROVIDER) {
     try {
       return fakeProviderContent({ prompt, expect, projectId });

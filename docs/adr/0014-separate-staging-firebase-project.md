@@ -19,9 +19,10 @@ not confirmed on 2026-12-18).
    both apps sit side by side, App Attest keys stay apart and push tokens never cross projects.
 4. **Where each test runs.** Unit, functions and security rules tests: test doubles and the local emulator, no
    project. Simulator, UI and two-account link tests: staging. No test reaches production.
-5. **AI.** Tests, the emulator and staging run `AI_PROVIDER=fake` (`functions/aiFakeProvider.js`): fixed text
-   shaped like a model reply, parsed by the real parsers, no key, no quota; it refuses the production project.
-   A real end-to-end check uses the same free provider on staging with its own key, on the owner's yes.
+5. **AI (owner decision, 2026-12-22).** Staging uses the same `AI_PROVIDER`, model and provider quota as production
+   so verification sees real AI answers. Keep staging verification to one call per AI feature per run.
+   Tests and the emulator can explicitly set `AI_PROVIDER=fake` (`functions/aiFakeProvider.js`): fixed text
+   shaped like a model reply, parsed by the real parsers, no key, no provider quota; it refuses the production project.
 6. **Fail closed.** A Debug bundle does not contain the production plist (`EXCLUDED_SOURCE_FILE_NAMES`), a
    Release bundle does not contain the staging one, and there is no plain `GoogleService-Info.plist` for a bare
    `FirebaseApp.configure()` to find. `FirebaseConfigurator` stops a staging launch that names production.
@@ -48,10 +49,10 @@ not confirmed on 2026-12-18).
 - **Web host and universal links.** The app side is done: `TTB/App/AppWebHost.swift` gives a Debug build
   `triq-staging-20261217.web.app` and a Release build `triq.web.app`, for share links, the terms and privacy links and
   the hosts the link router opens (a staging build opens no production host, and the reverse). `Scripts/guard.sh`
-  check 4 refuses a web host written anywhere else under `TTB/`. Still open: the staging site has no pages yet (terms,
-  privacy, share pages need a Hosting deploy to staging), and server-generated share URLs also use the production host.
-  Debug now has only the staging Associated Domain. The staging host still needs its AASA with the staging App ID,
-  stage-aware app and server link generation, and a signed two-account device test. While this is pending, use only
+  check 4 refuses a web host written anywhere else under `TTB/`. Server-generated share URLs and page metadata now
+  follow the running project. `Scripts/build_staging_site.sh` builds the staging Hosting files locally with the
+  staging App ID in its AASA. Debug now has only the staging Associated Domain. A Hosting deploy to staging and
+  a signed two-account device test are still pending. While this is pending, use only
   the guarded in-app route on an isolated device; do not open production URLs or count the scheme as AASA proof.
 - **An icon mark** for TriQ Staging (Icon Composer, on the Mac).
 - **A scheduled reset** (a GitHub Actions cron with a staging service account secret).
@@ -90,10 +91,9 @@ not confirmed on 2026-12-18).
 5. `firebase deploy --only firestore:rules,firestore:indexes,storage --project staging`. **Firestore rules and
    indexes done (2026-12-19, owner's yes):** deployed to `triq-staging-20261217` only, from #336 at d5b3489 (the same
    rules and indexes as `main`); production untouched. Storage rules wait for the staging bucket.
-6. Functions deployment needs Blaze and a separate cost approval. The pinned staging project always picks
-   fake AI in this branch, but the existing callable configuration still binds and reads `GROQ_API_KEY` and
-   `OPENROUTER_API_KEY`. Do not copy real provider keys: review staging-only placeholders or split the bindings
-   before any deploy. Treat Pexels/external features separately. Do not assume the deployed staging version
-   has these protections until verified.
+6. Functions deployment needs Blaze and a separate cost approval. The staging environment file matches production,
+   and the callables still bind and read `GROQ_API_KEY` and `OPENROUTER_API_KEY`. Provision the corresponding
+   Functions secrets on staging for real AI using the production provider quota, as decided on 2026-12-22.
+   Treat Pexels/external features separately. Verify the deployed staging configuration before driving AI features.
 7. Seed categories and badges once; `node reset_staging.js --project <id> --commit` seeds the questions.
 8. Apple Developer: the staging App ID with Associated Domains, App Attest and Push; automatic signing on the Mac.

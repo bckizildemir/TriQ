@@ -1,6 +1,6 @@
 // A deterministic stand-in for the AI provider (docs/adr/0014).
 //
-// Tests, the emulator and agent runs on staging set AI_PROVIDER=fake: no network call, no API key,
+// Tests and the emulator can set AI_PROVIDER=fake: no network call, no API key,
 // no quota spent, and the same input always gives the same answer. It never runs on production: the
 // pinned staging or named demo project is required.
 //

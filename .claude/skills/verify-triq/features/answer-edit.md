@@ -10,7 +10,8 @@ quick answers). Every save calls `saveQuestionAnswers` (`QuestionService.swift:1
 `saveSuggestedAnswerImage` at save (`AnswerImageSuggestionService.swift:79`) and then `saveQuestionAnswers` once more
 with the image URL (`AnswerDraftStore.finish`, `AnswerDraftStore.swift:193-300`); Find Image itself is the live call
 `suggestAnswerImages`. A removed image is a client Storage delete of `answers/<uid>/<questionId>/slot_<n>.jpg`
-(`ImageService.swift:78,213`; no function log). Staging writes and the fake AI provider only (`../SKILL.md`, "Staging Firebase"). Record the
+(`ImageService.swift:78,213`; no function log). Staging writes and real AI calls follow the one-call-per-feature
+limit (`../SKILL.md`, "Staging Firebase"). Record the
 question id.
 
 ## Sub-features

@@ -88,9 +88,15 @@ Previous focus, done 3/3: #151 (guest upgrade username) fixed in #161; #152 (old
 
 ## Last updated
 
-2026-12-20
+2026-12-22
 
 Last session:
+- 2026-12-22 (local staging server parity): staging AI uses the configured real provider and production
+  provider quota. Server-made share URLs and page metadata follow the running Firebase project.
+  `Scripts/build_staging_site.sh` generates the ignored, Hosting-only staging site and staging AASA.
+  Functions tests, staging site tests, guard and verify-triq isolation tests pass. Formal source checks
+  and server replays pass; full model checks and deployed staging verification remain unrun under the
+  local-only task restrictions. Staging plist is still a placeholder.
 - 2026-12-20 (cloud thread): one draft PR closes the three verification gaps. verify-triq refuses any target but
   the staging app (`triq-staging-20261217`, bundle `…ttb.staging`), so it is BLOCKED on main until the staging
   setup in #336 lands; the feature and change maps are rechecked at `8ebb9f8`; the guard job now runs the

@@ -9,7 +9,7 @@ iOS 27.0, English): guest gate, validation, ideas, submit.
 **Data class:** the Trio tab = reads staging. **Generate ideas = AI call**: the callable
 `generateTrioQuestionSuggestions`. **Submit = writes staging**: a client Firestore write of one
 `questions/<uuid>` document (`source: userCreated`, `moderationStatus: pending`, `createdBy: <uid>`),
-not a callable. Both run on staging only, with the fake AI provider (`../SKILL.md`, "Staging Firebase"). The composer needs a permanent account: the
+not a callable. Both run on staging only; ideas use the real AI provider (`../SKILL.md`, "Staging Firebase"). The composer needs a permanent account: the
 run's own account (see `../SKILL.md`, "A run's own account").
 
 ## Sub-features
@@ -62,7 +62,7 @@ Preconditions: [Guest onboarding](./guest-onboarding.md) done.
   under 180 characters.". Clear it with Backspace: `axe key-sequence --keycodes 42,42,…` (100 codes a
   call, `--delay 0.01`; `axe key 42` did nothing), then type a topic of 2 words (`coffee shops`):
   expect value `ready` and no validation line.
-- Ideas (AI call, staging fake provider): `vt tap --once --id trio-generate-ideas-button`. Expect
+- Ideas (one real AI call on staging per run): `vt tap --once --id trio-generate-ideas-button`. Expect
   `trio-suggestion-0..2`. `vt shot trio-ideas`. `vt tap --id trio-suggestion-0`: the draft changes to that suggestion.
 - Submit (writes staging): `vt tap --once --id trio-publish-button`, then `vt shot
   trio-published` at once, to catch the toast.

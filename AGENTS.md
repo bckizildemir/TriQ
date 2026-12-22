@@ -173,9 +173,9 @@ No test, run or agent touches production (owner, 2026-12-18; `docs/adr/0014`).
   `Scripts/guard.sh` check 4)
 - `.firebaserc` has no `default` alias: every CLI command names `--project staging` or `--project prod`. A
   deploy to staging needs the owner's yes like any deploy; nothing an agent runs uses `--project prod`.
-- AI on staging and in tests: `AI_PROVIDER=fake` (`functions/aiFakeProvider.js`), fixed text with no key and
-  no quota; it refuses production. A real-provider check on staging uses a separate staging key and the
-  owner's yes.
+- AI on staging uses the configured real provider, model and production provider quota (owner, 2026-12-22).
+  Verify-triq makes at most one call per AI feature per run. Tests and the emulator can explicitly select
+  `AI_PROVIDER=fake` (`functions/aiFakeProvider.js`), fixed text with no key or provider quota; it refuses production.
 - Reset staging: `cd Scripts/seed_questions && node reset_staging.js --project <staging-id>` (dry run), then
   `--commit`. It needs `serviceAccountKey.staging.json` and refuses production.
 - What a Linux or cloud agent can check: `Scripts/guard.sh`, `bash Scripts/test_check_coverage.sh`,
