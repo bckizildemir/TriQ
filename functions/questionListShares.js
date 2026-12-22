@@ -367,6 +367,10 @@ async function markQuestionListShareReplySeen({
   await db.runTransaction(async (transaction) => {
     const shareSnapshot = await transaction.get(shareRef);
     assertOwnedShare(shareSnapshot, uid);
+    const recipientSnapshot = await transaction.get(recipientRef);
+    if (!recipientSnapshot.exists) {
+      throw new HttpsError("not-found", "Shared question list recipient not found.");
+    }
     transaction.update(recipientRef, {
       unreadByOwner: false,
       seenByOwnerAt: now,

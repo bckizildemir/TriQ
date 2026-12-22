@@ -1,5 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { HttpsError } = require("firebase-functions/v2/https");
 
 const {
   acceptQuestionListShare,
@@ -257,6 +258,29 @@ test("owner can mark a recipient reply as seen", async () => {
   assert.equal(db.getDocument("questionListShares/share-1/recipients/r2").unreadByOwner, true);
 });
 
+test("an owner marking a missing recipient reply seen gets a typed not-found without a write", async () => {
+  const sharePath = "questionListShares/share-1";
+  const existingPath = `${sharePath}/recipients/r1`;
+  const missingPath = `${sharePath}/recipients/missing`;
+  const share = { ownerId: "owner", status: "active" };
+  const existing = { recipientId: "r1", unreadByOwner: true };
+  const db = createFakeDb({ [sharePath]: share, [existingPath]: existing });
+
+  await assert.rejects(
+    () => markQuestionListShareReplySeen({
+      db,
+      user: { uid: "owner", isAnonymous: false },
+      data: { shareId: "share-1", recipientId: "missing" },
+      createServerTimestamp: () => "now",
+    }),
+    (error) => error instanceof HttpsError && error.code === "not-found"
+  );
+
+  assert.equal(db.getDocument(missingPath), undefined);
+  assert.deepEqual(db.getDocument(existingPath), existing);
+  assert.deepEqual(db.getDocument(sharePath), share);
+});
+
 test("marking a reply seen is refused for non-owners, guests, missing shares and bad ids", async () => {
   const db = createFakeDb({
     "questionListShares/share-1": { ownerId: "owner", status: "active" },
@@ -269,10 +293,15 @@ test("marking a reply seen is refused for non-owners, guests, missing shares and
     createServerTimestamp: () => "now",
   });
 
-  await assert.rejects(
-    () => call({ uid: "r1", isAnonymous: false }, { shareId: "share-1", recipientId: "r1" }),
-    (error) => error.code === "permission-denied"
-  );
+  for (const recipientId of ["r1", "missing"]) {
+    await assert.rejects(
+      () => call({ uid: "r1", isAnonymous: false }, { shareId: "share-1", recipientId }),
+      (error) => error instanceof HttpsError
+        && error.code === "permission-denied"
+        && error.message === "Shared question list is not available."
+    );
+  }
+  assert.equal(db.getDocument("questionListShares/share-1/recipients/missing"), undefined);
   await assert.rejects(
     () => call({ uid: "owner", isAnonymous: true }, { shareId: "share-1", recipientId: "r1" }),
     (error) => error.code === "permission-denied"
@@ -996,7 +1025,11 @@ function createFakeDb(initialDocuments) {
   function applyOperations(operations) {
     for (const operation of operations) {
       if (operation.type === "update") {
-        const current = documents.get(operation.ref.path) || {};
+        const current = documents.get(operation.ref.path);
+        if (current === undefined) {
+          // Firestore update fails on a missing document; it does not upsert.
+          throw Object.assign(new Error("NOT_FOUND: No document to update."), { code: 5 });
+        }
         documents.set(operation.ref.path, { ...current, ...operation.data });
       } else if (operation.merge) {
         const current = documents.get(operation.ref.path) || {};
