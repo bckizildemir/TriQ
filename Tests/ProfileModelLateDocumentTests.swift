@@ -92,4 +92,20 @@ struct ProfileModelLateDocumentTests {
         #expect(model.statistics.total == 0)
         #expect(!model.isLoading)
     }
+
+    @Test func aCounterReadThatEndsAfterAnAccountSwitchChangesNothing() async {
+        let reader = FakeProfileDocumentReader(document: Self.alice)
+        let model = Self.makeModel(reader: reader, loadsRemoteData: false)
+        model.applySignedInUser("uid-1")
+        let gate = TestGate()
+        reader.gate = gate
+
+        let load = Task { await model.loadStatistics() }
+        await gate.waitUntilStarted()
+        model.applySignedInUser("uid-2")
+        gate.open()
+        await load.value
+
+        #expect(model.statistics.total == 0)
+    }
 }
