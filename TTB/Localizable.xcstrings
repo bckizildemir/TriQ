@@ -14109,13 +14109,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "With sender’s answers"
+            "value" : "Sender’s answer sharing enabled"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gönderenin yanıtlarıyla"
+            "value" : "Gönderenin yanıt paylaşımı açık"
           }
         }
       }
