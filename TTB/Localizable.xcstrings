@@ -11491,13 +11491,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your profile, answers, favorites, AI history, AI usage data, and uploaded images will be deleted. Questions you published stay visible."
+            "value" : "Your profile, answers, favorites, AI history, AI usage data, and uploaded images will be deleted. Questions you published are deleted too, with everyone's answers to them."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Profilin, cevapların, favorilerin, AI geçmişin, AI kullanım verilerin ve yüklediğin görseller silinir. Yayınladığın sorular görünür kalir."
+            "value" : "Profilin, cevapların, favorilerin, AI geçmişin, AI kullanım verilerin ve yüklediğin görseller silinir. Yayınladığın sorular da herkesin verdiği cevaplarla birlikte silinir."
           }
         }
       }
@@ -11610,13 +11610,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Questions you published stay visible."
+            "value" : "Questions you published are deleted too, with everyone's answers to them."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yayınladığın sorular görünür kalir."
+            "value" : "Yayınladığın sorular da herkesin verdiği cevaplarla birlikte silinir."
           }
         }
       }

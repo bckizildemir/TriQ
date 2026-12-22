@@ -151,6 +151,13 @@ final class FavoriteStore: ObservableObject {
     func setIdentity(_ newIdentity: FavoriteIdentity) async {
         guard newIdentity != identity else { return }
 
+        // The guest is gone (signed out or deleted), so their favorites go too; otherwise the next
+        // person to sign in on this device would receive them. An upgrade goes straight to
+        // `.account` and keeps them for the migration.
+        if identity == .guest, newIdentity == .signedOut {
+            guestFavorites.clearGuestFavorites()
+        }
+
         identity = newIdentity
         listener?.cancel()
         listener = nil
