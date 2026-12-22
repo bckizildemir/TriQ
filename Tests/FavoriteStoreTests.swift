@@ -247,6 +247,29 @@ final class FavoriteStoreTests: XCTestCase {
         XCTAssertFalse(store.state(of: question("leaked", isFavorite: false)))
     }
 
+    /// The sign-out and delete dialogs tell a guest that the favorites are lost for good. Kept ids
+    /// would migrate into the account of whoever signs in next on this device.
+    func testGuestLeavingClearsTheFavoritesOnTheDevice() async {
+        let (store, _, guest) = makeStore(corpus: [question("q1")])
+        await store.setIdentity(.guest)
+        await store.toggle(question("q1"))
+
+        await store.setIdentity(.signedOut)
+
+        XCTAssertTrue(guest.guestFavorites.isEmpty)
+        XCTAssertTrue(store.favorites.isEmpty)
+    }
+
+    func testGuestBecomingAnAccountKeepsTheFavoritesForMigration() async {
+        let (store, _, guest) = makeStore(corpus: [question("q1")])
+        await store.setIdentity(.guest)
+        await store.toggle(question("q1"))
+
+        await store.setIdentity(.account(userId: "user-1"))
+
+        XCTAssertEqual(guest.guestFavorites, ["q1"])
+    }
+
     // MARK: - Migration
 
     func testMigrationSendsGuestIDsAndClearsThemOnSuccess() async {
