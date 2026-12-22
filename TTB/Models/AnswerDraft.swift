@@ -97,7 +97,7 @@ struct AnswerSlot {
 /// The three-slot rule is enforced by the only initializer, so `count == 3` holds by construction
 /// rather than by each caller remembering to pad. That rule was written out at thirteen sites across
 /// five files before this type existed; the save path's copies are gone, and the remaining read-path
-/// copies are recorded in `ARCHITECTURE_DEEPENING_AUDIT.md`.
+/// copies are recorded in the architecture deepening audit (owner's private notes).
 ///
 /// Text is stored raw so it can be bound straight to a `TextField`. Trimming happens in
 /// ``normalized()`` and nowhere else: normalizing on the way in would eat a space the moment the

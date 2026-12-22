@@ -536,34 +536,6 @@ struct SettingsRowView: View {
   }
 }
 
-struct AdminReleaseSectionView: View {
-  let profileModel: ProfileModel
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      ProfileSectionHeader(title: String(localized: "admin.releases.title"))
-
-      VStack(spacing: 0) {
-        NavigationLink {
-          AdminReleaseManagerView()
-            .environmentObject(profileModel)
-        } label: {
-          SettingsRowView(
-            icon: "megaphone.fill",
-            iconColor: .green,
-            title: String(localized: "admin.releases.title")
-          )
-          .padding(.horizontal, 20)
-        }
-        .buttonStyle(ScaleButtonStyle())
-      }
-      .background(Color(.secondarySystemGroupedBackground))
-      .clipShape(RoundedRectangle(cornerRadius: 12))
-      .padding(.horizontal, 16)
-    }
-  }
-}
-
 private enum ProfileSheet: Identifiable {
   case profilePhoto(UIImage?)
   case editProfile

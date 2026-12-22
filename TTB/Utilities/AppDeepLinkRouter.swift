@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 struct SharedQuestionDeepLink: Identifiable, Equatable {
     let questionId: String
@@ -34,10 +35,81 @@ final class AppDeepLinkRouter: ObservableObject {
     }
     @Published var sharedQuestionList: SharedQuestionListDeepLink? {
         didSet {
+            if oldValue != sharedQuestionList {
+                let code = DeepLinkLog.shortCode(sharedQuestionList?.shareCode ?? oldValue?.shareCode ?? "")
+                let verb = sharedQuestionList == nil ? "cleared" : "set"
+                DeepLinkLog.logger.notice("list sheet item \(verb, privacy: .public) code=\(code, privacy: .public)")
+            }
             promotePendingLinkIfIdle(closed: oldValue.map(PendingLink.questionList))
         }
     }
     @Published var acceptedQuestionListShareDetail: AcceptedQuestionListShareNavigationRequest?
+
+    /// A list invite that arrived during onboarding, or was open when onboarding began. It is kept,
+    /// not shown: accepting a list in the middle of onboarding is not allowed. It opens the moment
+    /// onboarding ends. The latest invite wins. Kept in memory only, so quitting the app drops it.
+    private(set) var heldQuestionList: SharedQuestionListDeepLink?
+
+    /// Where the signed-in root is on its way into the main screen. `AuthenticatedRootView` sets it.
+    enum OnboardingPhase: Equatable {
+        /// The main screen is up, or no one is signed in.
+        case idle
+        /// The root still loads whether onboarding must run (a launch, or a guest linking an account).
+        case loading
+        /// The onboarding flow is on screen.
+        case running
+        /// The main screen is up, but it still has a screen of its own to show: the analytics consent
+        /// prompt, a `.sheet` of `MainTabView`. UIKit lets a root controller present one modal at a
+        /// time, so a list sheet released in the same moment races that prompt, and the one that
+        /// loses is dropped (or taken along when the other closes). The invite waits until the
+        /// prompt has been answered AND has finished leaving the screen: the answer lowers
+        /// `needsConsentDecision` at once, but UIKit is still dismissing the prompt for a moment, and
+        /// a sheet presented in that moment is refused or carried off with it.
+        case settling
+
+        /// The phase the signed-in root is in, from the facts it knows. `isConsentPromptOnScreen`
+        /// stays true from the prompt appearing until its dismissal has completed.
+        init(
+            isLoading: Bool,
+            shouldShowOnboarding: Bool,
+            needsConsentDecision: Bool,
+            isConsentPromptOnScreen: Bool
+        ) {
+            if isLoading {
+                self = .loading
+            } else if shouldShowOnboarding {
+                self = .running
+            } else if needsConsentDecision || isConsentPromptOnScreen {
+                self = .settling
+            } else {
+                self = .idle
+            }
+        }
+    }
+
+    /// List invites wait while this is not `.idle`; question links do not. A list sheet already open
+    /// closes only when the phase becomes `.running`: while it merely loads (a guest linking an
+    /// account) or settles, the user is not in onboarding, so the open sheet stays.
+    var onboardingPhase = OnboardingPhase.idle {
+        didSet {
+            guard oldValue != onboardingPhase else { return }
+            DeepLinkLog.logger.notice(
+                "phase \(String(describing: oldValue), privacy: .public) -> \(String(describing: self.onboardingPhase), privacy: .public)"
+            )
+            switch onboardingPhase {
+            case .idle:
+                releaseHeldQuestionList()
+            case .running:
+                holdOpenQuestionList()
+            case .loading, .settling:
+                break
+            }
+        }
+    }
+
+    private var isOnboardingActive: Bool {
+        onboardingPhase != .idle
+    }
 
     private enum PendingLink: Equatable {
         case question(SharedQuestionDeepLink)
@@ -57,6 +129,28 @@ final class AppDeepLinkRouter: ObservableObject {
 
         guard let questionId = Self.questionId(from: url) else { return }
         present(.question(SharedQuestionDeepLink(questionId: questionId)))
+    }
+
+    /// A list sheet already on screen when onboarding starts (a link opened on the sign-in screen,
+    /// then the user signed up) closes and waits, so Accept is never live over onboarding.
+    private func holdOpenQuestionList() {
+        guard let openList = sharedQuestionList else { return }
+        DeepLinkLog.logger.notice("hold: open list sheet code=\(DeepLinkLog.shortCode(openList.shareCode), privacy: .public)")
+        heldQuestionList = openList
+        sharedQuestionList = nil
+    }
+
+    private func releaseHeldQuestionList() {
+        guard let link = heldQuestionList else { return }
+        heldQuestionList = nil
+        // A link parked behind an open screen arrived after the held one (a link only parks while
+        // something is open, and a list is only held while nothing was), so the newest wins.
+        guard pendingLink == nil else {
+            DeepLinkLog.logger.notice("release: held list dropped, a newer link is parked")
+            return
+        }
+        DeepLinkLog.logger.notice("release: held list code=\(DeepLinkLog.shortCode(link.shareCode), privacy: .public)")
+        present(.questionList(link))
     }
 
     private func present(_ link: PendingLink) {
@@ -82,7 +176,15 @@ final class AppDeepLinkRouter: ObservableObject {
         case .question(let deepLink):
             sharedQuestion = deepLink
         case .questionList(let deepLink):
-            sharedQuestionList = deepLink
+            // Every route to the screen (a fresh link, a promoted pending one) ends here.
+            if isOnboardingActive {
+                DeepLinkLog.logger.notice(
+                    "hold: list link code=\(DeepLinkLog.shortCode(deepLink.shareCode), privacy: .public) phase=\(String(describing: self.onboardingPhase), privacy: .public)"
+                )
+                heldQuestionList = deepLink
+            } else {
+                sharedQuestionList = deepLink
+            }
         }
     }
 

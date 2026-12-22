@@ -6,14 +6,14 @@ link sees the preview and cannot accept. This replaces the old "verified-unreach
 both accounts one after the other (sign out A, sign up B).
 Status: partly proved 2026-12-02 (run `2026-12-02-104235-5ff5`, iOS 27.0, English): share create, preview, accept, Shared tab, reply, owner compare. Not driven: guest preview, the share-sheet Copy, the cleanup deletes.
 
-**Live-data class: writes live.** Callables: `claimUsername` (A upgrade, B sign-up), `createQuestionList`,
+**Data class: writes staging.** Callables: `claimUsername` (A upgrade, B sign-up), `createQuestionList`,
 `setQuestionInList` (`question-lists.md`), `saveQuestionAnswers` (A and B), `createQuestionListShare` (App Check,
 daily quota `shareWrites`: 5 guest / 50 account, `functions/aiUsageLimit.js:34`), `previewQuestionListShare` (B, the
 guest), `acceptQuestionListShare`, `sendQuestionListShareReply` (App Check, same quota),
 `markQuestionListShareReplySeen` (A), `resolveUsername` (sign-in by username), `deleteOwnAccountData` (each account
 and the extra guest), plus Auth sign-up of B and an anonymous Auth user for the extra guest. Opening a card is an AI
-call (`suggestQuickAnswers`). All covered by the standing yeses (`../SKILL.md`); write each account, uid, list and
-share id in `live=` lines. Account deletion removes A's lists and shares and B's recipient document
+call (`suggestQuickAnswers`). All run on staging only (`../SKILL.md`, "Staging Firebase"); write each account, uid, list and
+share id in `staging=` lines. Account deletion removes A's lists and shares and B's recipient document
 (`functions/accountDeletion.js:47-52,206-215`).
 
 ## Sub-features
@@ -25,12 +25,12 @@ share id in `live=` lines. Account deletion removes A's lists and shares and B's
   inside it while `createQuestionListShare` runs and it stays disabled while the system share sheet is up. A second tap
   reuses the first link when the toggle and the list are unchanged (#288), so one run makes one share. Then the system
   share sheet with the text `@<A> shared "<list>" with 1 question on TriQ.` (Turkish on a Turkish device:
-  `@<A> TriQ'da 1 soruluk "<list>" listesini paylaştı.`) and the link `https://triq.web.app/share/lists/<code>`
+  `@<A> TriQ'da 1 soruluk "<list>" listesini paylaştı.`) and the link `https://triq-staging-20261217.web.app/share/lists/<code>`
   (`QuestionListShare.shareURL(for:)`, `QuestionListShareActivityPayload.make`). "Copy" → toast
   `question-list-copy-link-toast` "Copied". The share sheet's rows are out of process: expected, unproved (as
   in [Share question](./share-question.md)).
 - `share-link` `xcrun simctl pbpaste <UDID>` holds the text and the link (two items: the first string item is expected
-  to be the text with the link on its last line: unproved). Take the link with `grep -oE`.
+  to be the text with the link on its last line: unproved). Extract only the exact staging link as below.
 - `signup-b` A signs out (`ProfileView.swift:480`: no confirmation), the sign-in screen shows, "Don't have an
   account?" pushes Sign Up (`RegistrationView.swift`): Username, Email, Password, Confirm password, two eyes, "Sign
   Up". It creates the Auth user, claims the username, then the root loads onboarding for the new uid
@@ -90,11 +90,13 @@ of every shot, tree and `run.txt`; tap the eye of every password field before th
    `question-list-copy-link-toast`. Then take the link:
 
    ```bash
-   LINK=$(xcrun simctl pbpaste <UDID> | grep -oE 'https://triq.web.app/share/lists/[A-Za-z0-9_-]+' | head -1)
+   STAGING_HOST_RE='^https://triq-staging-20261217\.(web\.app|firebaseapp\.com)/share/lists/[A-Za-z0-9_-]+$'
+   LINK=$(xcrun simctl pbpaste <UDID> | grep -Ex "$STAGING_HOST_RE" | sed -n '1p')
+   [[ "$LINK" =~ $STAGING_HOST_RE ]] || { echo "BLOCKED: no staging share URL" >&2; exit 1; }
    CODE=${LINK##*/}
    ```
 
-   An empty `LINK` is BLOCKED (share sheet), not FAIL. Write `LINK` in `run.txt`. `vt tap --id
+   A missing or non-staging `LINK` is BLOCKED; do not copy, open or record a production URL. Write `LINK` in `run.txt`. `vt tap --id
    question-list-share-dismiss-button`, then `vt tap --label Shared --element-type RadioButton` (back on the list
    screen: `vt tap --id BackButton` first). Expect the "Sent" section and `shared-list-sent-row-<shareId>` with
    "Awaiting". `vt shot lsr-sent-awaiting`.
@@ -107,9 +109,8 @@ of every shot, tree and `run.txt`; tap the eye of every password field before th
    `--element-type Button` picks the button). Wait ~5 s. Expect the onboarding intro (`Onboarding progress` 20
    percent), not Home: four `onboarding-continue-button` taps, the legal toggle, `See Today's Questions` ([Guest
    onboarding](./guest-onboarding.md)). Expect Home. Dismiss the system "Save Password?" popup if it shows
-   (`profile.md`, Gotchas). Record the username in `live=`.
-5. **B previews and accepts:** `xcrun simctl openurl <UDID> "ttbp://l/$CODE"` (the https `LINK` may open Safari: try
-   it once and say which; `ttbp://l/<code>` is the same route). A SpringBoard "Open in “TTB”?" may need "Open". Expect
+   (`profile.md`, Gotchas). Record the username in `staging=`.
+5. **B previews and accepts:** `vt openurl "ttbp://l/$CODE"` (only for the code obtained from the staging link above). A SpringBoard "Open in “TTB”?" may need "Open". Expect
    the sheet "Shared List": `Movies`, `@verifytriq-<run-id> shared 1 question.`, "Answers are included after you
    accept.", `shared-list-accept-button` enabled. `vt shot lsr-preview`, `vt tree lsr-preview`. `vt tap --once --id
    shared-list-accept-button`. Expect the sheet to close and `accepted-shared-list-detail` on Home (title `Movies`,
@@ -126,7 +127,7 @@ of every shot, tree and `run.txt`; tap the eye of every password field before th
    by its frame). Expect the toast `shared-list-reply-sent-toast`. Wait ~3 s. Profile → Question Lists → Shared: the
    row badge reads "Replied". `vt shot lsr-replied`.
 8. **Guest preview (an extra guest):** B signs out (`Sign Out`), `vt tap --once --label 'Continue as Guest'`, the
-   intro, Home. `xcrun simctl openurl <UDID> "ttbp://l/$CODE"`. Expect the sheet with `shared-list-accept-button`
+   intro, Home. `vt openurl "ttbp://l/$CODE"`. Expect the sheet with `shared-list-accept-button`
    `[disabled]`, "Sign in with a permanent account to accept shared question lists." and "Create Account". `vt shot
    lsr-guest-preview`. Tap "Create Account": expect `guest-upgrade-sheet` ("Upgrade Account"); `vt tap --label Cancel
    --element-type Button`, then close the preview (`vt tap --label Close --element-type Button`). Delete this guest:
@@ -141,12 +142,11 @@ of every shot, tree and `run.txt`; tap the eye of every password field before th
 10. **Cleanup:** as A: Profile → Edit Profile → "Delete Account" (the sheet `profile-delete-password-sheet`, eye
     first; [Profile](./profile.md), Delete account). Then sign in as B (username, then email is an alternative), open
     Profile → Question Lists → Shared: the received row is gone or shows "Shared List Not Found" (A's shares are
-    deleted with A; expected, unproved), then delete B the same way. Update the `live=` lines (deleted).
-- Record: `feature=list-share-receive entry=share+signup+accept+reply+compare+guest-preview result=pass` and `live=`
+    deleted with A; expected, unproved), then delete B the same way. Update the `staging=` lines (deleted).
+- Record: `feature=list-share-receive entry=share+signup+accept+reply+compare+guest-preview result=pass` and `staging=`
   lines for both accounts and the extra guest (username, uid when known), the list and share ids and the callables
-  above. Server check (read-only): the count query of `../SKILL.md` (step 3) must show `createquestionlistshare`,
-  `previewquestionlistshare`, `acceptquestionlistshare`, `sendquestionlistsharereply`,
-  `markquestionlistsharereplyseen` with 200.
+  above. Use the sender's staging UI read-back; if needed and authorized separately, compare it with
+  staging server evidence only.
 
 ## Gotchas
 
@@ -168,12 +168,11 @@ of every shot, tree and `run.txt`; tap the eye of every password field before th
 ## Gotchas (run 2026-12-02-104235-5ff5)
 
 - **The system share sheet never rendered on the slim clone.** `createQuestionListShare` returned 200 and the app called
-  the share sheet, but its remote UI did not show and the spinner stayed on. Take the link from the app log instead:
-  `xcrun simctl spawn <UDID> log show --last 3m --predicate 'process == "TTB"' | grep -oE 'https://triq.web.app/share/lists/[A-Za-z0-9_-]+' | head -1`.
-  Then `vt revive`. (This run saw the spinner stay on. The button's spinner now stops as soon as the link exists, but
-  that change does not fix #277: the freeze is the main thread blocking inside the system share sheet on iOS 27.0, so
-  keep `vt revive` as the workaround until a device run shows otherwise.) The links of this run were made on the old
-  host `ttbp-9d652.web.app`; the app now makes `triq.web.app` links. The Sent row `shared-list-sent-row` reads "Movies, 1 question, Awaiting".
+  the share sheet, but its remote UI did not show and the spinner stayed on. If no exact staging URL can be
+  obtained without accessing another project, report this journey as BLOCKED.
+  Then `vt revive`. (The button's spinner now stops as soon as the link exists, but that change does not fix #277: the
+  freeze is the main thread blocking inside the system share sheet on iOS 27.0, so keep `vt revive` as the workaround
+  until a device run shows otherwise.) The Sent row `shared-list-sent-row` reads "Movies, 1 question, Awaiting".
 - Counts are singular now ("1 question", plurals #270).
 - Making the list: the list-from-card sheet's "Create" button is not tappable by `--label Create --element-type Button`
   (two matches); tap by coordinate (194, 367), then tap the "List name" field by coordinate (190, 166) before `axe type`. The

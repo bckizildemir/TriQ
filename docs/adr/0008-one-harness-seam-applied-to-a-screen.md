@@ -167,7 +167,7 @@ still stands.
   consults a launch argument before building one; `ProfileView`, `AnswersContentView` and
   `MostAnsweredView`'s no-argument init build one with no guard at all, so harnesses open a live badge
   listener today and still do. Recorded as its own FIX in
-  `Documentation/ARCHITECTURE_DEEPENING_AUDIT.md` rather than folded in here — it needs a port over a
+  the architecture deepening audit (moved to the owner's private notes) rather than folded in here — it needs a port over a
   six-operation Firestore surface and an answer for two `@StateObject` observation sites.
 - **`shouldSkipFirebaseConfiguration` is still misnamed.** Both branches of
   `AppDelegate.application(_:didFinishLaunchingWithOptions:)` call `FirebaseApp.configure()`; the flag

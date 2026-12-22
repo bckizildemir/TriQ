@@ -1,7 +1,7 @@
 # Fetch Firebase objects inside the method
 
 The rule: fetch a Firebase object inside the method that uses it. Do not keep it in a stored,
-lazy, or forwarding computed property.
+lazy, or forwarding computed property. (enforced by `ttb_firebase_handle_not_stored`, see `.swiftlint.yml`)
 
 Examples: `Firestore.firestore()`, `Functions.europeWest1`, `Storage.storage()`.
 

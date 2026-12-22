@@ -140,7 +140,7 @@ Covered: `functions/aiUsageLimit.js` (`consumeDailyQuota`, `nextProjectDocument`
 only), `functions/accountDeletion.js` (`deleteOwnAccountData`, the `aiUsageDaily` delete),
 `firestore.rules` (`aiUsageDaily`, `aiUsageProjectDaily`).
 
-Sync commit: `1ccc937` (2026-11-12, after the #153 and #151 fixes; model, flags and code confirmed together on 2026-11-13). Proved at `b5b03d7` (the #153 fix): two
+Sync commit: `75ae1f2385a360b86b9a1f9c65d7545892a20839` (2026-12-20; re-read #260, #269, #303 and #310 against the model: the share callables gained App Check and the `shareWrites` per-uid limit, the share page code moved out of `functions/index.js`; `aiCallable`, `AI_FUNCTION_OPTIONS` and the quota functions are unchanged, so the model still describes the code; first sync `1ccc937`, 2026-11-12). The covered files are listed in `covered.txt`. Proved at `b5b03d7` (the #153 fix): two
 scratch breaks in `functions/aiUsageLimit.js` were caught and dropped: `used > limit` in
 `nextProjectDocument` (`PoolWithinDailyLimit` CHANGED on all four configs) and calling the handler
 before `consumeDailyQuota` (`UidWithinDailyLimit` CHANGED on `core`).

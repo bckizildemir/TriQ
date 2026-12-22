@@ -125,6 +125,29 @@ test("username and list-share write callables require App Check", () => {
   }
 });
 
+test("accept enforces App Check and shares the create and reply daily quota (#295)", () => {
+  const source = readIndex().replace(/\s+/g, " ");
+
+  for (const name of [
+    "createQuestionListShare",
+    "acceptQuestionListShare",
+    "sendQuestionListShareReply",
+  ]) {
+    assert.match(
+      source,
+      new RegExp(`exports\\.${name} = onCall\\(\\{ region: REGION, enforceAppCheck: true \\}, withDailyQuota\\(\\{ db, group: SHARE_WRITE_GROUP \\}, `),
+      `${name} must enforce App Check and use the SHARE_WRITE_GROUP daily quota`
+    );
+  }
+});
+
+test("preview enforces App Check; the public share page stays a plain HTTP route (#295)", () => {
+  const source = readIndex().replace(/\s+/g, " ");
+
+  assert.match(source, /exports\.previewQuestionListShare = onCall\(\{ region: REGION, enforceAppCheck: true \}, /);
+  assert.doesNotMatch(source, /exports\.listSharePageForCode = onCall/);
+});
+
 test("the callables that spend a provider quota accept each App Check token once", () => {
   const source = readIndex().replace(/\s+/g, " ");
 

@@ -116,7 +116,7 @@ cause.
   it. One thing FIX-5 found that applies to this ADR's key too: `aps-environment` is granted by the
   provisioning profile, so a Release build signed with a *development* identity may now fail to sign.
   Both keys were verified in the simulator only, which never checks a profile. See the FIX-5 entry in
-  `Documentation/ARCHITECTURE_DEEPENING_AUDIT.md`.
+  the architecture deepening audit (moved to the owner's private notes).
 - The other 24 callables remain unattested, `suggestAnswerImages` among them (superseded: ADR-0011 attests it with single-use tokens), which spends a
   third-party quota rather than money.
 - One counter document per uid means concurrent calls contend on it. `QuestionCardExpandedView` asks

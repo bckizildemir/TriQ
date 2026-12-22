@@ -24,6 +24,9 @@ jobs:
     outputs:
       ios: ${{ github.event_name == 'workflow_dispatch' || steps.ios.outputs.ios == 'true' }}
       functions: ${{ github.event_name == 'workflow_dispatch' || steps.functions.outputs.functions == 'true' }}
+      lint: ${{ github.event_name == 'workflow_dispatch' || steps.checks.outputs.lint == 'true' }}
+      guard: ${{ github.event_name == 'workflow_dispatch' || steps.checks.outputs.guard == 'true' }}
+      formal: ${{ github.event_name == 'workflow_dispatch' || steps.checks.outputs.formal == 'true' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -55,10 +58,55 @@ jobs:
               - 'firebase.json'
               - '.github/workflows/ci.yml'
 
+      # Inputs of the three code-guardrail jobs (lint, guard, formal). A change to a job's own script, to ci.yml
+      # or to the files it reads reruns it.
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: checks
+        with:
+          filters: |
+            lint:
+              - '**/*.swift'
+              - '.swiftlint.yml'
+              - '.swiftlint-baseline.json'
+              - 'Scripts/lint.sh'
+              - '.github/workflows/ci.yml'
+            guard:
+              - '**/*.swift'
+              - 'Scripts/guard.sh'
+              - 'Scripts/guard-model-conflicts.allow'
+              - 'Scripts/formal-skills.sh'
+              - 'Scripts/test_formal-skills.sh'
+              - 'Scripts/check_model_*.sh'
+              - 'Scripts/check_coverage.sh'
+              - 'Scripts/test_check_coverage.sh'
+              - 'Scripts/evidence-gate.sh'
+              - 'Scripts/test_evidence-gate.sh'
+              - '.github/workflows/pr-evidence.yml'
+              - 'Scripts/coverage-floor.txt'
+              - '.claude/skills/verify-triq/**'
+              - 'Scripts/test_verify_triq_*.py'
+              # FeatureMapTests read functions/index.js and every path the maps name.
+              - 'functions/**'
+              - 'TTB/**'
+              - 'Tests/**'
+              - '.github/workflows/ci.yml'
+            formal:
+              # Code a formal model covers (each skill's covered.txt): Scripts/formal-skills.sh fails a
+              # change to it until the model's sync commit moves, so the job must run for it.
+              - 'TTB/**'
+              - 'functions/**'
+              - 'firestore.rules'
+              - '**/*.tla'
+              - '**/*.cfg'
+              - 'Scripts/formal.sh'
+              - 'Scripts/formal-skills.sh'
+              - '.claude/skills/formal-*/**'
+              - '.github/workflows/ci.yml'
+
   build:
     name: Build app and tests
     needs: changes
-    if: needs.changes.outputs.ios == 'true'
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.ios == 'true') }}
     runs-on: macos-26
     timeout-minutes: 60
     steps:
@@ -91,6 +139,7 @@ jobs:
           xcodebuild build-for-testing \
             -project TTB.xcodeproj \
             -scheme TTB \
+            -enableCodeCoverage YES \
             -destination "id=$SIM_UDID" \
             -clonedSourcePackagesDirPath ~/Library/Caches/ci-spm \
             -skipPackagePluginValidation \
@@ -105,6 +154,7 @@ jobs:
             -project TTB.xcodeproj \
             -scheme TTB \
             -only-testing:TTBTests \
+            -enableCodeCoverage YES \
             -destination "id=$SIM_UDID" \
             -resultBundlePath TestResults.xcresult \
             -clonedSourcePackagesDirPath ~/Library/Caches/ci-spm \
@@ -113,6 +163,11 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             > test.log 2>&1 || { grep -E 'error:|failed|Failing tests' test.log | head -80; exit 1; }
           grep -E 'Executed|Test run with|TEST EXECUTE SUCCEEDED|TEST SUCCEEDED' test.log | tail -n 5 || true
+
+      # The floor is the number in Scripts/coverage-floor.txt. The script warns when coverage is 1+ point above it.
+      - name: Enforce app coverage floor
+        run: |
+          bash Scripts/check_coverage.sh TestResults.xcresult
 
       - name: Upload test results
         if: always()
@@ -154,7 +209,7 @@ jobs:
   functions:
     name: Functions and security rules tests
     needs: changes
-    if: needs.changes.outputs.functions == 'true'
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.functions == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -163,7 +218,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -180,8 +235,115 @@ jobs:
       - name: Unit tests
         run: npm test
 
+      # Mutation test of the AI and share quota (functions/stryker.config.json): fails when a change
+      # to aiUsageLimit.js survives the tests, below the score in thresholds.break. About two minutes.
+      - name: Mutation test of the quota (Stryker)
+        run: npm run test:mutation
+
       - name: Security rules and account deletion tests (emulator)
         run: npx -y firebase-tools@15.36.0 emulators:exec --project demo-ttb-rules --only firestore,storage,auth "node --test rules-emulator/securityRules.spec.js rules-emulator/accountDeletion.spec.js"
 
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
+
+  # Code guardrails (lint, guard, formal). They run on Linux, so they cost nothing in a public repo and do not
+  # wait for a macOS runner. Each one also runs when the changes job itself failed, so a broken filter cannot
+  # turn a skipped job into a passing check.
+  lint:
+    name: SwiftLint (written Swift rules)
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.lint == 'true') }}
+    runs-on: ubuntu-latest
+    # The official image has SourceKit; custom_rules are skipped without it (seen on the plain runner).
+    container:
+      image: ghcr.io/realm/swiftlint:0.65.1
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # SwiftLint runs in the official container image (it has SourceKit, which custom_rules need).
+      - name: Lint
+        run: Scripts/lint.sh
+
+  guard:
+    name: Cross-file guard checks
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.guard == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Guard
+        run: Scripts/guard.sh
+
+      - name: Coverage script tests
+        run: bash Scripts/test_check_coverage.sh
+
+      - name: PR evidence gate tests
+        run: bash Scripts/test_evidence-gate.sh
+      - name: Formal skill runner tests
+        run: bash Scripts/test_formal-skills.sh
+
+      # verify-triq must never reach production: the staging bundle guard, the vt.sh entry points
+      # (fake simulator tools, no device) and the skill text are checked offline.
+      - name: verify-triq staging isolation tests
+        run: |
+          python3 -I Scripts/test_verify_triq_isolation.py
+          python3 -I Scripts/test_verify_triq_entrypoint.py
+
+  formal:
+    name: TLA+ models (TLC)
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.formal == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A run.sh compares the code with its model's sync commit, which needs the history.
+          fetch-depth: 0
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # Scripts/formal.sh downloads TLC when the jar is missing and checks its sha256.
+      - name: Cache TLC
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/tla2tools
+          key: tla2tools-1.7.4
+
+      - name: Check every model
+        run: Scripts/formal.sh
+
+      # formal.sh only checks the saved cfgs; it stays green when the code moves away from a model.
+      # Each skill's run.sh reads flags from the code and replays the real code (node, functions deps).
+      # The two check.sh skills (guest upgrade, list sharing) need the /statechart tool from pstack
+      # (cursor/plugins, MIT, by Lauren Tan). It is pinned to one commit: move the pin only in a PR that
+      # shows every check.sh result unchanged. Node 22.18+ runs it; TLA2TOOLS points it at the cached jar.
+      - name: Check out the /statechart tool (pinned)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: cursor/plugins
+          ref: 6e5454d3122958dd6a90e7299668a37cf2440ec3
+          path: .formal-tools/cursor-plugins
+          sparse-checkout: pstack/skills/statechart
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+
+      - name: Install Functions dependencies (for the replays)
+        working-directory: functions
+        run: npm ci
+
+      - name: Check each formal model against the code
+        env:
+          STATECHART: ${{ github.workspace }}/.formal-tools/cursor-plugins/pstack/skills/statechart/scripts/statechart
+        run: Scripts/formal-skills.sh

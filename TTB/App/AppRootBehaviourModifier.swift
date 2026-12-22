@@ -72,6 +72,7 @@ struct AppRootBehaviourModifier: ViewModifier {
             }
             .task(id: "\(deepLinkRouter.sharedQuestion?.id ?? "none")|\(scenePhase)") {
                 await presentUntilShown(
+                    name: "question",
                     link: { deepLinkRouter.sharedQuestion },
                     presenter: sharedQuestionPresenter,
                     isShown: $isSharedQuestionShown,
@@ -88,6 +89,7 @@ struct AppRootBehaviourModifier: ViewModifier {
             }
             .task(id: "\(deepLinkRouter.sharedQuestionList?.id ?? "none")|\(scenePhase)") {
                 await presentUntilShown(
+                    name: "list",
                     link: { deepLinkRouter.sharedQuestionList },
                     presenter: sharedQuestionListPresenter,
                     isShown: $isSharedQuestionListShown,
@@ -110,14 +112,20 @@ struct AppRootBehaviourModifier: ViewModifier {
     /// UIKit refuses a presentation while the scene is not active yet (a cold-start link) or
     /// mid-transition, and says nothing, so this retries a few times until the screen has appeared.
     private func presentUntilShown<Link>(
+        name: String,
         link: @MainActor () -> Link?,
         presenter: TopmostSheetPresenter,
         isShown: Binding<Bool>,
         makeController: @escaping @MainActor (Link) -> UIViewController,
         clear: @escaping @MainActor () -> Void
     ) async {
-        for _ in 0..<20 {
+        let logger = DeepLinkLog.logger
+        for attempt in 1...20 {
+            if link() != nil {
+                logger.notice("present \(name, privacy: .public) attempt \(attempt) scene=\(String(describing: scenePhase), privacy: .public)")
+            }
             syncPresentation(
+                name: name,
                 link: link(),
                 presenter: presenter,
                 isShown: isShown,
@@ -125,17 +133,26 @@ struct AppRootBehaviourModifier: ViewModifier {
                 clear: clear
             )
             try? await Task.sleep(for: .milliseconds(250))
-            if Task.isCancelled || isShown.wrappedValue || link() == nil { return }
+            if Task.isCancelled || isShown.wrappedValue || link() == nil {
+                if isShown.wrappedValue {
+                    logger.notice("present \(name, privacy: .public) attempt \(attempt): shown")
+                } else if link() != nil {
+                    logger.notice("present \(name, privacy: .public) attempt \(attempt): stopped, task cancelled")
+                }
+                return
+            }
         }
         // Out of tries while the app is active (a system alert on top, say): drop the link, or it
         // would hold the router and every later link would wait behind it. Out of tries while the
         // app is inactive keeps the link; returning to `.active` restarts this through the task id.
-        if scenePhase == .active {
+        if scenePhase == .active, link() != nil {
+            logger.notice("clear \(name, privacy: .public): out of tries")
             clear()
         }
     }
 
     private func syncPresentation<Link>(
+        name: String,
         link: Link?,
         presenter: TopmostSheetPresenter,
         isShown: Binding<Bool>,
@@ -154,8 +171,12 @@ struct AppRootBehaviourModifier: ViewModifier {
             // refused reports itself gone at once; the link must survive that so the retry can
             // show it.
             onDismissedBySystem: {
-                guard isShown.wrappedValue else { return }
+                guard isShown.wrappedValue else {
+                    DeepLinkLog.logger.notice("present \(name, privacy: .public): refused before it appeared, link kept")
+                    return
+                }
                 isShown.wrappedValue = false
+                DeepLinkLog.logger.notice("clear \(name, privacy: .public): sheet closed after it was shown")
                 clear()
             }
         )
