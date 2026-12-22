@@ -13,6 +13,9 @@ final class PushTokenOwnership {
 
     private let defaults: UserDefaults
     private let resetToken: @MainActor () async throws -> Void
+    /// The latest call. Each call waits for the one before it, so two syncs at the same moment
+    /// cannot both replace the token.
+    private var latestCall: Task<Bool, Never>?
 
     init(defaults: UserDefaults = .standard, resetToken: @escaping @MainActor () async throws -> Void) {
         self.defaults = defaults
@@ -22,12 +25,34 @@ final class PushTokenOwnership {
     /// Call before registering the token for `userID`. Returns `false` when the token still belongs
     /// to another account and could not be replaced: do not register it, a later call tries again.
     func claim(for userID: String) async -> Bool {
-        defaults.set(userID, forKey: Self.ownerKey)
-        return true
+        await setOwner(userID)
     }
 
     /// Call when nobody is signed in: a signed-out phone gets no account's pushes.
     func release() async {
-        defaults.removeObject(forKey: Self.ownerKey)
+        _ = await setOwner(nil)
+    }
+
+    private func setOwner(_ newOwner: String?) async -> Bool {
+        let call = Task { [latestCall] in
+            _ = await latestCall?.value
+            return await replaceTokenIfNeeded(for: newOwner)
+        }
+        latestCall = call
+        return await call.value
+    }
+
+    private func replaceTokenIfNeeded(for newOwner: String?) async -> Bool {
+        let owner = defaults.string(forKey: Self.ownerKey)
+        guard owner != newOwner else { return true }
+        if owner != nil {
+            do {
+                try await resetToken()
+            } catch {
+                return false
+            }
+        }
+        defaults.set(newOwner, forKey: Self.ownerKey)
+        return true
     }
 }
