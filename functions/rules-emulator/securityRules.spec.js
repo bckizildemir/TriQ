@@ -374,6 +374,18 @@ describe("storage", () => {
     await assertFails(storage("alice").ref("answers/alice/q1/slot_3.jpg").put(jpeg, { contentType: "image/jpeg" }));
   });
 
+  // Clients show other people's photos through the download URL, whose token skips these rules.
+  test("only the owner reads a profile photo by its path", async () => {
+    const path = "profiles/alice/profile.jpg";
+    await assertSucceeds(storage("alice").ref(path).put(jpeg, { contentType: "image/jpeg" }));
+
+    await assertSucceeds(storage("alice").ref(path).getDownloadURL());
+    await assertFails(storage("mallory").ref(path).getDownloadURL());
+    const guest = testEnv.authenticatedContext("guest-1", { firebase: { sign_in_provider: "anonymous" } });
+    await assertFails(guest.storage().ref(path).getDownloadURL());
+    await assertFails(testEnv.unauthenticatedContext().storage().ref(path).getDownloadURL());
+  });
+
   test("an upload to another user's folder is refused", async () => {
     await assertFails(storage("mallory").ref("profiles/alice/profile.jpg").put(jpeg, { contentType: "image/jpeg" }));
   });
