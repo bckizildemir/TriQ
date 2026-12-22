@@ -75,14 +75,16 @@ final class SharedQuestionListStore: ObservableObject {
         localOwnedShares: [QuestionListShare],
         localAcceptedShares: [AcceptedQuestionListShare] = [],
         localRecipientsByShareID: [String: [QuestionListShareRecipient]] = [:],
-        localUserId: String = "local-user"
+        localUserId: String = "local-user",
+        localCreateDelay: Duration = .zero
     ) {
         #if DEBUG
         let adapter = InMemoryQuestionListShareService(
             ownedShares: localOwnedShares,
             acceptedShares: localAcceptedShares,
             recipientsByShareID: localRecipientsByShareID,
-            currentUserId: localUserId
+            currentUserId: localUserId,
+            createDelay: localCreateDelay
         )
         self.init(
             service: adapter,

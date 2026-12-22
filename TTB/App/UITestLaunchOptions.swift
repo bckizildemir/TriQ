@@ -46,6 +46,7 @@ enum UITestLaunchOptions {
     static let profilePhotoHarnessArgument = "-ui-test-profile-photo"
     static let failingListCreateArgument = "-ui-test-failing-list-create"
     static let accountDeletionFailsArgument = "-ui-test-account-deletion-fails"
+    static let slowShareCreateArgument = "-ui-test-slow-share-create"
 
     static var isCategoryQuestionsHarnessEnabled: Bool { Harness.categoryQuestions.isEnabled }
     static var isGuestFavoriteMilestoneHarnessEnabled: Bool { Harness.guestFavoriteMilestone.isEnabled }
@@ -123,6 +124,12 @@ enum UITestLaunchOptions {
     /// Makes the profile harness's account deletion fail, so a test can see the failure UI (#88).
     static var shouldFailAccountDeletion: Bool {
         ProcessInfo.processInfo.arguments.contains(accountDeletionFailsArgument)
+    }
+
+    /// Makes the share harness take a few seconds to create a link, so a test can act on the sheet
+    /// while the link is being made (#305).
+    static var shouldSlowShareCreate: Bool {
+        ProcessInfo.processInfo.arguments.contains(slowShareCreateArgument)
     }
 
     /// Every argument that means "this launch is a harness".

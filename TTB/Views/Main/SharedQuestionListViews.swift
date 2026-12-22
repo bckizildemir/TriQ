@@ -187,6 +187,7 @@ struct QuestionListShareSheet: View {
 
                 Section {
                     Toggle("Include my text answers", isOn: $includeOwnerAnswers)
+                        .disabled(isCreating || activityPayload != nil) // The link keeps the choice made at the tap.
                     Text("The list questions are snapshotted now. If answers are included, only your current text answers are shared.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
