@@ -256,8 +256,12 @@ class ProfileModel: ObservableObject {
       // Kept even when the download fails, so Edit Profile still offers Remove: a removal whose
       // Firestore write failed leaves this URL behind with no Storage file (#71).
       profileImageURL = urlString
+      let photoUserId = userId
       // Try loading from Firebase Storage URL; fall back to local cache on failure
-      if let remote = try? await ImageService.shared.loadProfileImage(from: urlString) {
+      let downloaded = try? await ImageService.shared.loadProfileImage(from: urlString)
+      // The user changed during the download: this photo is not the new user's.
+      guard userId == photoUserId else { return }
+      if let remote = downloaded {
         profileImage = remote
       } else if let local = loadLocalProfileImage() {
         profileImage = local
@@ -323,9 +327,13 @@ class ProfileModel: ObservableObject {
   @MainActor
   func loadStatistics() async {
     guard !userId.isEmpty else { return }
+    let loadedUserId = userId
     do {
-      applyStatistics(from: try await documentReader.userDocument(userId: userId))
+      let document = try await documentReader.userDocument(userId: loadedUserId)
+      guard userId == loadedUserId else { return }
+      applyStatistics(from: document)
     } catch {
+      guard userId == loadedUserId else { return }
       showStatisticsError(error)
     }
   }
