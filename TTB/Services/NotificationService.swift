@@ -133,7 +133,10 @@ final class NotificationService: NSObject, ObservableObject {
 
         guard let userId = currentUserID else {
             contentUpdatesEnabled = false
-            await tokenOwnership.release()
+            // Someone may have signed in during the refresh above; the token is theirs then.
+            if Auth.auth().currentUser == nil {
+                await tokenOwnership.release()
+            }
             return
         }
 
@@ -195,7 +198,11 @@ final class NotificationService: NSObject, ObservableObject {
     }
 
     func syncCurrentDeviceRegistration() async {
-        guard let userId = Auth.auth().currentUser?.uid else { return }
+        guard let userId = Auth.auth().currentUser?.uid else {
+            // Retries a sign-out that could not end the token, for example offline.
+            await tokenOwnership.release()
+            return
+        }
         guard hasAPNSToken else { return }
         // Never register a token that still belongs to the previous account.
         guard await tokenOwnership.claim(for: userId) else {

@@ -33,10 +33,10 @@ final class PushTokenOwnership {
 
     /// Call when nobody is signed in: a signed-out phone gets no account's pushes.
     func release() async {
-        _ = await setOwner(nil)
+        _ = await setOwner(Self.noOwner)
     }
 
-    private func setOwner(_ newOwner: String?) async -> Bool {
+    private func setOwner(_ newOwner: String) async -> Bool {
         let call = Task { [latestCall] in
             _ = await latestCall?.value
             return await replaceTokenIfNeeded(for: newOwner)
@@ -45,10 +45,12 @@ final class PushTokenOwnership {
         return await call.value
     }
 
-    private func replaceTokenIfNeeded(for newOwner: String?) async -> Bool {
+    /// No stored value means the owner is unknown: the first launch of a version that stores it. The
+    /// token may then be registered under an earlier account, so it is replaced once.
+    private func replaceTokenIfNeeded(for newOwner: String) async -> Bool {
         let owner = defaults.string(forKey: Self.ownerKey)
         guard owner != newOwner else { return true }
-        if owner != nil {
+        if owner != Self.noOwner {
             do {
                 try await resetToken()
             } catch {
