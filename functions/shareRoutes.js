@@ -23,15 +23,18 @@ function questionIdFromPath(path) {
   return match ? decodedDocIdOrNull(match[1]) : null;
 }
 
-function listShareCodeFromPath(path) {
+// Null means this is not a list route. A matching namespace with no valid code still
+// belongs to the list handler, which can respond without querying Firestore.
+function listShareRouteFromPath(path) {
   const pathname = String(path).split("?")[0];
-  const modernMatch = pathname.match(/\/share\/lists\/([^/]+)/);
-  if (modernMatch) {
-    return decodedDocIdOrNull(modernMatch[1]);
+  const prefix = [LIST_SHARE_ROUTE_PREFIX, LEGACY_LIST_SHARE_ROUTE_PREFIX]
+    .find((candidate) => pathname === candidate || pathname.startsWith(candidate + "/"));
+  if (!prefix) {
+    return null;
   }
 
-  const legacyMatch = pathname.match(/\/l\/([^/]+)/);
-  return legacyMatch ? decodedDocIdOrNull(legacyMatch[1]) : null;
+  const segment = pathname.slice(prefix.length + 1).replace(/\/$/, "");
+  return { code: decodedDocIdOrNull(segment) };
 }
 
 function canonicalQuestionUrl(questionId) {
@@ -55,6 +58,6 @@ module.exports = {
   appQuestionUrl,
   canonicalListShareUrl,
   canonicalQuestionUrl,
-  listShareCodeFromPath,
+  listShareRouteFromPath,
   questionIdFromPath,
 };

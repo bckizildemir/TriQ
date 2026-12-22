@@ -68,10 +68,10 @@ const {
 const {
   appQuestionUrl,
   canonicalQuestionUrl,
-  listShareCodeFromPath,
+  listShareRouteFromPath,
   questionIdFromPath,
 } = require("./shareRoutes");
-const { listSharePageForCode } = require("./listSharePage");
+const { listSharePageForCode, unavailableListSharePage } = require("./listSharePage");
 
 admin.initializeApp();
 
@@ -127,13 +127,14 @@ const aiCallable = (group, handler) =>
   onCall(AI_FUNCTION_OPTIONS, withSingleUseAppCheck(withDailyQuota({ db, group }, handler)));
 
 exports.questionSharePage = onRequest({ region: REGION }, async (request, response) => {
-  const listShareCode = listShareCodeFromPath(request.path || request.originalUrl || request.url || "");
-  if (listShareCode) {
-    await renderListSharePageResponse(listShareCode, response);
+  const path = request.path || request.originalUrl || request.url || "";
+  const listShareRoute = listShareRouteFromPath(path);
+  if (listShareRoute) {
+    await renderListSharePageResponse(listShareRoute.code, response);
     return;
   }
 
-  const questionId = questionIdFromPath(request.path || request.originalUrl || request.url || "");
+  const questionId = questionIdFromPath(path);
   if (!questionId || questionId === "demo") {
     response.status(200).send(renderQuestionSharePage({
       title: "TriQ",
@@ -608,7 +609,9 @@ function aiFunctionContext(request) {
 }
 
 async function renderListSharePageResponse(shareCode, response) {
-  const page = await listSharePageForCode(db, shareCode);
+  const page = shareCode === null
+    ? unavailableListSharePage()
+    : await listSharePageForCode(db, shareCode);
   if (page.error) {
     logger.error("Failed to render list share page", { shareCode, error: page.error });
   }

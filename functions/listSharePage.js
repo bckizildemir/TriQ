@@ -68,6 +68,14 @@ async function questionPreviewsForListShare(db, questionIds, limit = 3) {
   };
 }
 
+function unavailableListSharePage() {
+  return {
+    status: 404,
+    html: renderListUnavailablePage(),
+    headers: LIST_PAGE_HEADERS,
+  };
+}
+
 // Looks up a share by its code and returns what the HTTP handler sends: { status, html, headers }.
 // A link that is unknown, disabled, or revoked gets the same generic page, so the page never names a
 // list that is no longer shared.
@@ -85,11 +93,7 @@ async function listSharePageForCode(db, shareCode) {
     const active = share !== null && share.status === "active" && share.isLinkEnabled === true;
 
     if (!active) {
-      return {
-        status: 404,
-        html: renderListUnavailablePage({ kind: "unavailable" }),
-        headers: LIST_PAGE_HEADERS,
-      };
+      return unavailableListSharePage();
     }
 
     const questionCount = normalizedQuestionIds(share.questionIds).length;
@@ -434,4 +438,5 @@ module.exports = {
   renderListSharePage,
   renderListUnavailablePage,
   supportEmailFromEnv,
+  unavailableListSharePage,
 };
