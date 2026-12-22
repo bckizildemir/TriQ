@@ -46,7 +46,8 @@ struct UITestSharedQuestionListRootView: View {
             localRecipientsByShareID: [
                 Self.compareShareId: [Self.compareRecipientFixture]
             ],
-            localUserId: Self.recipientUserId
+            localUserId: Self.recipientUserId,
+            localCreateDelay: UITestLaunchOptions.shouldSlowShareCreate ? .seconds(8) : .zero
         )
         _sharedQuestionListStore = StateObject(wrappedValue: sharedQuestionListStore)
 

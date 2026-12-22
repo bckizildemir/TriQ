@@ -15,6 +15,8 @@ final class InMemoryQuestionListShareService: QuestionListShareServicing {
     /// this, so a local test simulating a different recipient does not permanently change who
     /// this adapter is.
     private let currentUserId: String
+    /// How long `createShare` takes, so a test can act while a link is being made.
+    private let createDelay: Duration
 
     private var ownedSharesOnChange: (@MainActor @Sendable (Result<[QuestionListShare], Error>) -> Void)?
     private var acceptedRecipientsOnChange: (@MainActor @Sendable (Result<[QuestionListShareRecipient], Error>) -> Void)?
@@ -23,7 +25,8 @@ final class InMemoryQuestionListShareService: QuestionListShareServicing {
         ownedShares: [QuestionListShare] = [],
         acceptedShares: [AcceptedQuestionListShare] = [],
         recipientsByShareID: [String: [QuestionListShareRecipient]] = [:],
-        currentUserId: String = "local-user"
+        currentUserId: String = "local-user",
+        createDelay: Duration = .zero
     ) {
         var shares = Dictionary(uniqueKeysWithValues: ownedShares.map { ($0.id, $0) })
         var recipients = recipientsByShareID
@@ -38,6 +41,7 @@ final class InMemoryQuestionListShareService: QuestionListShareServicing {
         sharesByID = shares
         self.recipientsByShareID = recipients
         self.currentUserId = currentUserId
+        self.createDelay = createDelay
     }
 
     func ownedSharesListener(
@@ -79,6 +83,9 @@ final class InMemoryQuestionListShareService: QuestionListShareServicing {
 
     @discardableResult
     func createShare(listId: String, includeOwnerAnswers: Bool) async throws -> QuestionListShareCreationResult {
+        if createDelay > .zero {
+            try await Task.sleep(for: createDelay)
+        }
         let shareId = UUID().uuidString
         let shareCode = UUID().uuidString
         guard let shareURL = QuestionListShare.shareURL(for: shareCode) else {

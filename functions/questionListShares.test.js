@@ -313,6 +313,27 @@ test("create allows sharing an empty question list", async () => {
   assert.deepEqual(share.ownerAnswerSnapshots, {});
 });
 
+test("a share made without answers stores and hands over none of them", async () => {
+  const db = createFakeDb({
+    "users/owner": { username: "Berke" },
+    "questionLists/list-1": { ownerId: "owner", name: "Friends", questionIds: ["q1"] },
+    "questions/q1/userAnswers/owner": { userId: "owner", answers: ["secret answer", "", ""] },
+  });
+
+  const created = await createQuestionListShare({
+    db,
+    user: { uid: "owner", isAnonymous: false },
+    data: { listId: "list-1", includeOwnerAnswers: false },
+    createServerTimestamp: () => "now",
+    createShareCode: () => "share-code",
+  });
+
+  const share = db.getDocument(`questionListShares/${created.shareId}`);
+  assert.equal(share.includeOwnerAnswers, false);
+  assert.deepEqual(share.ownerAnswerSnapshots, {});
+  assert.doesNotMatch(JSON.stringify(share), /secret answer/);
+});
+
 test("accept is idempotent and enforces recipient cap", async () => {
   const db = createFakeDb({
     "users/recipient": { username: "Ada" },

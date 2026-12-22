@@ -22,7 +22,7 @@ extension SharedQuestionListHubUITests {
         XCTAssertTrue(app.descendants(matching: .any)["owned-shared-list-detail"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Which conversation would you like to continue this week?"].waitForExistence(timeout: 2))
         XCTAssertFalse(app.buttons["sent-share-manage-link-button"].exists)
-        XCTAssertFalse(app.staticTexts["Waiting for Recipients"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["owned-shared-list-waiting"].waitForExistence(timeout: 2))
     }
 
     func testTappingAcceptedSentShareOpensComparisonDetail() {
