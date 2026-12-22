@@ -113,6 +113,7 @@ final class FakeAnswerHost: AnswerCaching, AnswerSaveErrorReporting {
         answerSessionEpoch += 1
         stored = [:]
         pendingImages = [:]
+        unsavedDrafts = [:]
     }
 
     init(stored: [String: UserAnswer] = [:]) {
@@ -156,6 +157,12 @@ final class FakeAnswerHost: AnswerCaching, AnswerSaveErrorReporting {
 
     func releasePendingImage(slotIndex: Int, for questionId: String) {
         pendingImages[questionId]?[slotIndex] = nil
+    }
+
+    private(set) var unsavedDrafts: [String: AnswerDraft] = [:]
+
+    func keepUnsavedDraft(_ draft: AnswerDraft?, for questionId: String) {
+        unsavedDrafts[questionId] = draft
     }
 
     /// The slots holding an optimistic image for a question.

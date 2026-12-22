@@ -9,6 +9,9 @@ import SwiftUI
 struct AnswerSavePlan {
     let questionId: String
 
+    /// The editor's draft as the user left it, handed back if the save fails.
+    let draft: AnswerDraft
+
     /// What the editor opened with. Only used to notice images the user removed.
     let baseline: NormalizedAnswer
 
@@ -141,6 +144,7 @@ final class AnswerDraftStore {
 
         return AnswerSavePlan(
             questionId: questionId,
+            draft: draft,
             baseline: baseline,
             previous: previous,
             optimistic: optimistic,
