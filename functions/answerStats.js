@@ -3,7 +3,8 @@
 // personal. The full counts stay in a subcollection no rule opens to clients.
 const MIN_PEOPLE_TO_PUBLISH_ANSWER = 3;
 
-// Under the question, so recursiveDelete removes it with the question.
+// Under the question, so recursiveDelete removes it with the question. A plain delete does not:
+// account deletion clears what that leaves behind.
 function fullAnswerStatsRef(questionRef) {
   return questionRef.collection("serverState").doc("answerStats");
 }

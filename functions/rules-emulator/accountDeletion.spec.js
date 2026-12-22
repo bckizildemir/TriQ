@@ -105,6 +105,18 @@ async function seedWorld() {
     "questions/seeded1/userAnswers/alice": { userId: "alice", answers: ["tea", "cake"], answeredAt },
     "questions/seeded1/userAnswers/bob": { userId: "bob", answers: ["tea", "pie"], answeredAt },
 
+    // Last written before the full counts had their own document.
+    "questions/legacy1": {
+      source: "seeded",
+      answerStats: { 0: { tea: 4, "I am Alice": 1, "I am Bob": 1 } },
+      totalRespondents: 6,
+    },
+    "questions/legacy1/userAnswers/alice": { userId: "alice", answers: ["I am Alice"], answeredAt },
+
+    // An admin deleted this question, which leaves its subcollections behind.
+    "questions/gone1/serverState/answerStats": { slots: { 0: { "I am Alice": 1 } } },
+    "questions/gone1/userAnswers/alice": { userId: "alice", answers: ["I am Alice"], answeredAt },
+
     // alice's own community question, answered and favorited by bob.
     "questions/aliceQ": {
       source: "userCreated",
@@ -303,6 +315,16 @@ describe("deleteOwnAccountData", () => {
 
     assert.equal((await data("questionListShares/bobShare")).acceptedRecipientCount, 1);
     assert.equal((await data("questionListShares/carolShare")).acceptedRecipientCount, 0);
+  });
+
+  test("removes the user's answer text from questions without a full counts document or without a question", async () => {
+    await deleteAccount("alice");
+
+    assert.deepEqual((await data("questions/legacy1")).answerStats, { 0: { tea: 4 } });
+    assert.deepEqual((await data("questions/legacy1/serverState/answerStats")).slots, {
+      0: { tea: 4, "I am Bob": 1 },
+    });
+    assert.equal(await exists("questions/gone1/serverState/answerStats"), false);
   });
 
   test("a second run succeeds and finds nothing left", async () => {

@@ -311,6 +311,9 @@ async function deleteAnswerForAccountDeletion(db, questionRef, userId) {
     }
 
     if (!questionSnapshot.exists) {
+      // Deleting a question document (admin screen, seed script) leaves its subcollections, and
+      // the counts hold this user's text.
+      transaction.delete(fullStatsRef);
       transaction.delete(userAnswerRef);
       return true;
     }
