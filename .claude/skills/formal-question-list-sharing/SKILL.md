@@ -85,7 +85,7 @@ Coverage (each action's comment gives the lines):
 - `TTB/Views/Main/SharedQuestionListViews.swift`: the order preview -> Accept, and that Remove
   Shared List stays enabled while Send Answers is in flight.
 
-Sync commit: `75ae1f2385a360b86b9a1f9c65d7545892a20839` (2026-12-20; re-read #260, #268, #270, #303, #310 and #332 against the model: `previewQuestionListShare` became read only and returns preview questions, the default name became "TriQ user", the Swift views gained analytics and lost a dead view; no modelled step changed. Line numbers QLS:n in the model comments are from the first sync `37303d7`, 2026-11-12, and may be a few lines off; the anchors in `check.sh` are the exact check). The covered files are listed in `covered.txt`.
+Sync commit: `c0a9859a5dfb6dc47e89a9787c1c647a1bbc00f7` (2026-12-22; re-read #305: localized texts, a confirmation and an in-flight guard before the same disable, regenerate and revoke calls, and reuse of the owner's own live link instead of a second create; no modelled step changed; 2026-12-20: re-read #260, #268, #270, #303, #310 and #332 against the model: `previewQuestionListShare` became read only and returns preview questions, the default name became "TriQ user", the Swift views gained analytics and lost a dead view; no modelled step changed. Line numbers QLS:n in the model comments are from the first sync `37303d7`, 2026-11-12, and may be a few lines off; the anchors in `check.sh` are the exact check). The covered files are listed in `covered.txt`.
 
 `check.sh` fails with exit 3 when a line the model stands on is gone (`anchor` lines in the script),
 and prints a NOTE when a covered file changed since the sync commit. Then: re-read the changed

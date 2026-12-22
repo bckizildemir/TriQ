@@ -155,8 +155,7 @@ of every shot, tree and `run.txt`; tap the eye of every password field before th
 - The preview sheet and the share sheet are presented from the topmost controller: they show over Profile, but the
   accepted detail is pushed on Home, behind a Profile cover. Close Profile before you open a link.
 - `shared-list-send-answers-button` is in the bottom bar; the popover's "Send Answers" has no identifier.
-- The share URL host is `triq.web.app` (`QuestionListShare.shareURL(for:)`); the router still accepts the old
-  `ttbp-9d652.web.app` and `ttbp-9d652.firebaseapp.com`. A `grep` for the old host returns an empty `LINK`.
+- The share URL host must be the staging site (`QuestionListShare.shareURL(for:)`). Any other host: BLOCKED, do not open it.
 - The share sheet's "Copy" and the `pbpaste` text are unproved (out of process). `LINK` holds the https form; the app
   scheme form `ttbp://l/<code>` reaches the same screen without relying on the AASA.
 - A link can be used by up to 25 permanent accounts; the recipe uses one. A guest never accepts (no server call).
