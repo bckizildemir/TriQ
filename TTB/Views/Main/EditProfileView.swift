@@ -12,6 +12,7 @@ struct EditProfileView: View {
     @State private var selectedPhotoItem: PhotosPickerItem?
     /// Lives and ends with this sheet, so closing it without saving drops the photo.
     @State private var pickedPhoto: UIImage?
+    @State private var isLoadingPhoto = false
     @State private var showingDeleteConfirmation = false
     @State private var showingRemovePhotoConfirmation = false
     @State private var isSaving = false
@@ -94,7 +95,10 @@ struct EditProfileView: View {
                                 Task {
                                     await model.removeProfilePhoto()
                                     // Save must not bring back a photo picked before the removal.
-                                    if !model.hasProfilePhoto { pickedPhoto = nil }
+                                    if !model.hasProfilePhoto {
+                                        pickedPhoto = nil
+                                        selectedPhotoItem = nil
+                                    }
                                 }
                             }
                             Button(String(localized: "common.cancel"), role: .cancel) {}
@@ -146,8 +150,9 @@ struct EditProfileView: View {
                         Label(String(localized: "common.save"), systemImage: "checkmark")
                             .labelStyle(.iconOnly)
                     }
-                    // An upload and a delete must not race on the same Storage path.
-                    .disabled(model.isRemovingPhoto || isSaving)
+                    // An upload and a delete must not race on the same Storage path. A save before the
+                    // picked photo is ready would close the sheet without it.
+                    .disabled(model.isRemovingPhoto || isSaving || isLoadingPhoto)
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
                     .accessibilityLabel(String(localized: "profile.edit.saveAccessibility"))
@@ -161,15 +166,21 @@ struct EditProfileView: View {
             }
             .photosPicker(isPresented: $model.showingImagePicker, selection: $selectedPhotoItem, matching: .images)
             .onChange(of: selectedPhotoItem) { _, newItem in
+                pickedPhoto = nil
+                isLoadingPhoto = newItem != nil
                 guard let newItem else { return }
                 Task {
+                    // A newer pick or a removal replaces this one; only the current pick counts.
+                    defer {
+                        if selectedPhotoItem == newItem { isLoadingPhoto = false }
+                    }
                     guard let data = try? await newItem.loadTransferable(type: Data.self) else { return }
                     // Downsample at ingestion so the form never holds a full-resolution bitmap:
                     // this image is uploaded at 800 px and shown in a 100 pt circle.
                     let image = await Task.detached(priority: .userInitiated) {
                         DownsampledImageDecoder.image(from: data)
                     }.value
-                    if let image {
+                    if let image, selectedPhotoItem == newItem {
                         pickedPhoto = image
                     }
                 }

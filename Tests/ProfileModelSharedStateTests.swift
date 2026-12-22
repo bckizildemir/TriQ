@@ -131,7 +131,7 @@ struct ProfileModelSharedStateTests {
 
         #expect(changer.writes.isEmpty)
         claimGate.open()
-        await save.value
+        _ = await save.value
     }
 
     // MARK: A failed save in Edit Profile
