@@ -306,7 +306,7 @@ exports.toggleQuestionFavorite = onCall({ region: REGION }, async (request) => {
   });
 });
 
-exports.addQuestionFavorites = onCall({ region: REGION }, async (request) => {
+exports.addQuestionFavorites = onCall({ region: REGION }, withLiveAccount({ db }, async (request) => {
   return addQuestionFavorites({
     db,
     user: {
@@ -315,7 +315,7 @@ exports.addQuestionFavorites = onCall({ region: REGION }, async (request) => {
     },
     data: request.data,
   });
-});
+}));
 
 exports.saveQuestionAnswers = onCall({ region: REGION }, withLiveAccount({ db }, async (request) => {
   return saveQuestionAnswers({

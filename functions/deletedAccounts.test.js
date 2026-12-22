@@ -54,10 +54,10 @@ test("a wrapped callable runs for a live account and refuses a deleted one", asy
 
 // The guard is invisible where a callable is used, so read the wiring from the source, as
 // aiCallableWiring.test.js does.
-test("every callable that can create a users document is wrapped", () => {
+test("every callable the app can call by itself and that writes user data is wrapped", () => {
   const source = fs.readFileSync(path.join(__dirname, "index.js"), "utf8");
 
-  for (const name of ["saveQuestionAnswers", "claimUsername", "releaseUsername"]) {
+  for (const name of ["addQuestionFavorites", "saveQuestionAnswers", "claimUsername", "releaseUsername"]) {
     assert.match(source, new RegExp(`exports\\.${name} = onCall\\(\\{[^}]*\\}, withLiveAccount\\(\\{ db \\}, `));
   }
 });

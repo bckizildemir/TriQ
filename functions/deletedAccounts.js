@@ -30,8 +30,9 @@ async function isAccountDeleted({ db, uid, now = new Date() }) {
 }
 
 /**
- * Wraps a callable handler that can create `users/{uid}`. A request without a uid passes through:
- * the handler itself refuses it.
+ * Wraps a callable handler that can write the user's data back, such as `users/{uid}`, their
+ * username or their favorites (the app migrates those at launch without a tap). A request without
+ * a uid passes through: the handler itself refuses it.
  */
 function withLiveAccount({ db }, handler) {
   return async (request) => {
