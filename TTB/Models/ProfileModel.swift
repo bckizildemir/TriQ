@@ -19,7 +19,6 @@ class ProfileModel: ObservableObject {
   @Published var username: String = ""
   @Published var email: String = ""
   @Published var profileImage: UIImage?
-  @Published var tempImage: UIImage?
   @Published var isEditing: Bool = false
   @Published var showingImagePicker: Bool = false
   @Published var showingAlert: Bool = false
@@ -164,7 +163,6 @@ class ProfileModel: ObservableObject {
     loadedEmail = ""
     profileImage = nil
     profileImageURL = nil
-    tempImage = nil
     isEditing = false
     showingImagePicker = false
     showingAlert = false
@@ -317,8 +315,10 @@ class ProfileModel: ObservableObject {
   }
 
   @MainActor
-  func updateProfile() async {
-    guard !userId.isEmpty else { return }
+  @discardableResult
+  func updateProfile() async -> Bool {
+    guard !userId.isEmpty else { return false }
+    let savedUserId = userId
     isLoading = true
     var didSave = false
     defer {
@@ -341,11 +341,15 @@ class ProfileModel: ObservableObject {
         email: loadedEmail.isEmpty ? nil : loadedEmail
       )
 
+      // A sign-out during the claim: the rest would run for the next user.
+      guard userId == savedUserId else { return false }
+
       try await editSaver.commitUsername(
         normalizedUsername,
         userId: userId,
         renamesQuestions: normalizedUsername != loadedUsername
       )
+      guard userId == savedUserId else { return false }
 
       username = normalizedUsername
       loadedUsername = normalizedUsername
@@ -353,9 +357,11 @@ class ProfileModel: ObservableObject {
 
       isEditing = false
     } catch UsernameServiceError.usernameAlreadyExists {
+      guard userId == savedUserId else { return false }
       alertMessage = String(localized: "profile.error.usernameTaken")
       showingAlert = true
     } catch {
+      guard userId == savedUserId else { return false }
       alertMessage = String(
         format: String(localized: "profile.error.updateProfile"),
         locale: AppLocalization.currentLocale,
@@ -363,49 +369,48 @@ class ProfileModel: ObservableObject {
       )
       showingAlert = true
     }
+    return didSave
   }
 
   /// Saves what the edit sheet holds. Returns `true` when everything was saved, so the sheet can close.
+  ///
+  /// The picked photo belongs to the sheet and only passes through here: this model outlives the
+  /// sheet, and a photo kept in it would be uploaded by a later save after the user cancelled.
   func saveEdits(username: String, photo: UIImage?) async -> Bool {
+    let editedUserId = userId
     self.username = username
-    if let photo { tempImage = photo }
-    await updateProfile()
-    guard !showingAlert else { return false }
-    await updateProfileImage()
-    return !showingAlert
-  }
-
-  @MainActor
-  func updateProfileImage() async {
-    guard !userId.isEmpty else { return }
-    guard let image = tempImage else { return }
-
-    let didUpload = await uploadProfileImage(image)
-    guard didUpload else { return }
+    guard await updateProfile() else { return false }
+    guard let photo else { return true }
+    // The upload goes to whoever is signed in now.
+    guard userId == editedUserId, await uploadProfileImage(photo) else { return false }
+    guard userId == editedUserId else { return false }
 
     withAnimation(Motion.contentChange) {
-      profileImage = image
+      profileImage = photo
     }
-    tempImage = nil
+    return true
   }
 
   @MainActor
   @discardableResult
   func uploadProfileImage(_ image: UIImage) async -> Bool {
     guard !userId.isEmpty else { return false }
+    let uploadingUserId = userId
 
     do {
-      let downloadURL = try await editSaver.uploadPhoto(image, userId: userId)
+      let downloadURL = try await editSaver.uploadPhoto(image, userId: uploadingUserId)
+      guard userId == uploadingUserId else { return false }
       profileImageURL = downloadURL
 
       // Also cache locally for offline access. The JPEG encode plus disk write is several hundred
       // milliseconds, and this method is `@MainActor`, so keep it off the main thread.
-      let localName = "profile_\(userId)"
+      let localName = "profile_\(uploadingUserId)"
       await Task.detached(priority: .utility) {
         try? LocalFileManager.shared.saveImage(image, name: localName)
       }.value
       return true
     } catch {
+      guard userId == uploadingUserId else { return false }
       alertMessage = String(
         format: String(localized: "profile.error.saveImage"),
         locale: AppLocalization.currentLocale,
@@ -453,7 +458,6 @@ class ProfileModel: ObservableObject {
 
     guard userId == removedUserId else { return }
     profileImageURL = nil
-    tempImage = nil
     withAnimation(Motion.contentChange) {
       profileImage = nil
     }

@@ -10,6 +10,8 @@ struct EditProfileView: View {
     @State private var tempUsername: String = ""
     @State private var showingChangeEmail = false
     @State private var selectedPhotoItem: PhotosPickerItem?
+    /// Lives and ends with this sheet, so closing it without saving drops the photo.
+    @State private var pickedPhoto: UIImage?
     @State private var showingDeleteConfirmation = false
     @State private var showingRemovePhotoConfirmation = false
     @State private var isSaving = false
@@ -91,6 +93,8 @@ struct EditProfileView: View {
                             Button(String(localized: "profile.edit.removePhotoConfirm"), role: .destructive) {
                                 Task {
                                     await model.removeProfilePhoto()
+                                    // Save must not bring back a photo picked before the removal.
+                                    if !model.hasProfilePhoto { pickedPhoto = nil }
                                 }
                             }
                             Button(String(localized: "common.cancel"), role: .cancel) {}
@@ -135,7 +139,7 @@ struct EditProfileView: View {
                         Task {
                             isSaving = true
                             defer { isSaving = false }
-                            guard await model.saveEdits(username: tempUsername, photo: nil) else { return }
+                            guard await model.saveEdits(username: tempUsername, photo: pickedPhoto) else { return }
                             dismiss()
                         }
                     } label: {
@@ -166,7 +170,7 @@ struct EditProfileView: View {
                         DownsampledImageDecoder.image(from: data)
                     }.value
                     if let image {
-                        model.tempImage = image
+                        pickedPhoto = image
                     }
                 }
             }
