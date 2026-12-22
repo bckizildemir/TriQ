@@ -46,8 +46,9 @@ struct QuestionListShare: Identifiable, Equatable {
             && acceptedRecipientCount < recipientCap
     }
 
+    /// The URL offered by the owner's copy/share actions, regardless of remaining recipient seats.
     var shareURL: URL? {
-        guard let shareCode, !shareCode.isEmpty else { return nil }
+        guard isActive, isLinkEnabled, let shareCode, !shareCode.isEmpty else { return nil }
         return Self.shareURL(for: shareCode)
     }
 
