@@ -24,7 +24,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Snapshot PR description and changed paths
+      - name: Snapshot PR description
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -42,31 +42,33 @@ jobs:
             exit 1
           fi
 
-          snapshot_pr() {
-            gh api "$pr" | jq -ce --arg base "$base" --arg head "$head" '
-              if .base.sha != $base or .head.sha != $head
-              then error("PR refs changed; wait for the check on the current revision")
-              elif (.body != null and (.body | type) != "string")
-              then error("Unexpected PR body")
-              else {body: (.body // "")}
-              end
-            '
-          }
+          # The package is bound to the PR's own patch, so main moving on does not matter here; another head does.
+          gh api "$pr" | jq -rje --arg head "$head" '
+            if .head.sha != $head then error("the PR has a newer commit; its own check decides")
+            else (.body // "") end
+          ' > "$input_dir/body.md"
+          printf 'BASE=%s\nHEAD=%s\nINPUT_DIR=%s\n' "$base" "$head" "$input_dir" >> "$GITHUB_ENV"
 
-          # Compare the immutable PR revisions, not a paginated live file list.
-          # Disable rename collapsing so the old and new paths both count.
-          snapshot=$(snapshot_pr)
-          git diff --no-ext-diff --no-renames --name-only -z "$base...$head" -- |
-            jq -Rse 'split("\u0000")[:-1]' > "$input_dir/files.json"
-          latest=$(snapshot_pr)
-          if [[ "$snapshot" != "$latest" ]]; then
-            echo "Evidence gate: PR description changed; wait for the new edited check." >&2
-            exit 1
-          fi
-          jq -rj '.body' <<< "$snapshot" > "$input_dir/body.md"
+      # Judge with the base branch's gate and keys, so a change to them cannot clear the PR that makes it.
+      # This workflow file itself still comes from the PR: read a diff that touches it. Only the PR that
+      # brings the gate in has no copy on its base.
+      - name: Take the gate from the base branch
+        run: |
+          mkdir -p "$INPUT_DIR/gate"
+          for file in evidence.py evidence-config.json evidence-signers; do
+            if git cat-file -e "$BASE:Scripts/evidence.py" 2>/dev/null; then
+              git show "$BASE:Scripts/$file" > "$INPUT_DIR/gate/$file"
+            else
+              cp "Scripts/$file" "$INPUT_DIR/gate/$file"
+            fi
+          done
 
+      # The digest is computed from the immutable PR revisions, not from a live file list.
       - name: Check PR verification
         run: |
-          Scripts/evidence-gate.sh \
-            --body-file "$RUNNER_TEMP/triq-evidence/body.md" \
-            --files-file "$RUNNER_TEMP/triq-evidence/files.json"
+          python3 -I "$INPUT_DIR/gate/evidence.py" gate --base "$BASE" --head "$HEAD" \
+            --body-file "$INPUT_DIR/body.md" --summary "$GITHUB_STEP_SUMMARY"
+
+      - name: Test this PR's copy of the gate
+        if: ${{ !cancelled() }}
+        run: bash Scripts/test_evidence-gate.sh

@@ -112,3 +112,6 @@ buildServer.json
 functions/.stryker-tmp/
 functions/reports/
 .formal-tools/
+
+# Python
+__pycache__/
