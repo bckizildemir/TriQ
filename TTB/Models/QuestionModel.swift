@@ -63,9 +63,9 @@ class QuestionModel: ObservableObject {
     /// switch to another account), so an answer save that started for the earlier user can tell and
     /// write nothing more (see `AnswerCaching.answerSessionEpoch`). Not published: nothing renders it.
     private(set) var answerSessionEpoch = 0
-    /// Drafts whose save failed, by question id. In memory only, and not published: the editor reads
-    /// one when it opens, and nothing else renders it.
-    private var unsavedAnswerDrafts: [String: AnswerDraft] = [:]
+    /// Drafts whose save failed, by question id. In memory only. Published for the editor that is
+    /// already open again when the save fails.
+    @Published private var unsavedAnswerDrafts: [String: AnswerDraft] = [:]
     /// The uid the auth listener saw last, to tell an account switch from a repeated sign-in event.
     private var signedInUserID: String?
     private var seededQuestions: [Question] = []

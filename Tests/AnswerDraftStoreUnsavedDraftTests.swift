@@ -75,6 +75,20 @@ struct AnswerDraftStoreUnsavedDraftTests {
         #expect(host.unsavedDrafts.isEmpty)
     }
 
+    @Test func reopenedEditorGetsBackThePickedImageAndKeepsNewerText() {
+        let image = UIImage()
+        let kept = AnswerDraft.fixture(["One", "Two", ""], images: [0: .pendingLocal(image)])
+        // Reopened while the save ran: the optimistic text, no image, and one edit since.
+        let opened = kept.normalized()
+        var editing = AnswerDraft(opened)
+        editing[1].text = "Two edited"
+
+        let recovered = editing.recovering(kept, openedWith: opened)
+
+        #expect(recovered.normalized().texts == ["One", "Two edited", ""])
+        #expect(recovered[0].image.pendingLocalImage === image)
+    }
+
     @Test func questionModelForgetsKeptDraftsWithTheSession() {
         let model = QuestionModel(localQuestions: [])
         model.keepUnsavedDraft(.fixture(["One", "", ""]), for: questionId)

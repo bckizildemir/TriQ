@@ -73,6 +73,12 @@ struct QuestionCardExpandedView: View {
     @State private var isShowingQuestionLists = false
     @State private var dismissedGuestWarningQuestionID: String?
 
+    /// The stored answer when the editor opened. `baseline` follows the model when the parent
+    /// renders again; this does not.
+    @State private var openedAnswer: NormalizedAnswer
+    /// A save started, so this editor is closing. A draft that fails now is for the next editor.
+    @State private var didHandOffDraft = false
+
     /// What the editor opened with, for deciding whether anything changed and which images went away.
     private let baseline: NormalizedAnswer
 
@@ -199,6 +205,7 @@ struct QuestionCardExpandedView: View {
         )
 
         baseline = opened
+        _openedAnswer = State(initialValue: opened)
         // Over the stored baseline, so a draft whose save failed counts as unsaved changes.
         _draft = State(initialValue: model.unsavedDraft(for: questionId) ?? AnswerDraft(opened))
     }
@@ -300,10 +307,12 @@ struct QuestionCardExpandedView: View {
             hasUnsavedChanges: hasUnsavedChanges,
             onSave: { _ = commitDraft() }
         )
-        .onAppear {
-            // This editor holds the kept draft now: saving or dropping it is decided here.
-            model.keepUnsavedDraft(nil, for: question.id)
-        }
+        .modifier(UnsavedDraftRecovery(
+            model: model,
+            questionId: question.id,
+            isEditing: !didHandOffDraft,
+            onRecover: { draft = draft.recovering($0, openedWith: openedAnswer) }
+        ))
         .task(id: question.id) {
             analytics.capture(.questionCardOpened)
             await loadQuickAnswerSuggestions()
@@ -1163,6 +1172,7 @@ struct QuestionCardExpandedView: View {
         )
 
         if started {
+            didHandOffDraft = true
             analytics.capture(.answerSaved(hasImage: draft.indices.contains { draft[$0].image.isPresent }))
         }
 

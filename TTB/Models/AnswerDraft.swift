@@ -188,6 +188,23 @@ struct AnswerDraft {
         isComplete && hasChanges(against: baseline)
     }
 
+    /// This draft with what `kept`, a draft whose save failed, still holds and this one lacks.
+    ///
+    /// For an editor reopened while that save ran: it opened from the optimistic answer, which has
+    /// the text but not the picked images. A text edited since opening stays as it is.
+    func recovering(_ kept: AnswerDraft, openedWith opened: NormalizedAnswer) -> AnswerDraft {
+        var recovered = self
+        for index in indices {
+            if slots[index].text == opened.texts[index] {
+                recovered[index].text = kept[index].text
+            }
+            if !slots[index].image.isPresent, kept[index].image.isPending {
+                recovered[index].image = kept[index].image
+            }
+        }
+        return recovered
+    }
+
     /// The draft as it stands once pending uploads have been handed off.
     ///
     /// Matches what the editor did by hand after starting a background save: forget the local image
