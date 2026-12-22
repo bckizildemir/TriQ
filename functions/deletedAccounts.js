@@ -1,0 +1,52 @@
+const { HttpsError } = require("firebase-functions/v2/https");
+
+// Firebase keeps a deleted user's ID token valid until it expires, up to one hour, and neither the
+// security rules nor onCall check revocation. So a second device that is still signed in could
+// create the user's data again after the deletion. This marker says "this uid was deleted"; the
+// `accountIsDeleted` function in firestore.rules and withLiveAccount below refuse such a token.
+const DELETED_ACCOUNTS_COLLECTION = "deletedAccounts";
+
+// Longer than the one hour a token lives plus the five minutes the deletion itself may take. The
+// marker is written first, so this also ends the block by itself if a deletion fails halfway and
+// the user keeps the account.
+const MARKER_LIFETIME_MS = 2 * 60 * 60 * 1000;
+
+function markerRef(db, uid) {
+  return db.collection(DELETED_ACCOUNTS_COLLECTION).doc(uid);
+}
+
+/** The marker holds only its end time. The TTL policy in firestore.indexes.json removes it later. */
+async function markAccountDeleted({ db, uid, now = new Date() }) {
+  await markerRef(db, uid).set({ expiresAt: new Date(now.getTime() + MARKER_LIFETIME_MS) });
+}
+
+async function isAccountDeleted({ db, uid, now = new Date() }) {
+  const expiresAt = (await markerRef(db, uid).get()).data()?.expiresAt;
+  if (!expiresAt) {
+    return false;
+  }
+  const end = typeof expiresAt.toMillis === "function" ? expiresAt.toMillis() : expiresAt.getTime();
+  return end > now.getTime();
+}
+
+/**
+ * Wraps a callable handler that can create `users/{uid}`. A request without a uid passes through:
+ * the handler itself refuses it.
+ */
+function withLiveAccount({ db }, handler) {
+  return async (request) => {
+    const uid = request.auth?.uid;
+    if (uid && await isAccountDeleted({ db, uid })) {
+      throw new HttpsError("unauthenticated", "This account was deleted.");
+    }
+    return handler(request);
+  };
+}
+
+module.exports = {
+  DELETED_ACCOUNTS_COLLECTION,
+  MARKER_LIFETIME_MS,
+  isAccountDeleted,
+  markAccountDeleted,
+  withLiveAccount,
+};

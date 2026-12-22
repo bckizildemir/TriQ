@@ -315,6 +315,12 @@
   ],
   "fieldOverrides": [
     {
+      "collectionGroup": "deletedAccounts",
+      "fieldPath": "expiresAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
       "collectionGroup": "userAnswers",
       "fieldPath": "userId",
       "indexes": [

@@ -1,4 +1,5 @@
 const { HttpsError } = require("firebase-functions/v2/https");
+const { markAccountDeleted } = require("./deletedAccounts");
 const { USAGE_COLLECTION, dayKeyFor } = require("./aiUsageLimit");
 const { FieldPath, FieldValue, Timestamp } = require("firebase-admin/firestore");
 
@@ -27,6 +28,9 @@ async function deleteOwnAccountData({ db, bucket, auth, uid }) {
   if (typeof uid !== "string" || uid.length === 0) {
     throw new HttpsError("unauthenticated", "Authentication is required.");
   }
+
+  // First, so nothing the user's other devices still send can come back behind the deletion.
+  await markAccountDeleted({ db, uid });
 
   const userRef = db.collection("users").doc(uid);
   const userSnapshot = await userRef.get();

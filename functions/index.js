@@ -20,6 +20,7 @@ const {
   saveSuggestedAnswerImage,
   suggestAnswerImages,
 } = require("./pexelsImageSuggestions");
+const { withLiveAccount } = require("./deletedAccounts");
 const {
   addQuestionFavorites,
   saveQuestionAnswers,
@@ -316,7 +317,7 @@ exports.addQuestionFavorites = onCall({ region: REGION }, async (request) => {
   });
 });
 
-exports.saveQuestionAnswers = onCall({ region: REGION }, async (request) => {
+exports.saveQuestionAnswers = onCall({ region: REGION }, withLiveAccount({ db }, async (request) => {
   return saveQuestionAnswers({
     db,
     user: {
@@ -326,7 +327,7 @@ exports.saveQuestionAnswers = onCall({ region: REGION }, async (request) => {
     data: request.data,
     createTimestampFromDate: (date) => admin.firestore.Timestamp.fromDate(date),
   });
-});
+}));
 
 exports.createQuestionList = onCall({ region: REGION }, async (request) => {
   return createQuestionList({
@@ -543,7 +544,7 @@ exports.generateTrioQuestionSuggestions = aiCallable(AI_QUERY_GROUP, async (requ
   return generateTrioQuestionSuggestions(aiFunctionContext(request));
 });
 
-exports.claimUsername = onCall({ region: REGION, enforceAppCheck: true }, async (request) => {
+exports.claimUsername = onCall({ region: REGION, enforceAppCheck: true }, withLiveAccount({ db }, async (request) => {
   const signInProvider = request.auth?.token?.firebase?.sign_in_provider;
   return claimUsername({
     db,
@@ -557,7 +558,7 @@ exports.claimUsername = onCall({ region: REGION, enforceAppCheck: true }, async 
     createServerTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
     isReclaimableHolder: isAccountGoneOrAnonymous,
   });
-});
+}));
 
 // "gone" when Firebase Auth has no such user any more, "anonymous" while the user is still a Guest: nobody
 // can sign in to such an account with a name, so a claim may take the name over. Anything else, also any
@@ -584,7 +585,7 @@ exports.resolveUsername = onCall({ region: REGION, enforceAppCheck: true }, asyn
   });
 });
 
-exports.releaseUsername = onCall({ region: REGION, enforceAppCheck: true }, async (request) => {
+exports.releaseUsername = onCall({ region: REGION, enforceAppCheck: true }, withLiveAccount({ db }, async (request) => {
   return releaseUsername({
     db,
     user: { uid: request.auth?.uid },
@@ -594,7 +595,7 @@ exports.releaseUsername = onCall({ region: REGION, enforceAppCheck: true }, asyn
     restoreIsAnonymous: request.data?.restoreIsAnonymous,
     createServerTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
   });
-});
+}));
 
 function aiFunctionContext(request) {
   return {

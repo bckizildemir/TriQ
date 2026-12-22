@@ -8,6 +8,14 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // True while a deleted uid can still hold a valid ID token (up to an hour). Rules do not check
+    // revocation, so without this a second signed-in device could create the deleted data again.
+    // functions/deletedAccounts.js writes the marker; it ends by itself.
+    function accountIsDeleted(userId) {
+      return exists(/databases/$(database)/documents/deletedAccounts/$(userId))
+             && get(/databases/$(database)/documents/deletedAccounts/$(userId)).data.expiresAt > request.time;
+    }
+
     function isPermanentUser() {
       return isAuthenticated()
              && (
@@ -193,7 +201,8 @@ service cloud.firestore {
         (!(request.resource.data.keys().hasAny(['completedQuestionIds'])) || request.resource.data.completedQuestionIds == []) &&
         (!(request.resource.data.keys().hasAny(['unlockedBadges'])) || request.resource.data.unlockedBadges == []) &&
         (!(request.resource.data.keys().hasAny(['categoryAnswers'])) || request.resource.data.categoryAnswers == {}) &&
-        (!(request.resource.data.keys().hasAny(['badgeProgress'])) || request.resource.data.badgeProgress == {});
+        (!(request.resource.data.keys().hasAny(['badgeProgress'])) || request.resource.data.badgeProgress == {}) &&
+        !accountIsDeleted(userId);
 
       // UPDATE: Updated to allow admin toggle functionality and badge progress
       allow update: if 
@@ -274,7 +283,8 @@ service cloud.firestore {
                               && request.resource.data.platform.size() <= 32
                               && request.resource.data.appVersion is string
                               && request.resource.data.appVersion.size() <= 32
-                              && request.resource.data.lastRegisteredAt is timestamp;
+                              && request.resource.data.lastRegisteredAt is timestamp
+                              && (resource != null || !accountIsDeleted(userId));
         allow delete: if isAuthenticated() && request.auth.uid == userId;
       }
     }
@@ -409,13 +419,19 @@ service cloud.firestore {
         (!(request.resource.data.keys().hasAny(['isLoading'])) || request.resource.data.isLoading is bool) &&
         // AIQuery.toFirestore writes NSNull when there is no error.
         (!(request.resource.data.keys().hasAny(['error'])) || request.resource.data.error == null ||
-          (request.resource.data.error is string && request.resource.data.error.size() <= 2000));
+          (request.resource.data.error is string && request.resource.data.error.size() <= 2000)) &&
+        (resource != null || !accountIsDeleted(userId));
     }
     
     // Server-owned AI spend counter. functions/aiUsageLimit.js writes it through the Admin SDK,
     // which bypasses these rules. No client may touch it: a client that could write this document
     // could reset its own limit, which is exactly the hole the client-owned counter below left.
     match /aiUsageDaily/{userId} {
+      allow read, write: if false;
+    }
+
+    // Server-owned: a client that could write it could block another user, or unblock its own token.
+    match /deletedAccounts/{userId} {
       allow read, write: if false;
     }
 
@@ -445,7 +461,8 @@ service cloud.firestore {
         request.resource.data.lastResetDate is timestamp &&
         // Optional fields validation (matching AIUsageStats model)
         (!(request.resource.data.keys().hasAny(['lastQueryDate'])) || request.resource.data.lastQueryDate is timestamp) &&
-        (!(request.resource.data.keys().hasAny(['favoriteCategory'])) || request.resource.data.favoriteCategory is string);
+        (!(request.resource.data.keys().hasAny(['favoriteCategory'])) || request.resource.data.favoriteCategory is string) &&
+        (resource != null || !accountIsDeleted(userId));
     }
     
     // Global AI Configuration (admin-only). No client or function reads it today; the provider

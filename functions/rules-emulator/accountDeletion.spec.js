@@ -3,9 +3,19 @@
 // Firebase project. It uses its own project id, so the rules spec's clearFirestore() in the same
 // emulator run cannot wipe this suite's data.
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const { after, before, beforeEach, describe, test } = require("node:test");
 const admin = require("firebase-admin");
 const { Timestamp } = require("firebase-admin/firestore");
+const {
+  assertFails,
+  assertSucceeds,
+  initializeTestEnvironment,
+} = require("@firebase/rules-unit-testing");
+
+require("firebase/compat/firestore");
+const serverTimestamp = () => require("firebase/compat/app").firestore.FieldValue.serverTimestamp();
 
 const PROJECT_ID = "demo-ttb-account-deletion";
 const BUCKET = `${PROJECT_ID}.appspot.com`;
@@ -321,6 +331,83 @@ describe("deleteOwnAccountData", () => {
     );
     assert.equal(await exists("users/alice"), true);
     assert.equal(await authUserExists("alice"), true);
+  });
+});
+
+// The deleted uid's ID token stays valid for up to an hour, for example on the user's second device.
+// authenticatedContext stands for that token.
+describe("a token that outlives its account", () => {
+  const token = { firebase: { sign_in_provider: "password" }, email: "user@example.com" };
+  let rulesEnv;
+
+  before(async () => {
+    rulesEnv = await initializeTestEnvironment({
+      projectId: PROJECT_ID,
+      firestore: { rules: fs.readFileSync(path.join(__dirname, "..", "..", "firestore.rules"), "utf8") },
+    });
+  });
+
+  after(async () => {
+    await rulesEnv.cleanup();
+  });
+
+  const client = (uid) => rulesEnv.authenticatedContext(uid, token).firestore();
+  // What AuthModelDependencies.ensureExists writes at the next app launch when the document is gone.
+  const freshProfile = () => ({
+    username: "User", usernameNormalized: "user", email: token.email, isAnonymous: false,
+    createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+  });
+  // What NotificationService.syncCurrentDeviceRegistration writes when the app comes to the front.
+  const device = () => ({
+    fcmToken: "token", localeCode: "en", contentUpdatesEnabled: true, authorizationStatus: "authorized",
+    isPushEligible: true, platform: "ios", appVersion: "1.0", lastRegisteredAt: serverTimestamp(),
+  });
+
+  test("cannot create the profile again", async () => {
+    await deleteAccount("alice");
+
+    await assertFails(client("alice").doc("users/alice").set(freshProfile(), { merge: true }));
+    assert.equal(await exists("users/alice"), false);
+  });
+
+  test("cannot register a device for pushes again", async () => {
+    await deleteAccount("alice");
+
+    await assertFails(client("alice").doc("users/alice/notificationDevices/d1").set(device(), { merge: true }));
+    assert.equal(await exists("users/alice/notificationDevices/d1"), false);
+  });
+
+  test("cannot store an AI query or AI usage again", async () => {
+    await deleteAccount("alice");
+    const alice = client("alice");
+
+    await assertFails(alice.doc("users/alice/aiQueries/q9").set({
+      question: "hi", category: "fun", responses: ["a"], timestamp: serverTimestamp(),
+    }));
+    await assertFails(alice.doc("users/alice/aiUsage/stats").set({
+      dailyQueries: 1, weeklyQueries: 1, monthlyQueries: 1, totalQueries: 1, lastResetDate: serverTimestamp(),
+    }));
+  });
+
+  test("cannot lift the block, and no user can put one on someone else", async () => {
+    await deleteAccount("alice");
+
+    await assertFails(client("alice").doc("deletedAccounts/alice").delete());
+    await assertFails(client("bob").doc("deletedAccounts/carol").set({ expiresAt: new Date(Date.now() + 1e9) }));
+  });
+
+  // A deletion that failed halfway leaves the marker behind on an account the user still has.
+  test("an ended block lets the owner write again", async () => {
+    await db.doc("deletedAccounts/dora").set({ expiresAt: new Date(Date.now() - 1000) });
+
+    await assertSucceeds(client("dora").doc("users/dora").set(freshProfile(), { merge: true }));
+  });
+
+  test("another user can still create both", async () => {
+    await deleteAccount("alice");
+
+    await assertSucceeds(client("newbie").doc("users/newbie").set(freshProfile(), { merge: true }));
+    await assertSucceeds(client("newbie").doc("users/newbie/notificationDevices/d9").set(device(), { merge: true }));
   });
 });
 
