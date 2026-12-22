@@ -9,7 +9,10 @@ import Foundation
 /// the server drops the document on its next send.
 @MainActor
 final class PushTokenOwnership {
-    private static let ownerKey = "pushTokenOwnerID"
+    /// Internal so a test can start from a known owner.
+    static let ownerKey = "pushTokenOwnerID"
+    /// Stored when nobody owns the token.
+    static let noOwner = ""
 
     private let defaults: UserDefaults
     private let resetToken: @MainActor () async throws -> Void

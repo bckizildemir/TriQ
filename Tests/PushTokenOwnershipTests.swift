@@ -25,6 +25,7 @@ struct PushTokenOwnershipTests {
 
     init() throws {
         defaults = try #require(UserDefaults(suiteName: "push-token-\(UUID().uuidString)"))
+        defaults.set(PushTokenOwnership.noOwner, forKey: PushTokenOwnership.ownerKey)
     }
 
     private func makeOwnership() -> PushTokenOwnership {
@@ -54,6 +55,28 @@ struct PushTokenOwnershipTests {
         _ = await makeOwnership().claim(for: "a")
 
         #expect(await makeOwnership().claim(for: "b"))
+
+        #expect(resetter.resets == 1)
+    }
+
+    /// After an app update no owner is stored, and the token may still be registered under an
+    /// account that used this phone before.
+    @Test func aTokenOfUnknownOriginIsReplacedOnce() async {
+        defaults.removeObject(forKey: PushTokenOwnership.ownerKey)
+        let ownership = makeOwnership()
+
+        #expect(await ownership.claim(for: "b"))
+        #expect(await ownership.claim(for: "b"))
+
+        #expect(resetter.resets == 1)
+    }
+
+    @Test func aSignedOutPhoneReplacesATokenOfUnknownOriginOnce() async {
+        defaults.removeObject(forKey: PushTokenOwnership.ownerKey)
+        let ownership = makeOwnership()
+
+        await ownership.release()
+        await ownership.release()
 
         #expect(resetter.resets == 1)
     }
@@ -92,7 +115,10 @@ struct PushTokenOwnershipTests {
         resetter.gate = gate
 
         let first = Task { await ownership.claim(for: "b") }
+        await gate.waitUntilStarted()
         let second = Task { await ownership.claim(for: "b") }
+        // Let the second call run up to its wait while the first is still replacing the token.
+        for _ in 0..<10 { await Task.yield() }
         gate.open()
 
         #expect(await first.value)
