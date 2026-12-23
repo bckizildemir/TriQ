@@ -1,5 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { Timestamp } = require("firebase-admin/firestore");
 
 const {
   isInvalidMessagingTokenError,
@@ -292,7 +293,7 @@ test("sendContentReleaseNotifications does not over-report pruned devices when p
         isPushEligible: true,
       },
     },
-  ], { failBatchCommit: true });
+  ], { failPruneCommit: true });
   const messaging = {
     async sendEachForMulticast(payload) {
       return {
@@ -560,8 +561,24 @@ class FakeHttpsError extends Error {
 }
 
 function createFakeNotificationDb(devices, options = {}) {
+  const records = new Map();
+  let version = 0;
+  for (const { id, userId = "user-1", data, hasVersion = true } of devices) {
+    records.set(notificationDevicePath(id, userId), { data: structuredClone(data), version: hasVersion ? ++version : undefined });
+  }
+
   const fakeDb = {
     deletedPaths: [],
+    transactionReadCounts: [],
+    getDevice(path) {
+      return structuredClone(records.get(path)?.data);
+    },
+    setDevice(path, data, hasVersion = true) {
+      records.set(path, { data: structuredClone(data), version: hasVersion ? ++version : undefined });
+    },
+    removeDevice(path) {
+      records.delete(path);
+    },
     collection(collectionName) {
       assert.equal(collectionName, "users");
       return {
@@ -569,31 +586,7 @@ function createFakeNotificationDb(devices, options = {}) {
           return {
             collection(childCollectionName) {
               assert.equal(childCollectionName, "notificationDevices");
-              return {
-                where(field, operator, value) {
-                  assert.equal(field, "isPushEligible");
-                  assert.equal(operator, "==");
-                  assert.equal(value, true);
-                  return {
-                    async get() {
-                      const docs = devices
-                        .filter((device) => (device.userId || "user-1") === userId)
-                        .filter((device) => device.data.isPushEligible === true)
-                        .map((device) => ({
-                          data: () => ({ ...device.data }),
-                          ref: {
-                            path: `users/${userId}/notificationDevices/${device.id}`,
-                          },
-                        }));
-
-                      return {
-                        empty: docs.length === 0,
-                        docs,
-                      };
-                    },
-                  };
-                },
-              };
+              return eligibleDevicesQuery(userId);
             },
           };
         },
@@ -601,46 +594,249 @@ function createFakeNotificationDb(devices, options = {}) {
     },
     collectionGroup(collectionName) {
       assert.equal(collectionName, "notificationDevices");
-      return {
-        where(field, operator, value) {
-          assert.equal(field, "isPushEligible");
-          assert.equal(operator, "==");
-          assert.equal(value, true);
-          return {
-            async get() {
-              const docs = devices
-                .filter((device) => device.data.isPushEligible === true)
-                .map((device) => ({
-                  data: () => ({ ...device.data }),
-                  ref: {
-                    path: `users/user-1/notificationDevices/${device.id}`,
-                  },
-                }));
-
-              return {
-                empty: docs.length === 0,
-                docs,
-              };
-            },
-          };
-        },
-      };
+      return eligibleDevicesQuery();
     },
     batch() {
       const refs = [];
       return {
-        delete(ref) {
-          refs.push(ref);
-        },
-        async commit() {
-          if (options.failBatchCommit) {
-            throw new Error("commit failed");
-          }
-          fakeDb.deletedPaths.push(...refs.map((ref) => ref.path));
-        },
+        delete(ref) { refs.push(ref); },
+        async commit() { commitDeletions(refs); },
       };
+    },
+    async runTransaction(callback) {
+      // Queue writes until commit and retry using fresh snapshots if a read record changed.
+      for (let attempt = 1; attempt <= 5; attempt++) {
+        const reads = new Map();
+        const refs = [];
+        const result = await callback({
+          async getAll(...references) {
+            assert.equal(refs.length, 0, "all reads must precede writes");
+            fakeDb.transactionReadCounts.push(references.length);
+            return references.map((ref) => {
+              const record = records.get(ref.path);
+              reads.set(ref.path, record);
+              return snapshotFor(ref.path, record);
+            });
+          },
+          delete(ref) {
+            assert.ok(reads.has(ref.path), "pruning must read the document in the same transaction");
+            refs.push(ref);
+          },
+        });
+        await options.beforeTransactionCommit?.(fakeDb, attempt);
+        if ([...reads].some(([path, record]) => records.get(path) !== record)) continue;
+        commitDeletions(refs);
+        return result;
+      }
+      throw new Error("fake transaction contention exhausted");
     },
   };
 
+  function commitDeletions(refs) {
+    if (options.failPruneCommit) throw new Error("commit failed");
+    for (const ref of refs) {
+      records.delete(ref.path);
+      fakeDb.deletedPaths.push(ref.path);
+    }
+  }
+
+  function eligibleDevicesQuery(userId) {
+    return {
+      where(field, operator, value) {
+        assert.equal(field, "isPushEligible");
+        assert.equal(operator, "==");
+        assert.equal(value, true);
+        return {
+          async get() {
+            const docs = [...records]
+              .filter(([path, record]) => (userId === undefined || path.startsWith(`users/${userId}/`))
+                && record.data.isPushEligible === true)
+              .map(([path, record]) => snapshotFor(path, record));
+            return { empty: docs.length === 0, docs };
+          },
+        };
+      },
+    };
+  }
+
   return fakeDb;
 }
+
+function snapshotFor(path, record) {
+  return {
+    exists: record !== undefined,
+    data: () => structuredClone(record?.data),
+    ref: { path },
+    updateTime: record?.version === undefined ? undefined : new Timestamp(1, record.version),
+  };
+}
+
+function notificationDevicePath(id, userId = "user-1") {
+  return `users/${userId}/notificationDevices/${id}`;
+}
+
+function eligibleDevice(id, overrides = {}) {
+  return {
+    id,
+    data: {
+      fcmToken: `token-${id}`,
+      localeCode: "en-US",
+      isPushEligible: true,
+      contentUpdatesEnabled: true,
+      lastRegisteredAt: "previous",
+      ...overrides,
+    },
+  };
+}
+
+function invalidTokenResult(tokens) {
+  return {
+    successCount: 0,
+    failureCount: tokens.length,
+    responses: tokens.map(() => ({
+      success: false,
+      error: { code: "messaging/registration-token-not-registered" },
+    })),
+  };
+}
+
+function sendRelease(db, messaging) {
+  return sendContentReleaseNotifications({
+    db,
+    messaging,
+    releaseId: "release-1",
+    localizedTitle: { en: "Fresh prompts" },
+    localizedBody: { en: "Open the app" },
+  });
+}
+
+for (const [name, update, hasCurrentVersion] of [
+  ["a replacement token", { fcmToken: "replacement-token" }, true],
+  ["a same-token refresh", { lastRegisteredAt: "refreshed" }, true],
+  ["an opt-out", { isPushEligible: false, contentUpdatesEnabled: false }, true],
+  ["a current record without version metadata", {}, false],
+]) {
+  test(`a stale invalid-token response keeps ${name} during a release broadcast`, async () => {
+    const device = eligibleDevice("racing");
+    const path = notificationDevicePath(device.id);
+    const next = { ...device.data, ...update };
+    const db = createFakeNotificationDb([device]);
+
+    const result = await sendRelease(db, {
+      async sendEachForMulticast({ tokens }) {
+        assert.deepEqual(tokens, [device.data.fcmToken]);
+        db.setDevice(path, next, hasCurrentVersion);
+        return invalidTokenResult(tokens);
+      },
+    });
+
+    assert.deepEqual(db.getDevice(path), next, "the newer registration must remain intact");
+    assert.deepEqual(result, { attemptedCount: 1, successCount: 0, failureCount: 1, prunedCount: 0 });
+    assert.deepEqual(db.deletedPaths, []);
+  });
+}
+
+test("a stale invalid-token response does not count a device already gone", async () => {
+  const device = eligibleDevice("gone");
+  const path = notificationDevicePath(device.id);
+  const db = createFakeNotificationDb([device, eligibleDevice("unchanged")]);
+
+  const result = await sendRelease(db, {
+    async sendEachForMulticast({ tokens }) {
+      assert.deepEqual(tokens, ["token-gone", "token-unchanged"]);
+      db.removeDevice(path);
+      return invalidTokenResult(tokens);
+    },
+  });
+
+  assert.deepEqual(result, { attemptedCount: 2, successCount: 0, failureCount: 2, prunedCount: 1 });
+  assert.deepEqual(db.deletedPaths, [notificationDevicePath("unchanged")]);
+  assert.equal(db.getDevice(path), undefined);
+});
+
+test("a stale invalid-token response does not prune a send snapshot without version metadata", async () => {
+  const device = { ...eligibleDevice("unknown-version"), hasVersion: false };
+  const db = createFakeNotificationDb([device]);
+
+  const result = await sendRelease(db, {
+    async sendEachForMulticast({ tokens }) { return invalidTokenResult(tokens); },
+  });
+
+  assert.deepEqual(db.getDevice(notificationDevicePath(device.id)), device.data);
+  assert.equal(result.prunedCount, 0);
+});
+
+test("a stale invalid-token response keeps a new registration during the admin self-test", async () => {
+  const device = { ...eligibleDevice("admin-racing"), userId: "admin-1" };
+  const path = notificationDevicePath(device.id, device.userId);
+  const other = eligibleDevice("not-admin");
+  const db = createFakeNotificationDb([device, other]);
+  const next = { ...device.data, fcmToken: "replacement-token" };
+
+  const result = await sendTestContentReleaseNotificationForRequest({
+    request: {
+      auth: { uid: device.userId },
+      data: { localizedTitle: { en: "Test" }, localizedBody: { en: "Admin only" } },
+    },
+    userIsAdmin: async (uid) => uid === device.userId,
+    HttpsError: FakeHttpsError,
+    sendTestNotification: (options) => sendTestContentReleaseNotification({
+      ...options,
+      db,
+      messaging: {
+        async sendEachForMulticast({ tokens }) {
+          assert.deepEqual(tokens, [device.data.fcmToken]);
+          db.setDevice(path, next);
+          return invalidTokenResult(tokens);
+        },
+      },
+    }),
+  });
+
+  assert.deepEqual(db.getDevice(path), next);
+  assert.deepEqual(db.getDevice(notificationDevicePath(other.id)), other.data);
+  assert.deepEqual(result, { success: true, attemptedCount: 1, successCount: 0, failureCount: 1, prunedCount: 0 });
+});
+
+test("a prune transaction retries a concurrent refresh, without resending or overcounting", async () => {
+  const refreshed = eligibleDevice("retry");
+  const unchanged = eligibleDevice("unchanged");
+  const path = notificationDevicePath(refreshed.id);
+  const next = { ...refreshed.data, lastRegisteredAt: "refreshed" };
+  const db = createFakeNotificationDb([refreshed, unchanged], {
+    beforeTransactionCommit(fakeDb, attempt) {
+      if (attempt === 1) fakeDb.setDevice(path, next);
+    },
+  });
+  let sends = 0;
+
+  const result = await sendRelease(db, {
+    async sendEachForMulticast({ tokens }) {
+      sends++;
+      return invalidTokenResult(tokens);
+    },
+  });
+
+  assert.equal(sends, 1);
+  assert.deepEqual(db.transactionReadCounts, [2, 2], "contention should cause one fresh read");
+  assert.deepEqual(db.getDevice(path), next);
+  assert.deepEqual(db.deletedPaths, [notificationDevicePath(unchanged.id)]);
+  assert.equal(result.prunedCount, 1);
+});
+
+test("invalid device pruning stays within the 450-document transaction limit", async () => {
+  const devices = Array.from({ length: 501 }, (_, index) => eligibleDevice(`limit-${index}`));
+  const db = createFakeNotificationDb(devices);
+  const sendSizes = [];
+  const result = await sendRelease(db, {
+    async sendEachForMulticast({ tokens }) {
+      sendSizes.push(tokens.length);
+      return invalidTokenResult(tokens);
+    },
+  });
+
+  assert.deepEqual(sendSizes, [500, 1]);
+  assert.deepEqual(db.transactionReadCounts.sort((a, b) => b - a), [450, 50, 1]);
+  assert.equal(result.prunedCount, 501);
+  assert.equal(new Set(db.deletedPaths).size, 501);
+});

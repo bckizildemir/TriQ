@@ -3,6 +3,10 @@
 The hand-off file. Read it at session start; update it before the final report.
 Every PR or issue number goes with a plain title.
 
+## Content-release token cleanup (2026-12-23, local candidate)
+
+A synthetic delayed FCM failure used to remove the current registration at the sent document path, even after the device refreshed or opted out. Cleanup now re-reads each candidate in a Firestore transaction and only prunes the same eligible token at the same document version. Release broadcasts and admin self-tests share the fix. Synthetic regression, batching, retry and failure tests passed locally; real FCM/Firestore and staging were not exercised.
+
 ## PostHog analytics (branch `feat/posthog-analytics`, 2026-12-02, not pushed, refs #256 privacy manifest)
 
 Opt-in, anonymous product analytics on the EU host. Nothing is sent before the user taps Allow (onboarding step or the

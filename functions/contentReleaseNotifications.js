@@ -171,6 +171,7 @@ function bucketNotificationDevices(documents) {
     deviceBuckets[language].push({
       token,
       ref: document.ref,
+      updateTime: document.updateTime,
     });
   }
 
@@ -192,7 +193,7 @@ async function pruneInvalidNotificationDevices({
   responses,
   logger = console,
 }) {
-  const invalidRefs = [];
+  const invalidDevices = [];
 
   responses.forEach((response, index) => {
     if (response?.success) {
@@ -200,26 +201,39 @@ async function pruneInvalidNotificationDevices({
     }
 
     if (isInvalidMessagingTokenError(response?.error)) {
-      const ref = devices[index]?.ref;
-      if (ref) {
-        invalidRefs.push(ref);
+      const device = devices[index];
+      if (device?.ref && typeof device.updateTime?.isEqual === "function") {
+        invalidDevices.push(device);
       }
     }
   });
 
   let prunedCount = 0;
-  for (const refChunk of chunk(invalidRefs, 450)) {
-    const batch = db.batch();
-    for (const ref of refChunk) {
-      batch.delete(ref);
-    }
-
+  for (const deviceChunk of chunk(invalidDevices, 450)) {
     try {
-      await batch.commit();
-      prunedCount += refChunk.length;
+      prunedCount += await db.runTransaction(async (transaction) => {
+        // FCM reports on the old registration; atomically check the current version before pruning it.
+        const snapshots = await transaction.getAll(...deviceChunk.map((device) => device.ref));
+        let deleted = 0;
+        for (const [index, snapshot] of snapshots.entries()) {
+          const device = deviceChunk[index];
+          if (!snapshot.exists || !snapshot.updateTime || !device.updateTime.isEqual(snapshot.updateTime)) {
+            continue;
+          }
+
+          const current = snapshot.data();
+          if (current?.fcmToken !== device.token || current.isPushEligible !== true) {
+            continue;
+          }
+
+          transaction.delete(device.ref);
+          deleted++;
+        }
+        return deleted;
+      });
     } catch (error) {
       logger.warn?.("Failed to prune invalid notification devices", {
-        count: refChunk.length,
+        count: deviceChunk.length,
         error,
       });
     }
