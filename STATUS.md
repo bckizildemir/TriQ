@@ -91,18 +91,16 @@ Previous focus, done 3/3: #151 (guest upgrade username) fixed in #161; #152 (old
 2026-12-23
 
 Last session:
-- 2026-12-23 (cloud session): four account and profile fixes, all draft PRs, none merged or deployed. A separate
-  agent reviewed each one and its real findings are fixed. None was run in a simulator: verify-triq waits for the
-  staging setup in #336, so each PR says `Result: BLOCKED` and its evidence check stays red on purpose.
-  - #363 (a deleted account's record comes back through a session that has not expired): functions, rules and TLA+
-    checks green; the iOS build has no result yet. Needs a deploy of functions, rules and indexes.
-  - #364 (profile empty or with the old name after a sign-up): the tests failed in CI for the right reason; the fix
-    has not been compiled yet.
-  - #365 (the previous account's pushes after an account switch) and #366 (a cancelled profile photo is uploaded by a
-    later save): the PR branches hold only the tests, with no CI result yet; the fixes wait, not compiled, on
-    `claude/magical-newton-jwrty7-push-token-fix` and `claude/magical-newton-jwrty7-photo-draft-fix`.
-  - Blocker: GitHub cancelled the macOS jobs several times because no runner was free. Re-run them, see #365 and #366
-    fail for the right reason, then move the `-fix` branches into the PR branches.
+- 2026-12-23 (cloud session): four account and profile fixes, all draft PRs, none merged or deployed. CI is green on
+  each except the evidence check, which stays red on purpose: none was run in a simulator, because verify-triq waits
+  for the staging setup in #336, so each PR says `Result: BLOCKED`. Every fix has tests that failed first for the
+  right reason. A separate agent reviewed each PR; the fixes made after that review were not reviewed again.
+  - #363 (a deleted account's record comes back through a session that has not expired). Needs a deploy of functions,
+    rules and indexes, with the owner's yes. #352 also moves the quota sync commit.
+  - #364 (profile empty or with the old name after a sign-up) and #366 (a cancelled profile photo is uploaded by a
+    later save) both change `ProfileModel.swift`: they merge without a conflict, but were not built together.
+  - #365 (the previous account's pushes after an account switch). Needs a check on a real phone: nothing proves yet
+    that FCM rejects the old token.
 - 2026-12-20 (cloud thread): one draft PR closes the three verification gaps. verify-triq refuses any target but
   the staging app (`triq-staging-20261217`, bundle `…ttb.staging`), so it is BLOCKED on main until the staging
   setup in #336 lands; the feature and change maps are rechecked at `8ebb9f8`; the guard job now runs the
