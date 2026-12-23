@@ -9,7 +9,7 @@ Before initializing, check if you are already in a Firebase project directory by
 2. **Initialize Services:**
    Run the initialization command:
    ```bash
-   npx -y firebase-tools@latest init
+   npx -y firebase-tools@latest init --project staging
    ```
 
 The CLI will guide you through:

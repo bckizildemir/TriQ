@@ -172,12 +172,13 @@ No test, run or agent touches production (owner, 2026-12-18; `docs/adr/0014`).
   Never call `FirebaseApp.configure()` yourself; never add a plain `GoogleService-Info.plist`. (enforced by
   `Scripts/guard.sh` check 4)
 - `.firebaserc` has no `default` alias: every CLI command names `--project staging` or `--project prod`. A
-  deploy to staging needs the owner's yes like any deploy; nothing an agent runs uses `--project prod`.
+  deploy to staging needs the owner's yes like any deploy; an agent uses `--project prod` only after
+  the owner's explicit yes to that exact command.
 - AI on staging uses the configured real provider, model and production provider quota (owner, 2026-12-22).
   Verify-triq makes at most one call per AI feature per run. Tests and the emulator can explicitly select
   `AI_PROVIDER=fake` (`functions/aiFakeProvider.js`), fixed text with no key or provider quota; it refuses production.
-- Reset staging: `cd Scripts/seed_questions && node reset_staging.js --project <staging-id>` (dry run), then
-  `--commit`. It needs `serviceAccountKey.staging.json` and refuses production.
+- Reset staging: `cd Scripts/seed_questions && node reset_staging.js --project triq-staging-20261217` (dry run), then
+  `--commit`. It needs `serviceAccountKey.staging.json` and refuses every project except staging.
 - What a Linux or cloud agent can check: `Scripts/guard.sh`, `bash Scripts/test_check_coverage.sh`,
   `node --test Scripts/seed_questions/stagingGuard.test.js`, `functions` (`npm ci && npm test`, then the rules
   emulator command in `.github/workflows/ci.yml`), `Scripts/formal.sh` (Java). Swift builds and tests need

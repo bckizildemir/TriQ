@@ -7,7 +7,7 @@ This guide walks you through using Firebase Authentication in your Android app u
 Before adding dependencies in your app, make sure you enable the Auth service in your Firebase Project using the Firebase CLI:
 
 ```bash
-npx -y firebase-tools@latest init auth
+npx -y firebase-tools@latest init auth --project staging
 ```
 
  ---

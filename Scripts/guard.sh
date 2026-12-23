@@ -18,7 +18,8 @@
 #      The production plist names ttbp-9d652; the staging plist names another project and the .staging bundle;
 #      no plain GoogleService-Info.plist exists (a bare FirebaseApp.configure() would read it); no Swift file
 #      calls FirebaseApp.configure() outside TTB/App/FirebaseEnvironment.swift; .firebaserc has no "default"
-#      alias, so every deploy names --project; no web host is written in TTB/ outside TTB/App/AppWebHost.swift. A staging plist still on the placeholder is a NOTE, not a failure.
+#      alias, so every deploy names --project; no web host is written in TTB/ outside TTB/App/AppWebHost.swift.
+#      The staging plist must be the registered one, and its app id and key must match TTB/Secrets.xcconfig.template.
 set -u
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -128,8 +129,6 @@ if [ -n "$bad" ]; then
   status=1
 else
   echo "guard ok 4: Debug and tests stay off production (staging project: $staging_id)"
-  [ "$staging_id" = "triq-staging-placeholder" ] \
-    && echo "guard NOTE 4: the staging plist is still the placeholder; replace it with the console's plist"
 fi
 
 [ "$status" -eq 0 ] && echo "guard: all checks pass" || echo "guard: FAILED"

@@ -14,6 +14,7 @@ FILES = (
     "TTB/GoogleService-Info-Staging.plist",
     "TTB/GoogleService-Info-Production.plist",
     "TTB/TTB-Staging.entitlements",
+    "TTB/Secrets.xcconfig.template",
     "Scripts/check_firebase_environment.py",
 )
 
@@ -74,6 +75,35 @@ class FirebaseWiringTests(unittest.TestCase):
         cfg["com.apple.developer.associated-domains"].append("applinks:triq.web.app")
         target.write_bytes(plistlib.dumps(cfg))
         self.run_guard(1, "must not register production links")
+
+    def test_staging_plist_must_match_the_registration_pinned_in_the_template(self):
+        # CI and a fresh checkout copy the template; a mismatch stops every Debug launch and test host.
+        for key in ("API_KEY", "GOOGLE_APP_ID"):
+            with self.subTest(key=key):
+                target = self.root / FILES[2]
+                original = target.read_bytes()
+                cfg = plistlib.loads(original)
+                cfg[key] = "another-registration"
+                target.write_bytes(plistlib.dumps(cfg))
+                self.run_guard(1, "Secrets.xcconfig.template")
+                target.write_bytes(original)
+
+    def test_an_empty_registration_in_the_template_is_refused(self):
+        target = self.root / FILES[5]
+        lines = [
+            line.split("=")[0] + "=" if line.startswith("TRIQ_EXPECTED_STAGING_") else line
+            for line in target.read_text().splitlines()
+        ]
+        target.write_text("\n".join(lines) + "\n")
+        self.run_guard(1, "Secrets.xcconfig.template")
+
+    def test_the_placeholder_staging_plist_is_refused(self):
+        target = self.root / FILES[2]
+        cfg = plistlib.loads(target.read_bytes())
+        cfg["PROJECT_ID"] = "triq-staging-placeholder"
+        cfg["STORAGE_BUCKET"] = "triq-staging-placeholder.firebasestorage.app"
+        target.write_bytes(plistlib.dumps(cfg))
+        self.run_guard(1, "pinned staging project")
 
 
 if __name__ == "__main__":

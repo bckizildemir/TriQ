@@ -1,13 +1,14 @@
 # Firebase Web Setup Guide
 
 ## 1. Use the Firebase Project and create the App
-This repository uses the project `ttbp-9d652` and no other project. The project
-exists already. NEVER create a Firebase project. If the project is missing, stop
-and tell the user.
+This repository uses two projects and no other: `staging`
+(`triq-staging-20261217`, the default) and `prod` (`ttbp-9d652`, only after the
+user's explicit yes; see `firebase-basics`). Both exist already. NEVER create a
+Firebase project. If one is missing, stop and tell the user.
 
 Register your web app (use `my-web-app` as the literal nickname when providing examples):
 ```bash
-npx -y firebase-tools@latest apps:create web my-web-app
+npx -y firebase-tools@latest apps:create web my-web-app --project staging
 ```
 (Note the **App ID** returned by this command).
 
@@ -22,7 +23,7 @@ npm install firebase
 Create a `firebase.js` (or `firebase.ts`) file. You can fetch your config object using the CLI:
 
 ```bash
-npx -y firebase-tools@latest apps:sdkconfig <APP_ID>
+npx -y firebase-tools@latest apps:sdkconfig <APP_ID> --project staging
 ```
 
 Copy the output config object into your initialization file:

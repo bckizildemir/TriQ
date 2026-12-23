@@ -8,7 +8,6 @@ from pathlib import Path
 
 PROD = "ttbp-9d652"
 STAGING = "triq-staging-20261217"
-PLACEHOLDER = "triq-staging-placeholder"
 PROD_APP = "app.berke.can.kizildemir.ttb"
 STAGING_APP = f"{PROD_APP}.staging"
 
@@ -44,13 +43,21 @@ def check(root):
     stage = plist("GoogleService-Info-Staging.plist")
     if prod.get("PROJECT_ID") != PROD or prod.get("BUNDLE_ID") != PROD_APP:
         raise WiringError("Release Firebase plist must match the production project and app")
-    if stage.get("PROJECT_ID") not in (STAGING, PLACEHOLDER) or stage.get("BUNDLE_ID") != STAGING_APP:
+    if stage.get("PROJECT_ID") != STAGING or stage.get("BUNDLE_ID") != STAGING_APP:
         raise WiringError("Debug Firebase plist must match the pinned staging project and app")
-    stage_id = stage["PROJECT_ID"]
-    if stage.get("STORAGE_BUCKET") not in (f"{stage_id}.firebasestorage.app", f"{stage_id}.appspot.com"):
+    if stage.get("STORAGE_BUCKET") not in (f"{STAGING}.firebasestorage.app", f"{STAGING}.appspot.com"):
         raise WiringError("Debug Firebase plist carries a non-staging Storage bucket")
     if stage.get("DATABASE_URL"):
         raise WiringError("Debug Firebase plist must not carry an explicit database URL")
+    # The app stops at launch unless the plist matches these; CI and a fresh checkout copy the template.
+    template = (root / "TTB/Secrets.xcconfig.template").read_text()
+    for setting, key in (
+        ("TRIQ_EXPECTED_STAGING_FIREBASE_APP_ID", "GOOGLE_APP_ID"),
+        ("TRIQ_EXPECTED_STAGING_FIREBASE_API_KEY", "API_KEY"),
+    ):
+        pinned = re.search(rf"^{setting}[ \t]*=[ \t]*(\S+)[ \t]*$", template, re.M)
+        if not pinned or pinned.group(1) != stage.get(key):
+            raise WiringError(f"{setting} in TTB/Secrets.xcconfig.template does not match the staging plist")
     domains = plist("TTB-Staging.entitlements").get("com.apple.developer.associated-domains")
     if domains != [f"applinks:{STAGING}.web.app"]:
         raise WiringError("Debug entitlements must not register production links")

@@ -1,7 +1,9 @@
 // The checks reset_staging.js runs before it touches anything (docs/adr/0014). Pure, so they are tested
 // without Firebase: node --test stagingGuard.test.js
 
-const PRODUCTION_PROJECT_ID = 'ttbp-9d652';
+// The only project the reset may touch. An allow-list, not a list of refused projects: a key for any other
+// project, TriQ's or not, must never delete data.
+const STAGING_PROJECT_ID = 'triq-staging-20261217';
 
 // Collections the app's users write. The reset deletes these and every subcollection under them
 // (users/*/aiQueries, users/*/aiUsage, questionListShares/*/recipients, ...). Content the owner seeds
@@ -23,16 +25,16 @@ const USER_DATA_COLLECTIONS = [
  */
 function refusalReason({ expectedProjectId, serviceAccountProjectId }) {
   if (!expectedProjectId) {
-    return 'Name the staging project: --project <staging-project-id>.';
+    return `Name the staging project: --project ${STAGING_PROJECT_ID}.`;
   }
-  if (expectedProjectId === PRODUCTION_PROJECT_ID || serviceAccountProjectId === PRODUCTION_PROJECT_ID) {
-    return `Refused: ${PRODUCTION_PROJECT_ID} is production. This script only resets staging.`;
+  if (expectedProjectId !== STAGING_PROJECT_ID) {
+    return `Refused: ${expectedProjectId} is not the staging project ${STAGING_PROJECT_ID}. This script only resets staging.`;
   }
   if (!serviceAccountProjectId) {
     return 'The service account file has no project_id.';
   }
-  if (serviceAccountProjectId !== expectedProjectId) {
-    return `The service account is for ${serviceAccountProjectId}, not ${expectedProjectId}.`;
+  if (serviceAccountProjectId !== STAGING_PROJECT_ID) {
+    return `Refused: the service account is for ${serviceAccountProjectId}, not ${STAGING_PROJECT_ID}.`;
   }
   return null;
 }
@@ -50,4 +52,4 @@ function parseArgs(argv) {
   return args;
 }
 
-module.exports = { PRODUCTION_PROJECT_ID, USER_DATA_COLLECTIONS, parseArgs, refusalReason };
+module.exports = { STAGING_PROJECT_ID, USER_DATA_COLLECTIONS, parseArgs, refusalReason };

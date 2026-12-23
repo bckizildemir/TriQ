@@ -61,13 +61,13 @@ node sync_categories_with_cli_token.js
 Use this before the simplified release flow goes live so legacy categories/questions do not appear as newly pending content.
 
 Safe run checklist:
-1. Confirm the target project is `ttbp-9d652`.
+1. This script always writes to production (`ttbp-9d652`, fixed in the script). An agent runs it only after the
+   owner's explicit yes to this exact command.
 2. Run a dry run first.
 3. Only run the write command after reviewing the planned counts.
 
 ```bash
 firebase login
-firebase use ttbp-9d652
 cd Scripts/seed_questions
 node backfill_release_announcement_state.js --dry-run
 node backfill_release_announcement_state.js

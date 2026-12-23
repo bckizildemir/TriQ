@@ -3,7 +3,7 @@
 /**
  * Resets the STAGING Firebase project to a known state (docs/adr/0014): deletes every user, every Auth
  * account and all user data, then re-seeds the questions. Owner-seeded content (categories, badges,
- * contentReleases, aiConfig) stays. It refuses production.
+ * contentReleases, aiConfig) stays. It runs only on the staging project named in stagingGuard.js.
  *
  * Prerequisites:
  *   1. npm install
@@ -11,8 +11,8 @@
  *      (gitignored). Never use the production key.
  *
  * Usage:
- *   node reset_staging.js --project <staging-project-id>            # dry run: counts only
- *   node reset_staging.js --project <staging-project-id> --commit   # delete and re-seed
+ *   node reset_staging.js --project triq-staging-20261217            # dry run: counts only
+ *   node reset_staging.js --project triq-staging-20261217 --commit   # delete and re-seed
  */
 
 const admin = require('firebase-admin');
