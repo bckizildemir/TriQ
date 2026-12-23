@@ -3,7 +3,7 @@
 Seeds `questions.json` into Firestore `questions` collection.
 
 ## Files
-- `seed.js`: uses Firebase Admin SDK + `serviceAccountKey.json`
+- `seed.js`: uses Firebase Admin SDK + a service account key (see the table below)
 - `seed_with_cli_token.js`: uses your local Firebase CLI login token
 - `sync_categories_with_cli_token.js`: updates existing seeded question category fields only
 - `sync_with_cli_token.js`: updates existing Firestore question docs in place by matching old seeded text to new seeded text
@@ -24,9 +24,12 @@ after the owner's explicit yes to that exact command.
 
 | Script | Project |
 | --- | --- |
-| `seed.js`, `backfill_question_moderation.js`, `backfill_usernames.js`, `remove_share_recipient_rosters.js` | the project of the service account key file |
+| `seed.js` | the project of the key in `TRIQ_SERVICE_ACCOUNT_FILE`; without that variable, `serviceAccountKey.json` (**production**) |
+| `backfill_question_moderation.js`, `backfill_usernames.js`, `remove_share_recipient_rosters.js` | always `serviceAccountKey.json` (**production**); they ignore `TRIQ_SERVICE_ACCOUNT_FILE` |
 | `reset_staging.js` | staging only; refuses every other project |
 | `seed_with_cli_token.js`, `sync_with_cli_token.js`, `sync_categories_with_cli_token.js`, `backfill_release_announcement_state.js`, `migrate_legacy_questions.js` | **always production**, fixed in the script |
+
+The npm scripts `sync` and `migrate:*` run scripts from the two production rows.
 
 ## Option A: Seed with Service Account (`seed.js`)
 1. Firebase Console -> Project Settings -> Service Accounts -> Generate key
@@ -97,6 +100,8 @@ This script:
 - backfills `questions.source = "seeded"` when the field is missing
 
 ## Option E: Backfill User-Created Question Moderation (`backfill_question_moderation.js`)
+**Always writes to production.** Needs the owner's explicit yes.
+
 Use this before enforcing moderated Trio publishing in production.
 
 ```bash

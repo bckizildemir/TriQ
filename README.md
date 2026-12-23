@@ -33,7 +33,7 @@ firebase functions:secrets:set GROQ_API_KEY --project <your-project-id>
 firebase deploy --only functions --project <your-project-id>
 ```
 
-Seed prompts with `cd Scripts/seed_questions && npm install && npm run seed` (needs a service account key, which must never be committed).
+Seed prompts with `cd Scripts/seed_questions && npm install && npm run seed` (needs a service account key for your own project, saved as `serviceAccountKey.json`; never commit it. In this repository seed staging instead: see `AGENTS.md`).
 
 ## Tests
 

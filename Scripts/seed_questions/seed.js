@@ -9,7 +9,9 @@
  *   1. npm install
  *   2. Download service account key from Firebase Console:
  *      Project Settings > Service Accounts > Generate new private key
- *      Save as serviceAccountKey.json in this directory
+ *      For staging, save as serviceAccountKey.staging.json here and set
+ *      TRIQ_SERVICE_ACCOUNT_FILE to its full path. Without that variable the script
+ *      reads serviceAccountKey.json, the production key.
  *
  * Usage:
  *   node seed.js               # Upsert questions by contentId
