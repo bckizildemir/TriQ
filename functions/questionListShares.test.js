@@ -1,5 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { HttpsError } = require("firebase-functions/v2/https");
 
 const {
   acceptQuestionListShare,
@@ -889,6 +890,9 @@ function createFakeDb(initialDocuments) {
         },
       };
     },
+    snapshotDocuments() {
+      return structuredClone(documents);
+    },
     getDocument(path) {
       const document = documents.get(path);
       return document === undefined ? undefined : structuredClone(document);
@@ -1017,4 +1021,51 @@ function createSnapshot(id, path, data, ref) {
       return data === undefined ? undefined : structuredClone(data);
     },
   };
+}
+
+for (const [action, mutateShare] of [
+  ["disable the link", disableQuestionListShare],
+  ["regenerate the link", regenerateQuestionListShareLink],
+  ["revoke the share", revokeQuestionListShare],
+]) {
+  test(`an accepted nonowner cannot ${action} or change stored share data`, async () => {
+    const db = createFakeDb({
+      "questionListShares/share-1": {
+        ownerId: "owner",
+        ownerDisplayName: "List Owner",
+        listName: "Friends",
+        questionIds: ["q1"],
+        shareCode: "original-code",
+        shareCodePrefix: "origin",
+        status: "active",
+        isLinkEnabled: true,
+        acceptedRecipientCount: 2,
+        updatedAt: "before",
+      },
+      "questionListShares/share-1/recipients/recipient": {
+        recipientId: "recipient",
+        status: "accepted",
+        acceptedAt: "before",
+      },
+      "questionListShares/share-1/recipients/other-recipient": {
+        recipientId: "other-recipient",
+        status: "accepted",
+        acceptedAt: "before",
+      },
+      "users/recipient": { username: "List Recipient" },
+    });
+    const before = db.snapshotDocuments();
+
+    await assert.rejects(
+      () => mutateShare({
+        db,
+        user: { uid: "recipient", isAnonymous: false },
+        data: { shareId: "share-1" },
+        createServerTimestamp: () => "after",
+        createShareCode: () => "replacement-code",
+      }),
+      (error) => error instanceof HttpsError && error.code === "permission-denied"
+    );
+    assert.deepEqual(db.snapshotDocuments(), before);
+  });
 }
