@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import TTB
 
@@ -85,5 +86,41 @@ struct OnboardingViewModelTests {
         viewModel.goBack()
         #expect(viewModel.pendingStep == .value)
         #expect(viewModel.isMovingBack)
+    }
+
+    @Test("Not now after Allow and Back takes the permission back", .bug("https://github.com/bckizildemir/TriQ/issues/372"))
+    func notNowAfterAllowAndBackTakesThePermissionBack() throws {
+        let store = try makeConsentStore()
+        let consent = AnalyticsConsentModel(store: store, service: NoOpAnalyticsService())
+        let viewModel = OnboardingViewModel()
+        viewModel.currentStep = .analytics
+        consent.allow()
+
+        viewModel.postponeAnalytics(consent)
+
+        #expect(store.consent == .undetermined)
+        #expect(consent.isGranted == false)
+        #expect(consent.needsDecision, "Home asks once more")
+        #expect(viewModel.pendingStep == .permissions)
+    }
+
+    /// The answer belongs to the device, so a new guest can reach this step with an old "no" saved.
+    @Test func notNowKeepsAnEarlierFirmNo() throws {
+        let store = try makeConsentStore()
+        let consent = AnalyticsConsentModel(store: store, service: NoOpAnalyticsService())
+        let viewModel = OnboardingViewModel()
+        viewModel.currentStep = .analytics
+        consent.decline()
+
+        viewModel.postponeAnalytics(consent)
+
+        #expect(store.consent == .denied)
+        #expect(consent.needsDecision == false, "Home must not ask again")
+        #expect(viewModel.pendingStep == .permissions)
+    }
+
+    private func makeConsentStore() throws -> AnalyticsConsentStore {
+        let defaults = try #require(UserDefaults(suiteName: "OnboardingViewModelTests-\(UUID().uuidString)"))
+        return AnalyticsConsentStore(userDefaults: defaults)
     }
 }

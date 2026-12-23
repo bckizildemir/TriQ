@@ -100,6 +100,12 @@ final class OnboardingViewModel: ObservableObject {
     requestStep(previousStep, movingBack: true)
   }
 
+  /// "Not now" on the usage-data step. The user may have tapped Allow and come back.
+  func postponeAnalytics(_ consent: AnalyticsConsentModel) {
+    consent.postpone()
+    goToNextStep()
+  }
+
   func skipToPermissions() {
     guard currentStep.canSkip else { return }
     requestStep(.permissions, movingBack: false)
