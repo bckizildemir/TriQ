@@ -29,7 +29,7 @@ share id in `staging=` lines. Account deletion removes A's lists and shares and 
 - `signup-b` A signs out (`ProfileView.swift:480`: no confirmation), the sign-in screen shows, "Don't have an
   account?" pushes Sign Up (`RegistrationView.swift`): Username, Email, Password, Confirm password, two eyes, "Sign
   Up". It creates the Auth user, claims the username, then the root loads onboarding for the new uid
-  (`AuthenticatedRootView.swift:28-37`, `OnboardingViewModel.swift:73-95`): the five-step intro runs again, then Home.
+  (`AuthenticatedRootView.swift:28-37`, `OnboardingViewModel.swift:73-95`): the six-step intro runs again, then Home.
 - `receive-preview` B opens the link: sheet "Shared List" with the list name, "@<A> shared 1 question." (sic, no
   singular: `SharedQuestionListViews.swift:40`), "Answers are included after you accept." and "Accept List"
   (`shared-list-accept-button`, `:65`, enabled for a permanent account).
@@ -98,8 +98,8 @@ of every shot, tree and `run.txt`; tap the eye of every password field before th
    then type Username, Email, Password, Confirm password from the `-b` file (field labels "Username field", "Email
    field", "Password field", "Confirm password field"). Scroll or hide the keyboard so the "Sign Up" button is above
    the keys, then `vt tap --once --label 'Sign Up' --element-type Button` (the title "Sign Up" is also a label:
-   `--element-type Button` picks the button). Wait ~5 s. Expect the onboarding intro (`Onboarding progress` 20
-   percent), not Home: four `onboarding-continue-button` taps, the legal toggle, `See Today's Questions` ([Guest
+   `--element-type Button` picks the button). Wait ~5 s. Expect the onboarding intro (`Onboarding progress` 16
+   percent), not Home: four `onboarding-continue-button` taps, the usage-data answer, the legal toggle, `See Today's Questions` ([Guest
    onboarding](./guest-onboarding.md)). Expect Home. Dismiss the system "Save Password?" popup if it shows
    (`profile.md`, Gotchas). Record the username in `staging=`.
 5. **B previews and accepts:** `vt openurl "ttbp://l/$CODE"` (only for the code obtained from the staging link above). A SpringBoard "Open in “TTB”?" may need "Open". Expect
