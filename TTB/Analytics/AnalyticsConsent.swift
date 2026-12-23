@@ -2,7 +2,7 @@ import Foundation
 
 /// The user's answer to "Share anonymous usage data?".
 enum AnalyticsConsent: String, Equatable, Sendable {
-    /// Not asked yet, or the question was skipped. Nothing is sent.
+    /// Not asked yet, skipped, or an Allow taken back with Not now. Nothing is sent.
     case undetermined
     case granted
     case denied
