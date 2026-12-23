@@ -1,5 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { readFileSync } = require("node:fs");
+const { createRequire } = require("node:module");
+const { compileFunction } = require("node:vm");
 const { HttpsError } = require("firebase-functions/v2/https");
 
 const {
@@ -914,6 +917,9 @@ function createFakeDb(initialDocuments) {
         update(ref, data) {
           operations.push({ type: "update", ref, data: structuredClone(data) });
         },
+        delete(ref) {
+          operations.push({ type: "delete", ref });
+        },
         set(ref, data, options = {}) {
           operations.push({
             type: "set",
@@ -999,7 +1005,9 @@ function createFakeDb(initialDocuments) {
 
   function applyOperations(operations) {
     for (const operation of operations) {
-      if (operation.type === "update") {
+      if (operation.type === "delete") {
+        documents.delete(operation.ref.path);
+      } else if (operation.type === "update") {
         const current = documents.get(operation.ref.path) || {};
         documents.set(operation.ref.path, { ...current, ...operation.data });
       } else if (operation.merge) {
@@ -1068,4 +1076,70 @@ for (const [action, mutateShare] of [
     );
     assert.deepEqual(db.snapshotDocuments(), before);
   });
+}
+
+test("deleting a list with a padded ID revokes only its shares through the callable", async () => {
+  const targetList = "questionLists/list-1";
+  const targetShare = "questionListShares/target";
+  const targetRecipient = `${targetShare}/recipients/recipient`;
+  const otherListShare = "questionListShares/other-list";
+  const otherOwnerShare = "questionListShares/other-owner";
+  const db = createFakeDb({
+    [targetList]: { ownerId: "owner" },
+    "questionLists/list-2": { ownerId: "owner" },
+    "questionLists/list-3": { ownerId: "other-owner" },
+    [targetShare]: { ownerId: "owner", sourceListId: "list-1", status: "active", isLinkEnabled: true },
+    [targetRecipient]: { recipientId: "recipient", status: "accepted" },
+    [otherListShare]: { ownerId: "owner", sourceListId: "list-2", status: "active", isLinkEnabled: true },
+    [`${otherListShare}/recipients/recipient`]: { recipientId: "recipient", status: "accepted" },
+    [otherOwnerShare]: { ownerId: "other-owner", sourceListId: "list-1", status: "active", isLinkEnabled: true },
+    [`${otherOwnerShare}/recipients/recipient`]: { recipientId: "recipient", status: "accepted" },
+  });
+
+  const expected = db.snapshotDocuments();
+  expected.delete(targetList);
+  Object.assign(expected.get(targetShare), {
+    status: "revoked",
+    isLinkEnabled: false,
+    revokedAt: "now",
+    updatedAt: "now",
+  });
+  Object.assign(expected.get(targetRecipient), { status: "revoked", updatedAt: "now" });
+
+  const { deleteQuestionList } = loadCallablesWithFakeAdmin(db);
+  const result = await deleteQuestionList.run({
+    auth: { uid: "owner", token: { firebase: { sign_in_provider: "password" } } },
+    data: { listId: " list-1 " },
+  });
+
+  assert.deepEqual(result, { success: true });
+  assert.equal(db.getDocument(targetList), undefined, "the trimmed list must be deleted");
+  assert.equal(db.getDocument(targetShare)?.status, "revoked", "the deleted list's active share must be revoked");
+  assert.deepEqual(db.snapshotDocuments(), expected);
+});
+
+function loadCallablesWithFakeAdmin(db) {
+  const filename = require.resolve("./index");
+  const requireFromIndex = createRequire(filename);
+  const callableExports = {};
+  const admin = {
+    initializeApp() {},
+    firestore: Object.assign(() => db, {
+      FieldValue: { serverTimestamp: () => "now" },
+    }),
+    messaging: () => ({}),
+    storage: () => ({}),
+  };
+
+  // Keep the startup substitution local to index.js. The callable and both domain
+  // helpers remain real, without changing the Node require cache or starting Firebase.
+  compileFunction(readFileSync(filename, "utf8"), ["require", "exports"], { filename })(
+    (specifier) => {
+      if (specifier === "firebase-admin") return admin;
+      if (specifier === "firebase-functions/v2") return { setGlobalOptions() {} };
+      return requireFromIndex(specifier);
+    },
+    callableExports
+  );
+  return callableExports;
 }
