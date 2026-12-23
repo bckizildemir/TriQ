@@ -3,6 +3,15 @@
 The hand-off file. Read it at session start; update it before the final report.
 Every PR or issue number goes with a plain title.
 
+
+## Answer image retry: stale wait after a URL change (#252, 2026-12-23)
+
+The retry model now checks the generation and newest failure token after a wait. A stale success
+cannot reload the replacement image, and a stale cancellation cannot alter its retry count or token.
+Cancelling the current wait still lets the same failure retry when the view returns.
+Direct macOS Swift Testing: main RED on all four new cases, candidate GREEN 19/19; iOS app build,
+simulator and verify-triq were not run. Evidence: `~/verify-evidence/triq/issue-252-image-retry-20261223/`.
+
 ## PostHog analytics (branch `feat/posthog-analytics`, 2026-12-02, not pushed, refs #256 privacy manifest)
 
 Opt-in, anonymous product analytics on the EU host. Nothing is sent before the user taps Allow (onboarding step or the
