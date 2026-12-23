@@ -75,13 +75,12 @@ restricted in Google Cloud to that bundle id and to seven Firebase APIs (read-on
 
 ## Open decisions for the owner
 
-- **Reuse `triq-staging-20261217`** (recommended: the project and its iOS registration exist) or start fresh.
 - **Production API key:** restrict it in Google Cloud to the iOS bundle id and the APIs the app uses, and keep
   App Check enforced on the AI callables. Recommended; it changes production settings, so it is the owner's call.
 
 ## Staging project setup (Mac or console, each with the owner's yes)
 
-1. Reuse `triq-staging-20261217` if the owner owns it and nothing in it needs keeping; otherwise create one.
+1. **Done:** `triq-staging-20261217` is in use; `.firebaserc`, the app and the checks pin it.
 2. Enable the Cloud Firestore API, then create the `(default)` database, Standard edition, `eur3` (the same as
    production). A database location cannot be changed later. **Done and verified (2026-12-19):** the owner enabled the API and created
    `(default)` on `triq-staging-20261217`; a read-only check on the Mac confirmed Native, Standard, `eur3`, created

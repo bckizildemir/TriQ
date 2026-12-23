@@ -18,17 +18,31 @@ cd Scripts/seed_questions
 npm install
 ```
 
+## Which project a script writes to (read first)
+Staging (`triq-staging-20261217`) is the default. An agent runs anything that writes to production (`ttbp-9d652`) only
+after the owner's explicit yes to that exact command.
+
+| Script | Project |
+| --- | --- |
+| `seed.js`, `backfill_question_moderation.js`, `backfill_usernames.js`, `remove_share_recipient_rosters.js` | the project of the service account key file |
+| `reset_staging.js` | staging only; refuses every other project |
+| `seed_with_cli_token.js`, `sync_with_cli_token.js`, `sync_categories_with_cli_token.js`, `backfill_release_announcement_state.js`, `migrate_legacy_questions.js` | **always production**, fixed in the script |
+
 ## Option A: Seed with Service Account (`seed.js`)
 1. Firebase Console -> Project Settings -> Service Accounts -> Generate key
-2. Save key as `Scripts/seed_questions/serviceAccountKey.json`
+2. For staging, save the key as `Scripts/seed_questions/serviceAccountKey.staging.json`
 3. Run:
 ```bash
+export TRIQ_SERVICE_ACCOUNT_FILE="$PWD/serviceAccountKey.staging.json"
+node seed.js --dry-run
 node seed.js
 node seed.js --clean
-node seed.js --dry-run
 ```
+Without `TRIQ_SERVICE_ACCOUNT_FILE` the script reads `serviceAccountKey.json`, the production key.
 
 ## Option B: Seed with Firebase CLI Session (`seed_with_cli_token.js`)
+**Always writes to production.** Needs the owner's explicit yes.
+
 ```bash
 firebase login
 cd Scripts/seed_questions
@@ -38,6 +52,8 @@ node seed_with_cli_token.js --dry-run
 ```
 
 ## Option C: Sync Existing Questions In Place (`sync_with_cli_token.js`)
+**Always writes to production.** Needs the owner's explicit yes.
+
 Use this when prompt texts changed and you want to preserve existing question document IDs and any nested user answers.
 
 ```bash
@@ -48,6 +64,8 @@ node sync_with_cli_token.js
 ```
 
 ## Option C2: Sync Existing Question Categories Only (`sync_categories_with_cli_token.js`)
+**Always writes to production.** Needs the owner's explicit yes.
+
 Use this when `questions.json` category assignments changed and existing answers/stats must stay untouched.
 
 ```bash

@@ -4,10 +4,10 @@ This guide walks you through using Firebase Authentication in your Android app u
 
 ### 1, Enable Authentication via CLI
 
-Before adding dependencies in your app, make sure you enable the Auth service in your Firebase Project using the Firebase CLI:
+Before adding dependencies in your app, make sure you enable the Auth service in your Firebase Project using the Firebase CLI. In a new app only: TriQ already has Auth, and `init` would add a `default` alias to `.firebaserc`:
 
 ```bash
-npx -y firebase-tools@latest init auth --project staging
+npx -y firebase-tools@latest init auth
 ```
 
  ---

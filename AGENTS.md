@@ -83,7 +83,8 @@ Scripts/xcb.sh test --scheme TTBTests --only TTBTests/FavoriteStoreTests # chang
 - `Scripts/xcb.sh` and `Scripts/slim-sim.sh` are shared with Purrtine; keep each pair identical. `Scripts/simslim-profile.json` is this project's own.
 
 ```bash
-cd Scripts/seed_questions && npm install && npm run seed
+# Seeds staging: the key file decides the project. Never use serviceAccountKey.json (production) without the owner's yes.
+cd Scripts/seed_questions && npm install && TRIQ_SERVICE_ACCOUNT_FILE="$PWD/serviceAccountKey.staging.json" npm run seed
 bash Scripts/check_model_conflicts.sh
 bash Scripts/check_model_usage.sh Question
 ```
@@ -160,7 +161,8 @@ Single-context — root `GLOSSARY.md` plus `docs/adr/`. See `docs/agents/domain.
 
 ## Firebase environments
 
-No test, run or agent touches production (owner, 2026-12-18; `docs/adr/0014`).
+No test, run or agent touches production (owner, 2026-12-18; `docs/adr/0014`), except one command the owner has just
+said yes to.
 
 | Build or tool | Firebase project |
 | --- | --- |
