@@ -35,28 +35,17 @@ if (projectId && projectId.startsWith("-")) {
 }
 
 async function main() {
-  const app = admin.initializeApp(
-    projectId ? { projectId } : undefined
-  );
+  admin.initializeApp(projectId ? { projectId } : undefined);
   const db = admin.firestore();
-  const resolvedProject = app.options.projectId || process.env.GCLOUD_PROJECT || process.env.GOOGLE_CLOUD_PROJECT || "";
-  console.log(`project: ${resolvedProject || "(emulator)"}`);
-  console.log(process.env.FIRESTORE_EMULATOR_HOST ? "target: emulator" : "target: named project");
-
   if (check) {
     const report = await checkPublishedAnswerStats({ db });
-    console.log("check");
     console.log(formatCounts(report));
     process.exitCode = report.ok ? 0 : 1;
     return;
   }
 
   const report = await backfillAnswerStats({ db, write });
-  console.log(write ? "write" : "dry-run");
   console.log(formatCounts(report));
-  if (!write) {
-    console.log("Dry run only. Re-run with --write to move questions.");
-  }
 }
 
 main().catch((error) => {

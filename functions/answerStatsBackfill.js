@@ -92,7 +92,7 @@ async function forEachQuestion(db, visit) {
   }
 }
 
-async function inspectQuestion(db, questionRef) {
+async function inspectQuestion(questionRef) {
   const [questionSnapshot, fullStatsSnapshot] = await Promise.all([
     questionRef.get(),
     fullAnswerStatsRef(questionRef).get(),
@@ -160,7 +160,7 @@ async function backfillAnswerStats({ db, write = false }) {
       }
     }
 
-    const inspection = await inspectQuestion(db, document.ref);
+    const inspection = await inspectQuestion(document.ref);
     if (!inspection) {
       return;
     }
@@ -190,7 +190,7 @@ async function checkPublishedAnswerStats({ db }) {
 
   await forEachQuestion(db, async (document) => {
     report.questionsScanned += 1;
-    const inspection = await inspectQuestion(db, document.ref);
+    const inspection = await inspectQuestion(document.ref);
     if (!inspection) {
       return;
     }

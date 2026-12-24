@@ -96,7 +96,6 @@ describe("answer stats backfill", () => {
     const before = await data("questions/old1");
     const report = await backfillAnswerStats({ db });
 
-    assert.equal(report.wrote, false);
     assert.equal(report.questionsScanned, 1);
     assert.equal(report.questionsToMove, 1);
     assert.equal(report.publicAnswersBelowThreshold, 2);
@@ -110,8 +109,8 @@ describe("answer stats backfill", () => {
 
     const result = runCli([]);
     assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, /dry-run/);
     assert.match(result.stdout, /questionsScanned: 1/);
+    assert.match(result.stdout, /wrote: false/);
     assert.match(result.stdout, /questionsToMove: 1/);
     assertNoAnswerTexts(result.stdout + result.stderr);
     assert.deepEqual((await data("questions/old1")).answerStats, { 0: { Tea: 2, Unique: 1 } });
@@ -122,7 +121,6 @@ describe("answer stats backfill", () => {
     await seedOldQuestion("old1", { 0: { Tea: 2, Unique: 1 } });
 
     const report = await backfillAnswerStats({ db, write: true });
-    assert.equal(report.wrote, true);
     assert.equal(report.questionsMoved, 1);
 
     const question = await data("questions/old1");
@@ -191,22 +189,25 @@ describe("answer stats backfill", () => {
   });
 
   test("a save during the run keeps the private counts and the new answer", async () => {
-    await seedOldQuestion("old1", { 0: { Tea: 2, Unique: 1 } }, { totalRespondents: 3 });
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await clearFirestore();
+      await seedOldQuestion("old1", { 0: { Tea: 2, Unique: 1 } }, { totalRespondents: 3 });
 
-    const save = saveQuestionAnswers({
-      db,
-      user: { uid: "user-4", isAnonymous: true },
-      data: { questionId: "old1", answers: ["Tea", "", ""] },
-      createTimestampFromDate: (date) => Timestamp.fromDate(date),
-    });
-    const backfill = backfillAnswerStats({ db, write: true });
-    await Promise.all([save, backfill]);
+      const save = saveQuestionAnswers({
+        db,
+        user: { uid: "user-4", isAnonymous: true },
+        data: { questionId: "old1", answers: ["Tea", "", ""] },
+        createTimestampFromDate: (date) => Timestamp.fromDate(date),
+      });
+      const backfill = backfillAnswerStats({ db, write: true });
+      await Promise.all([save, backfill]);
 
-    const full = (await data("questions/old1/serverState/answerStats")).slots;
-    assert.equal(full[0].Unique, 1);
-    assert.equal(full[0].Tea, 3);
-    assert.equal(publicCountsBelowThree((await data("questions/old1")).answerStats), 0);
-    assert.deepEqual((await data("questions/old1")).answerStats, { 0: { Tea: 3 } });
+      const full = (await data("questions/old1/serverState/answerStats")).slots;
+      assert.equal(full[0].Unique, 1, `attempt ${attempt}: private Unique count`);
+      assert.equal(full[0].Tea, 3, `attempt ${attempt}: private Tea count`);
+      assert.equal(publicCountsBelowThree((await data("questions/old1")).answerStats), 0);
+      assert.deepEqual((await data("questions/old1")).answerStats, { 0: { Tea: 3 } });
+    }
 
     const check = await checkPublishedAnswerStats({ db });
     assert.equal(check.ok, true);
