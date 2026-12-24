@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
+const { deleteQuestionList } = require("./questionLists");
 const {
   acceptQuestionListShare,
   createQuestionListShare,
@@ -770,6 +771,55 @@ test("a revoked share blocks re-entry even when a recipient document was left ac
   );
 });
 
+test("retrying a list delete after a failed share revoke still revokes the caller's shares", async () => {
+  const db = createFakeDb({
+    "questionLists/list-1": {
+      ownerId: "owner",
+      name: "Private",
+      questionIds: [],
+    },
+    "questionListShares/share-1": {
+      ownerId: "owner",
+      sourceListId: "list-1",
+      status: "active",
+      isLinkEnabled: true,
+      shareCode: "code-1",
+    },
+    "questionListShares/share-1/recipients/recipient": {
+      recipientId: "recipient",
+      status: "accepted",
+    },
+    "questionListShares/share-other": {
+      ownerId: "other",
+      sourceListId: "list-1",
+      status: "active",
+      isLinkEnabled: true,
+      shareCode: "code-other",
+    },
+  });
+  const owner = { uid: "owner", isAnonymous: false };
+  const deleteAndRevoke = async () => {
+    const result = await deleteQuestionList({ db, user: owner, data: { listId: "list-1" } });
+    await revokeSharesForSourceList({
+      db,
+      ownerId: owner.uid,
+      sourceListId: "list-1",
+      createServerTimestamp: () => "revoked",
+    });
+    return result;
+  };
+
+  await deleteQuestionList({ db, user: owner, data: { listId: "list-1" } });
+  assert.equal(db.getDocument("questionLists/list-1"), undefined);
+  assert.equal(db.getDocument("questionListShares/share-1").status, "active");
+
+  await deleteAndRevoke();
+
+  assert.equal(db.getDocument("questionListShares/share-1").status, "revoked");
+  assert.equal(db.getDocument("questionListShares/share-1/recipients/recipient").status, "revoked");
+  assert.equal(db.getDocument("questionListShares/share-other").status, "active");
+});
+
 test("source list deletion revokes active shares from that list", async () => {
   const db = createFakeDb({
     "questionListShares/share-1": {
@@ -918,6 +968,9 @@ function createFakeDb(initialDocuments) {
             merge: options.merge === true,
           });
         },
+        delete(ref) {
+          operations.push({ type: "delete", ref });
+        },
       };
 
       const result = await callback(transaction);
@@ -995,7 +1048,9 @@ function createFakeDb(initialDocuments) {
 
   function applyOperations(operations) {
     for (const operation of operations) {
-      if (operation.type === "update") {
+      if (operation.type === "delete") {
+        documents.delete(operation.ref.path);
+      } else if (operation.type === "update") {
         const current = documents.get(operation.ref.path) || {};
         documents.set(operation.ref.path, { ...current, ...operation.data });
       } else if (operation.merge) {
