@@ -51,6 +51,8 @@ class QuestionListStore: ObservableObject {
     private var remoteMutationWaiters: [
         String: [RemoteMutationWaiter]
     ] = [:]
+    private var membershipOverlays: [String: [String: Bool]] = [:]
+    private var locallyUpsertedListIDs: Set<String> = []
 #if DEBUG
     private var remoteMutationQueuedContinuations: [
         String: [CheckedContinuation<Void, Never>]
@@ -161,6 +163,7 @@ class QuestionListStore: ObservableObject {
             updatedAt: Date()
         )
         upsert(list)
+        locallyUpsertedListIDs.insert(list.id)
         return list
     }
 
@@ -286,6 +289,8 @@ class QuestionListStore: ObservableObject {
 
             do {
                 try await questionListService?.deleteList(listId: list.id)
+                membershipOverlays[list.id] = nil
+                locallyUpsertedListIDs.remove(list.id)
                 analytics.capture(.listDeleted)
             } catch {
                 restore(previousList, for: mutation)
@@ -314,6 +319,7 @@ class QuestionListStore: ObservableObject {
                 }
                 localList.updatedAt = Date()
             }
+            membershipOverlays[list.id, default: [:]][questionId] = isIncluded
 
             do {
                 try await questionListService?.setQuestion(
@@ -322,6 +328,10 @@ class QuestionListStore: ObservableObject {
                     isIncluded: isIncluded
                 )
             } catch {
+                membershipOverlays[list.id]?[questionId] = nil
+                if membershipOverlays[list.id]?.isEmpty == true {
+                    membershipOverlays[list.id] = nil
+                }
                 restore(previousList, for: mutation)
                 publish(error: error, for: mutation)
                 throw error
@@ -353,6 +363,8 @@ class QuestionListStore: ObservableObject {
         invalidateRemoteMutationWaiters()
         mutationSequence &+= 1
         mutationVersions.removeAll()
+        membershipOverlays.removeAll()
+        locallyUpsertedListIDs.removeAll()
         lists = []
         creationTasks.values.forEach { $0.cancel() }
         creationTasks.removeAll()
@@ -417,6 +429,31 @@ class QuestionListStore: ObservableObject {
         lists.sort { $0.updatedAt > $1.updatedAt }
     }
 
+    private func applyingMembershipOverlay(_ list: QuestionList) -> QuestionList {
+        guard let overlay = membershipOverlays[list.id], !overlay.isEmpty else { return list }
+        var merged = list
+        for (questionID, isIncluded) in overlay {
+            if isIncluded {
+                if !merged.questionIds.contains(questionID) {
+                    merged.questionIds.append(questionID)
+                }
+            } else {
+                merged.questionIds.removeAll { $0 == questionID }
+            }
+        }
+        return merged
+    }
+
+    private func clearSatisfiedMembershipOverlays(from snapshotList: QuestionList) {
+        guard var overlay = membershipOverlays[snapshotList.id] else { return }
+        for (questionID, isIncluded) in overlay {
+            if snapshotList.questionIds.contains(questionID) == isIncluded {
+                overlay[questionID] = nil
+            }
+        }
+        membershipOverlays[snapshotList.id] = overlay.isEmpty ? nil : overlay
+    }
+
     private func updateLocalList(_ listId: String, transform: (inout QuestionList) -> Void) {
         guard let index = lists.firstIndex(where: { $0.id == listId }) else { return }
         transform(&lists[index])
@@ -425,7 +462,25 @@ class QuestionListStore: ObservableObject {
 
     private func applyAuthoritativeSnapshot(_ lists: [QuestionList]) {
         authoritativeSnapshotRevision &+= 1
-        self.lists = lists.sorted { $0.updatedAt > $1.updatedAt }
+        var merged: [QuestionList] = []
+        var seen: Set<String> = []
+
+        for incoming in lists {
+            locallyUpsertedListIDs.remove(incoming.id)
+            clearSatisfiedMembershipOverlays(from: incoming)
+            merged.append(applyingMembershipOverlay(incoming))
+            seen.insert(incoming.id)
+        }
+
+        for local in self.lists where !seen.contains(local.id) {
+            let keepForOverlay = membershipOverlays[local.id] != nil
+            let keepForLocalCreate = locallyUpsertedListIDs.contains(local.id)
+            if keepForOverlay || keepForLocalCreate {
+                merged.append(applyingMembershipOverlay(local))
+            }
+        }
+
+        self.lists = merged.sorted { $0.updatedAt > $1.updatedAt }
     }
 
     private func beginMutation(for listId: String) -> MutationToken {
