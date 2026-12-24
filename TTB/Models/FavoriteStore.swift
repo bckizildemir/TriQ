@@ -149,10 +149,13 @@ final class FavoriteStore: ObservableObject {
     /// another identity change is cancelled rather than kept — otherwise it keeps publishing the
     /// previous user's favorites.
     func setIdentity(_ newIdentity: FavoriteIdentity) async {
-        if newIdentity == .signedOut {
+        guard newIdentity != identity else { return }
+
+        // A leaving guest loses the list. Launch starts signed out while auth is still
+        // checking, and that must not wipe an owned list the same guest still needs.
+        if case .guest = identity, newIdentity == .signedOut {
             guestFavorites.releaseOwner()
         }
-        guard newIdentity != identity else { return }
 
         identity = newIdentity
         listener?.cancel()

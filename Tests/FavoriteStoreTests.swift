@@ -305,6 +305,28 @@ final class FavoriteStoreTests: XCTestCase {
         XCTAssertTrue(store.favorites.isEmpty)
     }
 
+    func testLaunchSignedOutDoesNotDiscardAnOwnedGuestList() async {
+        let suite = "FavoriteStoreTests.launch.\(UUID().uuidString)"
+        let storage = UserDefaults(suiteName: suite)!
+        storage.removePersistentDomain(forName: suite)
+        storage.set("guest-1", forKey: GuestFavoriteModel.defaultOwnerKey)
+        storage.set(["q1"], forKey: GuestFavoriteModel.defaultFavoritesKey)
+
+        let guest = GuestFavoriteModel(storage: storage)
+        let store = FavoriteStore(
+            service: FakeFavoriteService(),
+            guestFavorites: guest,
+            resolveQuestions: { ids in ids.map { self.question($0) } }
+        )
+
+        await store.setIdentity(.signedOut)
+        XCTAssertEqual(guest.guestFavorites, ["q1"])
+
+        await store.setIdentity(.guest(userId: "guest-1"))
+        XCTAssertEqual(guest.guestFavorites, ["q1"])
+        XCTAssertEqual(store.favorites.map(\.id), ["q1"])
+    }
+
     func testSameGuestUpgradeKeepsFavoritesAfterRestart() async {
         let suite = "FavoriteStoreTests.restart.\(UUID().uuidString)"
         let storage = UserDefaults(suiteName: suite)!
@@ -326,6 +348,10 @@ final class FavoriteStoreTests: XCTestCase {
             guestFavorites: restartedGuest,
             resolveQuestions: { ids in ids.map { self.question($0) } }
         )
+        // Launch starts signed out while auth is still checking. That must not wipe an owned list.
+        await restartedStore.setIdentity(.signedOut)
+        XCTAssertEqual(restartedGuest.guestFavorites, ["q1"])
+
         await restartedStore.setIdentity(.account(userId: "guest-1"))
 
         XCTAssertEqual(restartedGuest.guestFavorites, ["q1"])
