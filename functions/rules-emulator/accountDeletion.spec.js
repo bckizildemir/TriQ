@@ -409,6 +409,44 @@ describe("a token that outlives its account", () => {
     await assertSucceeds(client("newbie").doc("users/newbie").set(freshProfile(), { merge: true }));
     await assertSucceeds(client("newbie").doc("users/newbie/notificationDevices/d9").set(device(), { merge: true }));
   });
+
+  test("cannot toggle a favorite", async () => {
+    await deleteAccount("alice");
+    const { toggleQuestionFavorite } = require("../questionMutations");
+
+    await assert.rejects(
+      () => toggleQuestionFavorite({
+        db,
+        user: { uid: "alice" },
+        data: { questionId: "seeded1" },
+      }),
+      (error) => error.code === "unauthenticated"
+    );
+    assert.deepEqual((await data("questions/seeded1")).favoriteUserIds, ["bob"]);
+  });
+
+  test("a favorite toggle whose transaction starts after the marker is written does not land", async () => {
+    const { toggleQuestionFavorite } = require("../questionMutations");
+    const { markAccountDeleted } = require("../deletedAccounts");
+    const racingDb = {
+      collection: (...args) => db.collection(...args),
+      runTransaction: async (callback) => {
+        await markAccountDeleted({ db, uid: "alice" });
+        return db.runTransaction(callback);
+      },
+    };
+
+    await assert.rejects(
+      () => toggleQuestionFavorite({
+        db: racingDb,
+        user: { uid: "alice" },
+        data: { questionId: "seeded1" },
+      }),
+      (error) => error.code === "unauthenticated"
+    );
+    // Deletion never ran, so alice is still on the question; the refused toggle must not change that.
+    assert.deepEqual((await data("questions/seeded1")).favoriteUserIds, ["alice", "bob"]);
+  });
 });
 
 test("the suite ran against the emulators", () => {

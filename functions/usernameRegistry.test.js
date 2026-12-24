@@ -552,6 +552,50 @@ function createSnapshot(id, data) {
   };
 }
 
+const liveMarker = () => ({ expiresAt: new Date(Date.now() + 60 * 60 * 1000) });
+
+test("claimUsername refuses a leftover token and does not take the name", async () => {
+  const db = createFakeDb({
+    users: { "user-1": { email: "", isAnonymous: false } },
+    usernames: {},
+    deletedAccounts: { "user-1": liveMarker() },
+  });
+
+  await assert.rejects(
+    () => claimUsername({
+      db,
+      user: { uid: "user-1" },
+      username: "Berke",
+      email: "berke@example.com",
+      isAnonymous: false,
+      createServerTimestamp: () => SERVER_TIMESTAMP,
+    }),
+    (error) => error.code === "unauthenticated"
+  );
+  assert.equal(db.getDocument("usernames", "berke"), undefined);
+});
+
+test("releaseUsername refuses a leftover token and keeps the registry entry", async () => {
+  const db = createFakeDb({
+    users: { "user-1": { username: "Berke", usernameNormalized: "berke", isAnonymous: false } },
+    usernames: { berke: { uid: "user-1", username: "Berke", usernameNormalized: "berke" } },
+    deletedAccounts: { "user-1": liveMarker() },
+  });
+
+  await assert.rejects(
+    () => releaseUsername({
+      db,
+      user: { uid: "user-1" },
+      username: "Berke",
+      restoreUsername: "User",
+      restoreIsAnonymous: false,
+      createServerTimestamp: () => SERVER_TIMESTAMP,
+    }),
+    (error) => error.code === "unauthenticated"
+  );
+  assert.equal(db.getDocument("usernames", "berke").uid, "user-1");
+});
+
 test("claimUsername refuses the placeholder names every new account shows", async () => {
   const db = createFakeDb({ users: {}, usernames: {} });
 

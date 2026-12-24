@@ -280,6 +280,9 @@ function createFakeDb(initialDocuments) {
     getDocument(path) {
       return structuredClone(documents.get(path));
     },
+    setDocument(path, data) {
+      documents.set(path, structuredClone(data));
+    },
     async runTransaction(callback) {
       const operations = [];
       const transaction = {
@@ -420,6 +423,86 @@ test("saveQuestionAnswers refuses a new image URL outside Firebase Storage", asy
     }),
     /Firebase Storage download URLs/
   );
+});
+
+const liveMarker = () => ({ expiresAt: new Date(Date.now() + 60 * 60 * 1000) });
+
+test("toggleQuestionFavorite refuses a leftover token and leaves the favorite list unchanged", async () => {
+  const db = createFakeDb({
+    "questions/q1": { source: "seeded", favoriteUserIds: [] },
+    "deletedAccounts/user-1": liveMarker(),
+  });
+
+  await assert.rejects(
+    () => toggleQuestionFavorite({
+      db,
+      user: { uid: "user-1" },
+      data: { questionId: "q1" },
+    }),
+    (error) => error.code === "unauthenticated"
+  );
+  assert.deepEqual(db.getDocument("questions/q1").favoriteUserIds, []);
+});
+
+test("addQuestionFavorites refuses a leftover token and leaves the favorite list unchanged", async () => {
+  const db = createFakeDb({
+    "questions/q1": { source: "seeded", favoriteUserIds: [] },
+    "deletedAccounts/user-1": liveMarker(),
+  });
+
+  await assert.rejects(
+    () => addQuestionFavorites({
+      db,
+      user: { uid: "user-1", isAnonymous: false },
+      data: { questionIds: ["q1"] },
+    }),
+    (error) => error.code === "unauthenticated"
+  );
+  assert.deepEqual(db.getDocument("questions/q1").favoriteUserIds, []);
+});
+
+test("saveQuestionAnswers refuses a leftover token and writes no answer", async () => {
+  const db = createFakeDb({
+    "questions/q1": { source: "seeded", answerStats: {}, totalRespondents: 0 },
+    "deletedAccounts/user-1": liveMarker(),
+  });
+
+  await assert.rejects(
+    () => saveQuestionAnswers({
+      db,
+      user: { uid: "user-1", isAnonymous: true },
+      data: {
+        questionId: "q1",
+        answers: ["One", "Two", "Three"],
+        imageURLs: ["", "", ""],
+        imageAttributions: [{}, {}, {}],
+      },
+      createTimestampFromDate: (date) => date,
+    }),
+    (error) => error.code === "unauthenticated"
+  );
+  assert.equal(db.getDocument("questions/q1/userAnswers/user-1"), undefined);
+});
+
+test("a favorite toggle whose transaction starts after the marker is written does not land", async () => {
+  const db = createFakeDb({
+    "questions/q1": { source: "seeded", favoriteUserIds: [] },
+  });
+  const original = db.runTransaction.bind(db);
+  db.runTransaction = async (callback) => {
+    db.setDocument("deletedAccounts/user-1", liveMarker());
+    return original(callback);
+  };
+
+  await assert.rejects(
+    () => toggleQuestionFavorite({
+      db,
+      user: { uid: "user-1" },
+      data: { questionId: "q1" },
+    }),
+    (error) => error.code === "unauthenticated"
+  );
+  assert.deepEqual(db.getDocument("questions/q1").favoriteUserIds, []);
 });
 
 test("toggleQuestionFavorite refuses a path-walking id", async () => {

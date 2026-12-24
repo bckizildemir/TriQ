@@ -1,4 +1,5 @@
 const { HttpsError } = require("firebase-functions/v2/https");
+const { assertLiveAccountInTransaction } = require("./deletedAccounts");
 const { isDocId, requiredDocId } = require("./firestoreIds");
 
 // A guest can hold at most 10 favorites, so this only has to cover migration plus headroom.
@@ -21,6 +22,7 @@ async function toggleQuestionFavorite({ db, user, data }) {
   const questionRef = db.collection("questions").doc(questionId);
 
   return db.runTransaction(async (transaction) => {
+    await assertLiveAccountInTransaction(transaction, db, uid);
     const snapshot = await transaction.get(questionRef);
     if (!snapshot.exists) {
       throw new HttpsError("not-found", "Question not found.");
@@ -63,6 +65,7 @@ async function addQuestionFavorites({ db, user, data }) {
   const questionIds = requiredIDList(data?.questionIds, "questionIds", MAX_FAVORITE_ADDITIONS);
 
   return db.runTransaction(async (transaction) => {
+    await assertLiveAccountInTransaction(transaction, db, uid);
     const questionRefs = questionIds.map((questionId) => db.collection("questions").doc(questionId));
     const snapshots = await Promise.all(questionRefs.map((ref) => transaction.get(ref)));
 
@@ -132,6 +135,7 @@ async function saveQuestionAnswers({
   const userRef = db.collection("users").doc(uid);
 
   return db.runTransaction(async (transaction) => {
+    await assertLiveAccountInTransaction(transaction, db, uid);
     const userAnswerSnapshot = await transaction.get(userAnswerRef);
     if (!userAnswerSnapshot.exists && !requestContainsContent) {
       return { didWrite: false };

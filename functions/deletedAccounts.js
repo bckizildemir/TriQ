@@ -20,13 +20,31 @@ async function markAccountDeleted({ db, uid, now = new Date() }) {
   await markerRef(db, uid).set({ expiresAt: new Date(now.getTime() + MARKER_LIFETIME_MS) });
 }
 
-async function isAccountDeleted({ db, uid, now = new Date() }) {
-  const expiresAt = (await markerRef(db, uid).get()).data()?.expiresAt;
+function markerEndMillis(expiresAt) {
   if (!expiresAt) {
-    return false;
+    return null;
   }
-  const end = typeof expiresAt.toMillis === "function" ? expiresAt.toMillis() : expiresAt.getTime();
-  return end > now.getTime();
+  return typeof expiresAt.toMillis === "function" ? expiresAt.toMillis() : expiresAt.getTime();
+}
+
+function markerIsLive(snapshot, now = new Date()) {
+  const end = markerEndMillis(snapshot.data()?.expiresAt);
+  return end !== null && end > now.getTime();
+}
+
+async function isAccountDeleted({ db, uid, now = new Date() }) {
+  return markerIsLive(await markerRef(db, uid).get(), now);
+}
+
+/** Reads the marker inside the caller's transaction, so a write cannot land after deletion starts. */
+async function assertLiveAccountInTransaction(transaction, db, uid, now = new Date()) {
+  if (markerIsLive(await transaction.get(markerRef(db, uid)), now)) {
+    throw new HttpsError("unauthenticated", "This account was deleted.");
+  }
+}
+
+async function unmarkAccountDeleted({ db, uid }) {
+  await markerRef(db, uid).delete();
 }
 
 /**
@@ -47,7 +65,9 @@ function withLiveAccount({ db }, handler) {
 module.exports = {
   DELETED_ACCOUNTS_COLLECTION,
   MARKER_LIFETIME_MS,
+  assertLiveAccountInTransaction,
   isAccountDeleted,
   markAccountDeleted,
+  unmarkAccountDeleted,
   withLiveAccount,
 };

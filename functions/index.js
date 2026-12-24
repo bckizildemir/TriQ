@@ -298,13 +298,13 @@ exports.deleteOwnAccountData = onCall({ region: REGION, timeoutSeconds: 300 }, a
   }
 });
 
-exports.toggleQuestionFavorite = onCall({ region: REGION }, async (request) => {
+exports.toggleQuestionFavorite = onCall({ region: REGION }, withLiveAccount({ db }, async (request) => {
   return toggleQuestionFavorite({
     db,
     user: { uid: request.auth?.uid },
     data: request.data,
   });
-});
+}));
 
 exports.addQuestionFavorites = onCall({ region: REGION }, withLiveAccount({ db }, async (request) => {
   return addQuestionFavorites({

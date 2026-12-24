@@ -57,7 +57,13 @@ test("a wrapped callable runs for a live account and refuses a deleted one", asy
 test("every callable the app can call by itself and that writes user data is wrapped", () => {
   const source = fs.readFileSync(path.join(__dirname, "index.js"), "utf8");
 
-  for (const name of ["addQuestionFavorites", "saveQuestionAnswers", "claimUsername", "releaseUsername"]) {
+  for (const name of [
+    "toggleQuestionFavorite",
+    "addQuestionFavorites",
+    "saveQuestionAnswers",
+    "claimUsername",
+    "releaseUsername",
+  ]) {
     assert.match(source, new RegExp(`exports\\.${name} = onCall\\(\\{[^}]*\\}, withLiveAccount\\(\\{ db \\}, `));
   }
 });

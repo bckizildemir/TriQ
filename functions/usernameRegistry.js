@@ -9,6 +9,7 @@ try {
     }
   };
 }
+const { assertLiveAccountInTransaction } = require("./deletedAccounts");
 
 // The first username AuthModelDependencies.defaultUserData writes, one pair per app language
 // (auth.placeholder.guestUser / auth.placeholder.user). firestore.rules isPlaceholderUsername holds
@@ -127,6 +128,7 @@ async function claimUsername({
   }
 
   await db.runTransaction(async (transaction) => {
+    await assertLiveAccountInTransaction(transaction, db, user.uid);
     const [usernameSnapshot, userSnapshot] = await Promise.all([
       transaction.get(usernameRef),
       transaction.get(userRef),
@@ -294,6 +296,7 @@ async function releaseUsername({
     : null;
 
   await db.runTransaction(async (transaction) => {
+    await assertLiveAccountInTransaction(transaction, db, user.uid);
     const usernameSnapshot = await transaction.get(usernameRef);
     const restoreSnapshot = restoreRef ? await transaction.get(restoreRef) : null;
     const userSnapshot = await transaction.get(userRef);
