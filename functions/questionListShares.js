@@ -126,13 +126,15 @@ async function acceptQuestionListShare({
   const ownerDisplayName = typeof share.ownerId === "string"
     ? await displayNameForUser(db, share.ownerId)
     : share.ownerDisplayName || "TriQ user";
+  const blockRefs = blockRefsBetween(db, uid, share.ownerId);
   const now = createServerTimestamp();
 
   await db.runTransaction(async (transaction) => {
-    const [currentShareSnapshot, recipientSnapshot, acceptedRecipientsSnapshot] = await Promise.all([
+    const [currentShareSnapshot, recipientSnapshot, acceptedRecipientsSnapshot, blocks] = await Promise.all([
       transaction.get(shareRef),
       transaction.get(recipientRef),
       transaction.get(acceptedRecipientsQuery(shareRef)),
+      Promise.all(blockRefs.map((ref) => transaction.get(ref))),
     ]);
     const share = currentShareSnapshot.data() || {};
     // The share was found by code outside this transaction. The owner may have regenerated
@@ -157,6 +159,11 @@ async function acceptQuestionListShare({
 
     if (share.ownerId === uid) {
       throw new HttpsError("failed-precondition", "Owners cannot accept their own share link.");
+    }
+
+    // The same answer as for a closed link, so nobody learns that they were blocked.
+    if (blocks.some((block) => block.exists)) {
+      throw new HttpsError("failed-precondition", "This share link is not accepting recipients.");
     }
 
     // Recipient identities stay in the recipients subcollection, which recipients cannot
@@ -480,6 +487,16 @@ async function currentShareOwnerDisplayName(db, share) {
   }
 
   return displayNameForUser(db, share.ownerId);
+}
+
+// A block works in both directions.
+function blockRefsBetween(db, uid, otherId) {
+  if (typeof otherId !== "string" || otherId.length === 0) {
+    return [];
+  }
+  return [[uid, otherId], [otherId, uid]].map(([blocker, blocked]) =>
+    db.collection("users").doc(blocker).collection("blockedUsers").doc(blocked)
+  );
 }
 
 function shareIsClaimable(share) {

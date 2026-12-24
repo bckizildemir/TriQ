@@ -868,6 +868,29 @@ function createRaceDb() {
   });
 }
 
+for (const [who, path] of [
+  ["the reader blocked the owner", "users/recipient-1/blockedUsers/owner-1"],
+  ["the owner blocked the reader", "users/owner-1/blockedUsers/recipient-1"],
+]) {
+  test(`a share cannot be accepted when ${who}, and the answer does not say why`, async () => {
+    const share = {
+      ownerId: "owner-1", ownerDisplayName: "Owner", listName: "List", questionIds: [], shareCode: "code-1",
+      status: "active", isLinkEnabled: true, recipientCap: 25, acceptedRecipientCount: 0,
+    };
+    const accept = (db) => acceptQuestionListShare({
+      db, user: { uid: "recipient-1", isAnonymous: false }, data: { shareCode: "code-1" }, createServerTimestamp: () => "now",
+    });
+
+    assert.equal((await accept(createFakeDb({ "questionListShares/share-1": share }))).success, true);
+
+    const db = createFakeDb({ "questionListShares/share-1": share, [path]: { blockedAt: "before" } });
+    await assert.rejects(() => accept(db), {
+      code: "failed-precondition", message: "This share link is not accepting recipients.",
+    });
+    assert.equal(db.getDocument("questionListShares/share-1/recipients/recipient-1"), undefined);
+  });
+}
+
 function createFakeDb(initialDocuments) {
   const documents = new Map(
     Object.entries(initialDocuments).map(([path, data]) => [path, structuredClone(data)])

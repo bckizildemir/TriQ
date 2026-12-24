@@ -57,6 +57,7 @@ const {
   IMAGE_SUGGESTION_GROUP,
   QUICK_ANSWER_GROUP,
   SHARE_WRITE_GROUP,
+  REPORT_GROUP,
   withDailyQuota,
 } = require("./aiUsageLimit");
 const { withSingleUseAppCheck } = require("./appCheckReplay");
@@ -72,6 +73,7 @@ const {
   questionIdFromPath,
 } = require("./shareRoutes");
 const { listSharePageForCode } = require("./listSharePage");
+const { blockUser, submitContentReport } = require("./contentReports");
 
 admin.initializeApp();
 
@@ -473,6 +475,24 @@ exports.sendQuestionListShareReply = onCall({ region: REGION, enforceAppCheck: t
       uid: request.auth?.uid,
       isAnonymous: request.auth?.token?.firebase?.sign_in_provider === "anonymous",
     },
+    data: request.data,
+    createServerTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
+  });
+}));
+
+exports.submitContentReport = onCall({ region: REGION, enforceAppCheck: true }, withDailyQuota({ db, group: REPORT_GROUP }, async (request) => {
+  return submitContentReport({
+    db,
+    user: { uid: request.auth?.uid },
+    data: request.data,
+    createServerTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
+  });
+}));
+
+exports.blockUser = onCall({ region: REGION, enforceAppCheck: true }, withDailyQuota({ db, group: REPORT_GROUP }, async (request) => {
+  return blockUser({
+    db,
+    user: { uid: request.auth?.uid },
     data: request.data,
     createServerTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
   });

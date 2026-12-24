@@ -14,6 +14,8 @@ const QUICK_ANSWER_GROUP = "quickAnswers";
 const IMAGE_SUGGESTION_GROUP = "imageSuggestions";
 const IMAGE_SAVE_GROUP = "answerImageSaves";
 const SHARE_WRITE_GROUP = "shareWrites";
+// Reports and blocks. Each one can put work in front of a person.
+const REPORT_GROUP = "contentReports";
 
 // Server-owned; no client can read or write it. See the aiUsageDaily rule in firestore.rules.
 const USAGE_COLLECTION = "aiUsageDaily";
@@ -32,6 +34,7 @@ const DAILY_LIMITS = {
   [IMAGE_SUGGESTION_GROUP]: { anonymous: 30, permanent: 100 },
   [IMAGE_SAVE_GROUP]: { anonymous: 15, permanent: 60 },
   [SHARE_WRITE_GROUP]: { anonymous: 5, permanent: 50 },
+  [REPORT_GROUP]: { anonymous: 20, permanent: 50 },
 };
 
 // The per-uid limits do not bound the total: a new guest uid is free, so a script that signs in
@@ -230,6 +233,7 @@ module.exports = {
   PROJECT_MINUTE_LIMIT,
   PROJECT_USAGE_COLLECTION,
   SHARE_WRITE_GROUP,
+  REPORT_GROUP,
   QUICK_ANSWER_GROUP,
   USAGE_COLLECTION,
   consumeDailyQuota,

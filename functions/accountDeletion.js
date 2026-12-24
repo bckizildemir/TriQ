@@ -56,6 +56,7 @@ async function deleteOwnAccountData({ db, bucket, auth, uid }) {
     db.collection("usernames").where("uid", "==", uid)
   );
 
+  await deleteReports(db, uid);
   await deleteAiUsageCounter({ db, uid });
   await deleteFilesWithPrefix(bucket, `profiles/${uid}/`);
 
@@ -94,6 +95,15 @@ async function deleteAiUsageCounter({ db, uid, now = new Date() }) {
     }
     transaction.delete(reference);
   });
+}
+
+// MARK: - Reports and blocks
+
+// The caller's own reports, and the reports about the caller's content, which goes in this same
+// run. The caller's block list goes with the user document.
+async function deleteReports(db, uid) {
+  await deleteQueryResults(db, db.collection("contentReports").where("reporterId", "==", uid));
+  await deleteQueryResults(db, db.collection("contentReports").where("contentOwnerId", "==", uid));
 }
 
 // MARK: - Auth
