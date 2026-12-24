@@ -386,10 +386,20 @@ async function revokeSharesForSourceList({
   const snapshot = await db.collection("questionListShares")
     .where("ownerId", "==", ownerId)
     .where("sourceListId", "==", sourceListId)
-    .where("status", "==", "active")
     .get();
 
+  let revokedCount = 0;
   for (const shareSnapshot of snapshot.docs) {
+    const status = shareSnapshot.data().status;
+    if (status === "revoked") {
+      // The share write can succeed before the recipient batch fails.
+      await revokeAcceptedRecipients(db, shareSnapshot.ref, createServerTimestamp());
+      continue;
+    }
+    if (status !== "active") {
+      continue;
+    }
+    revokedCount += 1;
     await revokeShareRef({
       db,
       shareRef: shareSnapshot.ref,
@@ -398,7 +408,7 @@ async function revokeSharesForSourceList({
     });
   }
 
-  return { revokedCount: snapshot.docs.length };
+  return { revokedCount };
 }
 
 async function revokeShareRef({
@@ -418,6 +428,10 @@ async function revokeShareRef({
     updatedAt: now,
   });
 
+  await revokeAcceptedRecipients(db, shareRef, now);
+}
+
+async function revokeAcceptedRecipients(db, shareRef, now) {
   const recipientsSnapshot = await shareRef.collection("recipients").get();
   const batch = db.batch();
   for (const recipientSnapshot of recipientsSnapshot.docs) {

@@ -257,3 +257,14 @@ function createSnapshot(id, path, data) {
     },
   };
 }
+
+test("deleting a foreign list gives the same success as a missing list and keeps the list", async () => {
+  const list = { ownerId: "owner", name: "Private", questionIds: ["q1"] };
+  const db = createFakeDb({ "questionLists/private": list });
+  const user = { uid: "reader", isAnonymous: false };
+
+  for (const listId of ["missing", "private"]) {
+    assert.deepEqual(await deleteQuestionList({ db, user, data: { listId } }), { success: true });
+  }
+  assert.deepEqual(db.getDocument("questionLists/private"), list);
+});

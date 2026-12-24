@@ -56,10 +56,9 @@ async function deleteQuestionList({ db, user, data }) {
 
   await db.runTransaction(async (transaction) => {
     const listSnapshot = await transaction.get(listRef);
-    if (!listSnapshot.exists) {
+    if (listSnapshot.data()?.ownerId !== uid) {
       return;
     }
-    assertOwnedQuestionList(listSnapshot, uid);
     transaction.delete(listRef);
   });
 

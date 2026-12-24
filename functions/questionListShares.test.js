@@ -820,6 +820,34 @@ test("retrying a list delete after a failed share revoke still revokes the calle
   assert.equal(db.getDocument("questionListShares/share-other").status, "active");
 });
 
+test("list deletion repairs a failed recipient batch without revoking another owner's recipients", async () => {
+  const share = { ownerId: "owner", sourceListId: "list", status: "active", isLinkEnabled: true };
+  const path = "questionListShares/share";
+  const recipient = { recipientId: "reader", status: "accepted" };
+  const db = createFakeDb({
+    [path]: share,
+    [`${path}/recipients/reader`]: recipient,
+    [`${path}/recipients/left`]: { recipientId: "left", status: "left" },
+    "questionListShares/other": { ...share, ownerId: "other", status: "revoked" },
+    "questionListShares/other/recipients/reader": recipient,
+  });
+  const revoke = (time) => revokeSharesForSourceList({
+    db, ownerId: "owner", sourceListId: "list", createServerTimestamp: () => time,
+  });
+  const batch = db.batch;
+  db.batch = () => ({ ...batch(), async commit() { throw new Error("batch unavailable"); } });
+  await assert.rejects(revoke("first"), /batch unavailable/);
+  assert.equal(db.getDocument(path).status, "revoked");
+  db.batch = batch;
+
+  const retry = await revoke("retry");
+  assert.equal(db.getDocument(`${path}/recipients/reader`).status, "revoked");
+  assert.equal(db.getDocument(`${path}/recipients/left`).status, "left");
+  assert.equal(db.getDocument("questionListShares/other/recipients/reader").status, "accepted");
+  assert.equal(db.getDocument(path).revokedAt, "first");
+  assert.equal(retry.revokedCount, 0);
+});
+
 test("source list deletion revokes active shares from that list", async () => {
   const db = createFakeDb({
     "questionListShares/share-1": {
