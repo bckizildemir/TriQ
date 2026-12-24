@@ -132,7 +132,7 @@ final class FavoriteStoreTests: XCTestCase {
     func testGuestFavoritesKeepTheOrderTheyWereSavedIn() async {
         let corpus = [question("q3"), question("q1"), question("q2")]
         let (store, _, guest) = makeStore(corpus: corpus)
-        await store.setIdentity(.guest)
+        await store.setIdentity(.guest(userId: "guest-1"))
 
         await store.toggle(question("q2"))
         await store.toggle(question("q3"))
@@ -146,7 +146,7 @@ final class FavoriteStoreTests: XCTestCase {
 
     func testGuestStateAndToggleComeFromTheGuestStore() async {
         let (store, service, guest) = makeStore(corpus: [question("q1")])
-        await store.setIdentity(.guest)
+        await store.setIdentity(.guest(userId: "guest-1"))
         let target = question("q1")
 
         XCTAssertFalse(store.state(of: target))
@@ -165,7 +165,7 @@ final class FavoriteStoreTests: XCTestCase {
 
     func testGuestAddLandingOnTheCapReportsItWasSavedAtTheLimit() async {
         let (store, _, guest) = makeStore()
-        await store.setIdentity(.guest)
+        await store.setIdentity(.guest(userId: "guest-1"))
 
         var lastOutcome: FavoriteToggleOutcome?
         for index in 0..<GuestFavoriteModel.maxGuestFavorites {
@@ -180,7 +180,7 @@ final class FavoriteStoreTests: XCTestCase {
 
     func testGuestToggleBlockedByTheCapReportsTheLimitAndSavesNothing() async {
         let (store, _, guest) = makeStore()
-        await store.setIdentity(.guest)
+        await store.setIdentity(.guest(userId: "guest-1"))
         for index in 0..<GuestFavoriteModel.maxGuestFavorites {
             await store.toggle(question("q\(index)"))
         }
@@ -194,7 +194,7 @@ final class FavoriteStoreTests: XCTestCase {
 
     func testGuestSeedIsIgnored() async {
         let (store, _, _) = makeStore()
-        await store.setIdentity(.guest)
+        await store.setIdentity(.guest(userId: "guest-1"))
 
         // A question decoded while somebody else was signed in must not read as this guest's.
         XCTAssertFalse(store.state(of: question("q1", isFavorite: true)))
@@ -251,7 +251,7 @@ final class FavoriteStoreTests: XCTestCase {
     /// would migrate into the account of whoever signs in next on this device.
     func testGuestLeavingClearsTheFavoritesOnTheDevice() async {
         let (store, _, guest) = makeStore(corpus: [question("q1")])
-        await store.setIdentity(.guest)
+        await store.setIdentity(.guest(userId: "guest-1"))
         await store.toggle(question("q1"))
 
         await store.setIdentity(.signedOut)
@@ -262,23 +262,89 @@ final class FavoriteStoreTests: XCTestCase {
 
     func testGuestBecomingAnAccountKeepsTheFavoritesForMigration() async {
         let (store, _, guest) = makeStore(corpus: [question("q1")])
-        await store.setIdentity(.guest)
+        await store.setIdentity(.guest(userId: "guest-1"))
         await store.toggle(question("q1"))
 
-        await store.setIdentity(.account(userId: "user-1"))
+        await store.setIdentity(.account(userId: "guest-1"))
 
         XCTAssertEqual(guest.guestFavorites, ["q1"])
+    }
+
+    func testAnonymousIdentityCarriesTheGuestUID() {
+        XCTAssertEqual(
+            FavoriteIdentity.resolved(isAuthenticated: true, isAnonymous: true, userId: "guest-1"),
+            .guest(userId: "guest-1")
+        )
+    }
+
+    func testADifferentAccountDoesNotReceiveTheGuestFavorites() async {
+        let (store, service, guest) = makeStore(corpus: [question("q1")])
+        await store.setIdentity(.guest(userId: "guest-1"))
+        await store.toggle(question("q1"))
+
+        await store.setIdentity(.account(userId: "user-2"))
+        await store.migrateGuestFavorites(to: "user-2")
+
+        XCTAssertTrue(guest.guestFavorites.isEmpty)
+        XCTAssertTrue(service.addFavoritesCalls.isEmpty)
+    }
+
+    func testUnownedFavoritesAreDiscardedWhenAGuestSignsIn() async {
+        let storage = UserDefaults(suiteName: "FavoriteStoreTests.unowned.\(UUID().uuidString)")!
+        storage.set(["q1"], forKey: GuestFavoriteModel.defaultFavoritesKey)
+        let guest = GuestFavoriteModel(storage: storage)
+        let store = FavoriteStore(
+            service: FakeFavoriteService(),
+            guestFavorites: guest,
+            resolveQuestions: { ids in ids.map { self.question($0) } }
+        )
+
+        await store.setIdentity(.guest(userId: "guest-1"))
+
+        XCTAssertTrue(guest.guestFavorites.isEmpty)
+        XCTAssertTrue(store.favorites.isEmpty)
+    }
+
+    func testSameGuestUpgradeKeepsFavoritesAfterRestart() async {
+        let suite = "FavoriteStoreTests.restart.\(UUID().uuidString)"
+        let storage = UserDefaults(suiteName: suite)!
+        storage.removePersistentDomain(forName: suite)
+
+        let firstGuest = GuestFavoriteModel(storage: storage)
+        let firstStore = FavoriteStore(
+            service: FakeFavoriteService(),
+            guestFavorites: firstGuest,
+            resolveQuestions: { ids in ids.map { self.question($0) } }
+        )
+        await firstStore.setIdentity(.guest(userId: "guest-1"))
+        await firstStore.toggle(question("q1"))
+
+        let restartedGuest = GuestFavoriteModel(storage: storage)
+        let service = FakeFavoriteService()
+        let restartedStore = FavoriteStore(
+            service: service,
+            guestFavorites: restartedGuest,
+            resolveQuestions: { ids in ids.map { self.question($0) } }
+        )
+        await restartedStore.setIdentity(.account(userId: "guest-1"))
+
+        XCTAssertEqual(restartedGuest.guestFavorites, ["q1"])
+
+        await restartedStore.migrateGuestFavorites(to: "guest-1")
+
+        XCTAssertEqual(service.addFavoritesCalls, [["q1"]])
+        XCTAssertTrue(restartedGuest.guestFavorites.isEmpty)
     }
 
     // MARK: - Migration
 
     func testMigrationSendsGuestIDsAndClearsThemOnSuccess() async {
         let (store, service, guest) = makeStore(corpus: [question("q1"), question("q2")])
-        await store.setIdentity(.guest)
+        await store.setIdentity(.guest(userId: "guest-1"))
         await store.toggle(question("q1"))
         await store.toggle(question("q2"))
 
-        await store.migrateGuestFavorites(to: "user-1")
+        await store.migrateGuestFavorites(to: "guest-1")
 
         XCTAssertEqual(service.addFavoritesCalls, [["q1", "q2"]])
         XCTAssertTrue(guest.guestFavorites.isEmpty)
@@ -289,13 +355,13 @@ final class FavoriteStoreTests: XCTestCase {
     /// clear ids it never confirmed. See the Guest Favorite entry in `GLOSSARY.md`.
     func testMigrationRetainsOnlyTheIdsTheServerReportedUnavailable() async {
         let (store, service, guest) = makeStore(corpus: [question("q1"), question("q2"), question("q3")])
-        await store.setIdentity(.guest)
+        await store.setIdentity(.guest(userId: "guest-1"))
         await store.toggle(question("q1"))
         await store.toggle(question("q2"))
         await store.toggle(question("q3"))
         service.addFavoritesUnavailableIDs = ["q2"]
 
-        await store.migrateGuestFavorites(to: "user-1")
+        await store.migrateGuestFavorites(to: "guest-1")
 
         XCTAssertEqual(guest.guestFavorites, ["q2"])
         XCTAssertNotNil(guest.migrationSuccessMessage)
@@ -303,27 +369,27 @@ final class FavoriteStoreTests: XCTestCase {
 
     func testFailedMigrationKeepsGuestFavoritesForARetry() async {
         let (store, service, guest) = makeStore(corpus: [question("q1")])
-        await store.setIdentity(.guest)
+        await store.setIdentity(.guest(userId: "guest-1"))
         await store.toggle(question("q1"))
         service.addFavoritesError = FakeFavoriteServiceError.unavailable
 
-        await store.migrateGuestFavorites(to: "user-1")
+        await store.migrateGuestFavorites(to: "guest-1")
 
         XCTAssertEqual(guest.guestFavorites, ["q1"])
         XCTAssertNil(guest.migrationSuccessMessage)
 
         // The retry succeeds and is the same call, because the write is idempotent.
         service.addFavoritesError = nil
-        await store.migrateGuestFavorites(to: "user-1")
+        await store.migrateGuestFavorites(to: "guest-1")
         XCTAssertEqual(service.addFavoritesCalls, [["q1"], ["q1"]])
         XCTAssertTrue(guest.guestFavorites.isEmpty)
     }
 
     func testMigrationWithNothingToMoveDoesNotCallTheBackend() async {
         let (store, service, _) = makeStore()
-        await store.setIdentity(.guest)
+        await store.setIdentity(.guest(userId: "guest-1"))
 
-        await store.migrateGuestFavorites(to: "user-1")
+        await store.migrateGuestFavorites(to: "guest-1")
         await store.migrateGuestFavorites(to: "")
 
         XCTAssertTrue(service.addFavoritesCalls.isEmpty)
