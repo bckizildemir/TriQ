@@ -1,0 +1,198 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+
+const { deleteOwnAccountData } = require("./accountDeletion");
+
+test("deleting a question also deletes the reports about it, including answers", async () => {
+  const db = createFakeDb({
+    "users/author": { username: "Author" },
+    "questions/q1": {
+      source: "userCreated",
+      moderationStatus: "approved",
+      createdBy: "author",
+      text: "A rude question?",
+    },
+    "contentReports/question-report": {
+      kind: "question", questionId: "q1", shareId: null, reportedText: "A rude question?",
+      contentOwnerId: "author", reporterId: "reader", status: "open",
+    },
+    "contentReports/answer-report": {
+      kind: "answer", questionId: "q1", shareId: null, reportedText: "rude answer",
+      contentOwnerId: null, reporterId: "reader", status: "open",
+    },
+    "contentReports/other-question": {
+      kind: "question", questionId: "q2", shareId: null, reportedText: "Keep me",
+      contentOwnerId: "other", reporterId: "reader", status: "open",
+    },
+  });
+
+  await deleteOwnAccountData({
+    db,
+    bucket: fakeBucket(),
+    auth: { deleteUser: async () => {} },
+    uid: "author",
+  });
+
+  assert.equal(db.getDocument("questions/q1"), undefined);
+  assert.equal(db.getDocument("contentReports/question-report"), undefined);
+  assert.equal(db.getDocument("contentReports/answer-report"), undefined);
+  assert.equal(db.getDocument("contentReports/other-question").reportedText, "Keep me");
+});
+
+function fakeBucket() {
+  return {
+    deleteFiles: async () => {},
+    file: () => ({ delete: async () => {} }),
+  };
+}
+
+function createFakeDb(initialDocuments) {
+  const documents = new Map(
+    Object.entries(initialDocuments).map(([path, data]) => [path, structuredClone(data)])
+  );
+
+  return {
+    collection(path) {
+      return createQuery(path, []);
+    },
+    collectionGroup(name) {
+      return createQuery(name, [], undefined, true);
+    },
+    batch() {
+      const operations = [];
+      return {
+        delete(ref) {
+          operations.push({ type: "delete", ref });
+        },
+        update(ref, data) {
+          operations.push({ type: "update", ref, data });
+        },
+        async commit() {
+          applyOperations(operations);
+        },
+      };
+    },
+    async recursiveDelete(ref) {
+      const prefix = `${ref.path}/`;
+      for (const path of [...documents.keys()]) {
+        if (path === ref.path || path.startsWith(prefix)) {
+          documents.delete(path);
+        }
+      }
+    },
+    async runTransaction(callback) {
+      const operations = [];
+      const result = await callback({
+        async get(ref) {
+          return snapshot(ref.path);
+        },
+        delete(ref) {
+          operations.push({ type: "delete", ref });
+        },
+        update(ref, data) {
+          operations.push({ type: "update", ref, data });
+        },
+        set(ref, data) {
+          operations.push({ type: "set", ref, data });
+        },
+      });
+      applyOperations(operations);
+      return result;
+    },
+    getDocument(path) {
+      const document = documents.get(path);
+      return document === undefined ? undefined : structuredClone(document);
+    },
+  };
+
+  function createQuery(path, filters, queryLimit, group = false) {
+    return {
+      doc(id) {
+        return createDocumentReference(`${path}/${id}`, id);
+      },
+      where(field, op, value) {
+        return createQuery(path, [...filters, { field, op, value }], queryLimit, group);
+      },
+      orderBy() {
+        return createQuery(path, filters, queryLimit, group);
+      },
+      limit(limitValue) {
+        return createQuery(path, filters, limitValue, group);
+      },
+      async get() {
+        let docs = matchingDocuments(path, group)
+          .filter((entry) => filters.every((filter) => matchesFilter(entry.data, filter)));
+        if (queryLimit !== undefined) {
+          docs = docs.slice(0, queryLimit);
+        }
+        return {
+          docs: docs.map((entry) => snapshot(entry.path)),
+          size: docs.length,
+        };
+      },
+    };
+  }
+
+  function matchingDocuments(path, group) {
+    return [...documents.entries()]
+      .filter(([documentPath]) => {
+        if (group) {
+          const parts = documentPath.split("/");
+          return parts.length >= 2 && parts.at(-2) === path;
+        }
+        const remainder = documentPath.slice(path.length + 1);
+        return documentPath.startsWith(`${path}/`) && remainder.length > 0 && !remainder.includes("/");
+      })
+      .map(([documentPath, data]) => ({ path: documentPath, data }));
+  }
+
+  function createDocumentReference(path, id) {
+    return {
+      id,
+      path,
+      async get() {
+        return snapshot(path);
+      },
+      collection(name) {
+        return createQuery(`${path}/${name}`, []);
+      },
+    };
+  }
+
+  function snapshot(path) {
+    const data = documents.get(path);
+    const id = path.split("/").pop();
+    return {
+      id,
+      exists: data !== undefined,
+      data: () => (data === undefined ? undefined : structuredClone(data)),
+      ref: createDocumentReference(path, id),
+    };
+  }
+
+  function matchesFilter(data, filter) {
+    switch (filter.op) {
+      case "==":
+        return data?.[filter.field] === filter.value;
+      case "array-contains":
+        return Array.isArray(data?.[filter.field]) && data[filter.field].includes(filter.value);
+      case "in":
+        return Array.isArray(filter.value) && filter.value.includes(data?.[filter.field]);
+      default:
+        throw new Error(`Unsupported fake filter operator: ${filter.op}`);
+    }
+  }
+
+  function applyOperations(operations) {
+    for (const operation of operations) {
+      if (operation.type === "delete") {
+        documents.delete(operation.ref.path);
+      } else if (operation.type === "update") {
+        const current = documents.get(operation.ref.path) || {};
+        documents.set(operation.ref.path, { ...current, ...operation.data });
+      } else {
+        documents.set(operation.ref.path, operation.data);
+      }
+    }
+  }
+}

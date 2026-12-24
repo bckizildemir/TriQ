@@ -155,6 +155,11 @@ async function deleteOwnQuestions({ db, bucket, uid }) {
       await deleteFilesWithPrefix(bucket, `answers/${answer.id}/${questionRef.id}/`);
     }
 
+    // Answer reports have no contentOwnerId, so they would survive the owner query below.
+    await deleteQueryResults(
+      db,
+      db.collection("contentReports").where("questionId", "==", questionRef.id)
+    );
     // Deleting a document does not delete its subcollections; recursiveDelete does.
     await db.recursiveDelete(questionRef);
   }

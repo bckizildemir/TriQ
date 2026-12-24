@@ -872,6 +872,28 @@ for (const [who, path] of [
   ["the reader blocked the owner", "users/recipient-1/blockedUsers/owner-1"],
   ["the owner blocked the reader", "users/owner-1/blockedUsers/recipient-1"],
 ]) {
+  test(`preview answers a blocked pair like a closed link when ${who}`, async () => {
+    const share = {
+      ownerId: "owner-1", ownerDisplayName: "Owner", listName: "List", questionIds: [], shareCode: "code-1",
+      status: "active", isLinkEnabled: true, recipientCap: 25, acceptedRecipientCount: 0,
+    };
+    const preview = (db) => previewQuestionListShare({
+      db, user: { uid: "recipient-1", isAnonymous: false }, data: { shareCode: "code-1" },
+    });
+
+    assert.equal((await preview(createFakeDb({ "questionListShares/share-1": share }))).shareId, "share-1");
+
+    const db = createFakeDb({ "questionListShares/share-1": share, [path]: { blockedAt: "before" } });
+    await assert.rejects(() => preview(db), {
+      code: "failed-precondition", message: "This share link is not accepting recipients.",
+    });
+  });
+}
+
+for (const [who, path] of [
+  ["the reader blocked the owner", "users/recipient-1/blockedUsers/owner-1"],
+  ["the owner blocked the reader", "users/owner-1/blockedUsers/recipient-1"],
+]) {
   test(`a share cannot be accepted when ${who}, and the answer does not say why`, async () => {
     const share = {
       ownerId: "owner-1", ownerDisplayName: "Owner", listName: "List", questionIds: [], shareCode: "code-1",

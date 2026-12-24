@@ -88,6 +88,17 @@ async function previewQuestionListShare({ db, user, data }) {
     throw new HttpsError("failed-precondition", "This share link is not accepting recipients.");
   }
 
+  // The same answer as for a closed link, so a blocked reader cannot tell blocking from
+  // ordinary unavailability. An accepted recipient keeps the access they already have.
+  if (!isAccepted && user?.uid) {
+    const blocks = await Promise.all(
+      blockRefsBetween(db, user.uid, share.ownerId).map((ref) => ref.get())
+    );
+    if (blocks.some((block) => block.exists)) {
+      throw new HttpsError("failed-precondition", "This share link is not accepting recipients.");
+    }
+  }
+
   const questionPreviewResult = await questionPreviewsForListShare(
     db,
     share.questionIds,
@@ -607,4 +618,7 @@ module.exports = {
   revokeQuestionListShare,
   revokeSharesForSourceList,
   sendQuestionListShareReply,
+  currentShareOwnerDisplayName,
+  shareIsClaimable,
+  shareSnapshotForCode,
 };

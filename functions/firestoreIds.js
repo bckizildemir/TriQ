@@ -16,11 +16,11 @@ function isDocId(value) {
 }
 
 function requiredDocId(value, field) {
-  const id = typeof value === "string" ? value.trim() : "";
-  if (!isDocId(id)) {
+  // Surrounding spaces would otherwise name a different document after trim, so refuse them.
+  if (typeof value !== "string" || value !== value.trim() || !isDocId(value)) {
     throw new HttpsError("invalid-argument", `${field} is not a valid id.`);
   }
-  return id;
+  return value;
 }
 
 module.exports = {

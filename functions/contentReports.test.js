@@ -8,6 +8,10 @@ const now = () => "now";
 const code = (expected) => (error) => error.code === expected;
 
 const seed = () => ({
+  "users/reader": { username: "Reader", isAnonymous: false },
+  "users/guest": { username: "Guest", isAnonymous: true },
+  "users/preview-reader": { username: "Preview", isAnonymous: false },
+  "users/author": { username: "Rude name", isAnonymous: false },
   "questions/q1": {
     source: "userCreated",
     moderationStatus: "approved",
@@ -17,7 +21,10 @@ const seed = () => ({
   },
   "questions/hidden": { source: "userCreated", moderationStatus: "pending", createdBy: "author" },
   "questions/seeded": { source: "seeded", createdBy: "admin", text: "Three fruits?" },
-  "questionListShares/s1": { ownerId: "author", listName: "Rude list", ownerDisplayName: "Rude name", status: "active" },
+  "questionListShares/s1": {
+    ownerId: "author", listName: "Rude list", ownerDisplayName: "Rude name",
+    status: "active", isLinkEnabled: true, shareCode: "code-1",
+  },
   "questionListShares/s1/recipients/reader": { recipientId: "reader", status: "accepted" },
 });
 
@@ -51,6 +58,24 @@ test("a guest can report too, and the same report twice stays one", async () => 
   assert.equal(reports[0].contentOwnerId, null);
 });
 
+test("changed content can be reported again", async () => {
+  const documents = seed();
+  const db = createFakeDb(documents);
+  const send = () => submitContentReport({
+    db, user: reader, data: { kind: "question", questionId: "q1", reason: "hate" }, createServerTimestamp: now,
+  });
+
+  await send();
+  db.documentsIn("contentReports")[0].status = "dismissed";
+  documents["questions/q1"].text = "A worse question?";
+  await send();
+
+  const reports = db.documentsIn("contentReports");
+  assert.equal(reports.length, 2);
+  assert.equal(reports.some((report) => report.reportedText === "A worse question?" && report.status === "open"), true);
+  assert.equal(reports.some((report) => report.reportedText === "A rude question?" && report.status === "dismissed"), true);
+});
+
 test("a second report does not reopen one that was handled", async () => {
   const db = createFakeDb(seed());
   const send = (reason) => submitContentReport({
@@ -62,6 +87,24 @@ test("a second report does not reopen one that was handled", async () => {
   await send("hate");
 
   assert.equal(db.documentsIn("contentReports")[0].status, "dismissed");
+});
+
+test("a share report stores the owner name that the preview shows", async () => {
+  const db = createFakeDb({
+    ...seed(),
+    "users/author": { username: "Current" },
+    "questionListShares/s1": {
+      ownerId: "author", listName: "Rude list", ownerDisplayName: "Old",
+      status: "active", isLinkEnabled: true, shareCode: "code-1",
+    },
+  });
+
+  await submitContentReport({
+    db, user: reader, data: { kind: "share", shareId: "s1", reason: "spam" }, createServerTimestamp: now,
+  });
+
+  const [report] = db.documentsIn("contentReports");
+  assert.equal(report.reportedText, "Current: Rude list");
 });
 
 test("a recipient reports a shared list, a stranger cannot", async () => {
@@ -77,6 +120,73 @@ test("a recipient reports a shared list, a stranger cannot", async () => {
   const [report] = db.documentsIn("contentReports");
   assert.equal(report.reportedText, "Rude name: Rude list");
   assert.equal(report.contentOwnerId, "author");
+});
+
+test("a guest reports and blocks a shared list from its preview with the share code", async () => {
+  const db = createFakeDb(seed());
+  const guest = { uid: "guest", isAnonymous: true };
+
+  await submitContentReport({
+    db, user: guest, data: { kind: "share", shareCode: "code-1", reason: "spam" }, createServerTimestamp: now,
+  });
+  await blockUser({ db, user: guest, data: { shareCode: "code-1" }, createServerTimestamp: now });
+
+  const [report] = db.documentsIn("contentReports");
+  assert.equal(report.shareId, "s1");
+  assert.equal(report.contentOwnerId, "author");
+  assert.deepEqual(db.getDocument("users/guest/blockedUsers/author"), { blockedAt: "now" });
+});
+
+test("a signed-in reader reports and blocks a shared list from its preview with the share code", async () => {
+  const db = createFakeDb(seed());
+  const previewReader = { uid: "preview-reader", isAnonymous: false };
+
+  await submitContentReport({
+    db, user: previewReader, data: { kind: "share", shareCode: "code-1", reason: "hate" }, createServerTimestamp: now,
+  });
+  await blockUser({ db, user: previewReader, data: { shareCode: "code-1" }, createServerTimestamp: now });
+
+  const [report] = db.documentsIn("contentReports");
+  assert.equal(report.shareId, "s1");
+  assert.deepEqual(db.getDocument("users/preview-reader/blockedUsers/author"), { blockedAt: "now" });
+});
+
+test("a report that finishes after its reporter was deleted does not stay", async () => {
+  const db = createFakeDb({ ...seed(), "users/reader": { username: "Reader", isAnonymous: false } });
+  const realRun = db.runTransaction.bind(db);
+  db.runTransaction = async (work) => {
+    db.deleteDocument("users/reader");
+    return realRun(work);
+  };
+
+  await assert.rejects(
+    () => submitContentReport({
+      db, user: reader, data: { kind: "question", questionId: "q1", reason: "hate" }, createServerTimestamp: now,
+    })
+  );
+  assert.equal(db.documentsIn("contentReports").length, 0);
+});
+
+test("an id with spaces around it is refused, never trimmed", async () => {
+  const documents = seed();
+  documents["questions/ q1 "] = {
+    source: "userCreated", moderationStatus: "approved", createdBy: "other", text: "Padded id question?",
+  };
+  const db = createFakeDb(documents);
+
+  await assert.rejects(
+    () => submitContentReport({
+      db, user: reader, data: { kind: "question", questionId: " q1 ", reason: "hate" }, createServerTimestamp: now,
+    }),
+    code("invalid-argument")
+  );
+  await assert.rejects(
+    () => blockUser({ db, user: reader, data: { questionId: " q1 " }, createServerTimestamp: now }),
+    code("invalid-argument")
+  );
+  assert.equal(db.documentsIn("contentReports").length, 0);
+  assert.equal(db.getDocument("users/reader/blockedUsers/author"), undefined);
+  assert.equal(db.getDocument("users/reader/blockedUsers/other"), undefined);
 });
 
 test("a report needs a login, a known reason and content the caller can see", async () => {
@@ -125,8 +235,33 @@ function createFakeDb(initial) {
     collection: (name) => collection(`${path}/${name}`),
     get: async () => snapshot(path),
   });
-  const collection = (path) => ({ doc: (id) => reference(`${path}/${id}`) });
-  const snapshot = (path) => ({ exists: documents.has(path), id: path.split("/").pop(), data: () => documents.get(path) });
+  const collection = (path) => query(path, []);
+  const query = (path, filters, queryLimit) => ({
+    doc: (id) => reference(`${path}/${id}`),
+    where: (field, op, value) => query(path, [...filters, { field, op, value }], queryLimit),
+    limit: (limitValue) => query(path, filters, limitValue),
+    get: async () => {
+      let docs = [...documents.entries()]
+        .filter(([key]) => key.startsWith(`${path}/`) && !key.slice(path.length + 1).includes("/"))
+        .filter(([, data]) => filters.every((filter) => filter.op === "==" && data?.[filter.field] === filter.value))
+        .map(([key, data]) => ({
+          id: key.split("/").pop(),
+          exists: true,
+          data: () => data,
+          ref: reference(key),
+        }));
+      if (queryLimit !== undefined) {
+        docs = docs.slice(0, queryLimit);
+      }
+      return { docs, size: docs.length };
+    },
+  });
+  const snapshot = (path) => ({
+    exists: documents.has(path),
+    id: path.split("/").pop(),
+    data: () => documents.get(path),
+    ref: reference(path),
+  });
   return {
     collection,
     runTransaction: (work) => work({
@@ -134,6 +269,7 @@ function createFakeDb(initial) {
       set: (ref, value) => documents.set(ref.path, value),
     }),
     getDocument: (path) => documents.get(path),
+    deleteDocument: (path) => documents.delete(path),
     documentsIn: (path) => [...documents]
       .filter(([key]) => key.startsWith(`${path}/`) && !key.slice(path.length + 1).includes("/"))
       .map(([, value]) => value),

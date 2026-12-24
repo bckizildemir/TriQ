@@ -366,7 +366,7 @@ exports.deleteQuestionList = onCall({ region: REGION }, async (request) => {
   await revokeSharesForSourceList({
     db,
     ownerId: request.auth.uid,
-    // The same trimmed id deleteQuestionList used, or a padded id would leave the shares live.
+    // The same id deleteQuestionList used. A padded id is refused on both calls.
     sourceListId: requiredDocId(request.data?.listId, "listId"),
     createServerTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
   });
