@@ -489,11 +489,11 @@ function shareIsClaimable(share) {
 // Preview, and a report or block that uses the share code, share this check. An accepted
 // recipient keeps access after the link is disabled or a block is written. Everyone else
 // gets the closed-link error for a disabled link and for a block, so the two look the same.
-async function assertSharePreviewOpen({ db, user, shareSnapshot }) {
+async function assertSharePreviewOpen({ db, user, shareSnapshot, get = (ref) => ref.get() }) {
   const share = shareSnapshot.data() || {};
   let isAccepted = false;
   if (user?.uid) {
-    const recipientSnapshot = await shareSnapshot.ref.collection("recipients").doc(user.uid).get();
+    const recipientSnapshot = await get(shareSnapshot.ref.collection("recipients").doc(user.uid));
     // A revoked share withdraws access even when the recipient document has not caught up:
     // revokeShareRef updates the share before batching recipient statuses, so the two can
     // disagree if that batch fails.
@@ -514,7 +514,7 @@ async function assertSharePreviewOpen({ db, user, shareSnapshot }) {
   // ordinary unavailability. An accepted recipient keeps the access they already have.
   if (!isAccepted && user?.uid) {
     const blocks = await Promise.all(
-      blockRefsBetween(db, user.uid, share.ownerId).map((ref) => ref.get())
+      blockRefsBetween(db, user.uid, share.ownerId).map((ref) => get(ref))
     );
     if (blocks.some((block) => block.exists)) {
       throw new HttpsError("failed-precondition", "This share link is not accepting recipients.");

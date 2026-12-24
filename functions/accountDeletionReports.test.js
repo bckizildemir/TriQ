@@ -39,11 +39,22 @@ test("deleting a question also deletes the reports about it, including answers",
   assert.equal(db.getDocument("contentReports/other-question").reportedText, "Keep me");
 });
 
-test("a retry finds reports left after the question was already deleted", async () => {
+test("deleting one account leaves another author's answer reports, even when that question is already gone", async () => {
   const db = createFakeDb({
-    "users/author": { username: "Author" },
-    "contentReports/answer-report": {
-      kind: "answer", questionId: "q1", shareId: null, reportedText: "rude answer",
+    "users/alice": { username: "Alice" },
+    "users/bob": { username: "Bob" },
+    "questions/live": {
+      source: "userCreated",
+      moderationStatus: "approved",
+      createdBy: "bob",
+      text: "Bob still here?",
+    },
+    "contentReports/gone-answer": {
+      kind: "answer", questionId: "gone", shareId: null, reportedText: "gone answer",
+      contentOwnerId: null, reporterId: "reader", status: "open",
+    },
+    "contentReports/live-answer": {
+      kind: "answer", questionId: "live", shareId: null, reportedText: "live answer",
       contentOwnerId: null, reporterId: "reader", status: "open",
     },
   });
@@ -52,10 +63,63 @@ test("a retry finds reports left after the question was already deleted", async 
     db,
     bucket: fakeBucket(),
     auth: { deleteUser: async () => {} },
+    uid: "alice",
+  });
+
+  assert.equal(db.getDocument("contentReports/gone-answer").reportedText, "gone answer");
+  assert.equal(db.getDocument("contentReports/live-answer").reportedText, "live answer");
+});
+
+test("a retry finishes leftover answer reports after the author's question was already deleted", async () => {
+  const db = createFakeDb({
+    "users/author": { username: "Author" },
+    "questions/q1": {
+      source: "userCreated",
+      moderationStatus: "approved",
+      createdBy: "author",
+      text: "A rude question?",
+    },
+    "contentReports/answer-report": {
+      kind: "answer", questionId: "q1", shareId: null, reportedText: "rude answer",
+      contentOwnerId: null, reporterId: "reader", status: "open",
+    },
+  });
+  const realDelete = db.recursiveDelete.bind(db);
+  let crashed = false;
+  db.recursiveDelete = async (ref) => {
+    await realDelete(ref);
+    if (!crashed && ref.path === "questions/q1") {
+      crashed = true;
+      db.setDocument("contentReports/late-answer", {
+        kind: "answer", questionId: "q1", shareId: null, reportedText: "late answer",
+        contentOwnerId: null, reporterId: "reader", status: "open",
+      });
+      throw new Error("crash after question delete");
+    }
+  };
+
+  await assert.rejects(
+    () => deleteOwnAccountData({
+      db,
+      bucket: fakeBucket(),
+      auth: { deleteUser: async () => {} },
+      uid: "author",
+    }),
+    /crash after question delete/
+  );
+  assert.equal(db.getDocument("questions/q1"), undefined);
+  assert.equal(db.getDocument("contentReports/late-answer").status, "open");
+
+  db.recursiveDelete = realDelete;
+  await deleteOwnAccountData({
+    db,
+    bucket: fakeBucket(),
+    auth: { deleteUser: async () => {} },
     uid: "author",
   });
 
   assert.equal(db.getDocument("contentReports/answer-report"), undefined);
+  assert.equal(db.getDocument("contentReports/late-answer"), undefined);
 });
 
 test("a report that lands while the user document is deleted is swept", async () => {
@@ -219,6 +283,12 @@ function createFakeDb(initialDocuments) {
       },
       collection(name) {
         return createQuery(`${path}/${name}`, []);
+      },
+      async set(data) {
+        documents.set(path, structuredClone(data));
+      },
+      async delete() {
+        documents.delete(path);
       },
     };
   }

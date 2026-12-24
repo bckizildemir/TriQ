@@ -77,6 +77,42 @@ test("changing only a translation can be reported again", async () => {
   assert.equal(reports.some((report) => report.status === "dismissed"), true);
 });
 
+test("moving text across the translation boundary can be reported again", async () => {
+  const documents = seed();
+  documents["questions/q1"].text = "Question";
+  documents["questions/q1"].localizedTexts = { tr: "Old\ntr: New" };
+  const db = createFakeDb(documents);
+  const send = () => submitContentReport({
+    db, user: reader, data: { kind: "question", questionId: "q1", reason: "hate" }, createServerTimestamp: now,
+  });
+
+  await send();
+  db.documentsIn("contentReports")[0].status = "dismissed";
+  documents["questions/q1"].text = "Question\ntr: Old";
+  documents["questions/q1"].localizedTexts = { tr: "New" };
+  await send();
+
+  const reports = db.documentsIn("contentReports");
+  assert.equal(reports.length, 2);
+  assert.equal(reports.some((report) => report.status === "open"), true);
+  assert.equal(reports.some((report) => report.status === "dismissed"), true);
+});
+
+test("a long original still leaves the translation in the stored report", async () => {
+  const documents = seed();
+  documents["questions/q1"].text = "A".repeat(1000);
+  documents["questions/q1"].localizedTexts = { tr: "Yeni soru" };
+  const db = createFakeDb(documents);
+
+  await submitContentReport({
+    db, user: reader, data: { kind: "question", questionId: "q1", reason: "hate" }, createServerTimestamp: now,
+  });
+
+  const [report] = db.documentsIn("contentReports");
+  assert.equal(String(report.reportedText).includes("Yeni soru"), true);
+  assert.equal(report.reportedText.length <= 1000, true);
+});
+
 test("changing only a translation can be reported again when the main text is already 1000 characters", async () => {
   const documents = seed();
   documents["questions/q1"].text = "A".repeat(1000);
@@ -208,6 +244,46 @@ test("a blocked reader reporting or blocking from a live preview gets the closed
   assert.equal(db.documentsIn("contentReports").length, 0);
 });
 
+test("a share-code report fails when the link closes or a block lands before the write", async () => {
+  const previewReader = { uid: "preview-reader", isAnonymous: false };
+  const closed = (error) => error.code === "failed-precondition"
+    && error.message === "This share link is not accepting recipients.";
+
+  const closedDb = createFakeDb(seed());
+  const closeDuringWrite = closedDb.runTransaction.bind(closedDb);
+  closedDb.runTransaction = async (work) => {
+    closedDb.afterNextBlockRead(() => {
+      closedDb.getDocument("questionListShares/s1").isLinkEnabled = false;
+    });
+    return closeDuringWrite(work);
+  };
+  await assert.rejects(
+    () => submitContentReport({
+      db: closedDb, user: previewReader, data: { kind: "share", shareCode: "code-1", reason: "hate" },
+      createServerTimestamp: now,
+    }),
+    closed
+  );
+  assert.equal(closedDb.documentsIn("contentReports").length, 0);
+
+  const blockedDb = createFakeDb(seed());
+  const blockDuringWrite = blockedDb.runTransaction.bind(blockedDb);
+  blockedDb.runTransaction = async (work) => {
+    blockedDb.afterNextBlockRead(() => {
+      blockedDb.writeDocument("users/author/blockedUsers/preview-reader", { blockedAt: "during" });
+    });
+    return blockDuringWrite(work);
+  };
+  await assert.rejects(
+    () => submitContentReport({
+      db: blockedDb, user: previewReader, data: { kind: "share", shareCode: "code-1", reason: "hate" },
+      createServerTimestamp: now,
+    }),
+    closed
+  );
+  assert.equal(blockedDb.documentsIn("contentReports").length, 0);
+});
+
 test("a guest reports and blocks a shared list from its preview with the share code", async () => {
   const db = createFakeDb(seed());
   const guest = { uid: "guest", isAnonymous: true };
@@ -332,11 +408,23 @@ test("nobody blocks themselves, the app's own questions, or a stranger's share",
 
 function createFakeDb(initial) {
   const documents = new Map(Object.entries(initial));
+  let afterBlockRead = null;
+  const maybeAfterBlockRead = (path) => {
+    if (afterBlockRead && path.includes("/blockedUsers/")) {
+      const hook = afterBlockRead;
+      afterBlockRead = null;
+      hook();
+    }
+  };
   const reference = (path) => ({
     path,
     id: path.split("/").pop(),
     collection: (name) => collection(`${path}/${name}`),
-    get: async () => snapshot(path),
+    get: async () => {
+      const result = snapshot(path);
+      maybeAfterBlockRead(path);
+      return result;
+    },
   });
   const collection = (path) => query(path, []);
   const query = (path, filters, queryLimit) => ({
@@ -367,11 +455,37 @@ function createFakeDb(initial) {
   });
   return {
     collection,
-    runTransaction: (work) => work({
-      get: async (ref) => snapshot(ref.path),
-      set: (ref, value) => documents.set(ref.path, value),
-    }),
+    runTransaction: async (work) => {
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        const reads = new Map();
+        const writes = [];
+        const result = await work({
+          get: async (ref) => {
+            const snap = snapshot(ref.path);
+            reads.set(ref.path, JSON.stringify(documents.get(ref.path) ?? null));
+            maybeAfterBlockRead(ref.path);
+            return snap;
+          },
+          set: (ref, value) => writes.push({ path: ref.path, value }),
+        });
+        const conflicted = [...reads.entries()].some(([path, before]) =>
+          JSON.stringify(documents.get(path) ?? null) !== before
+        );
+        if (conflicted) {
+          continue;
+        }
+        for (const write of writes) {
+          documents.set(write.path, write.value);
+        }
+        return result;
+      }
+      throw new Error("transaction retries exhausted");
+    },
+    afterNextBlockRead: (hook) => {
+      afterBlockRead = hook;
+    },
     getDocument: (path) => documents.get(path),
+    writeDocument: (path, data) => documents.set(path, data),
     deleteDocument: (path) => documents.delete(path),
     documentsIn: (path) => [...documents]
       .filter(([key]) => key.startsWith(`${path}/`) && !key.slice(path.length + 1).includes("/"))

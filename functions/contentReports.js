@@ -75,10 +75,10 @@ async function reportedContent(db, uid, data) {
   switch (data?.kind) {
   case "question": {
     const { questionId, question } = await visibleQuestion(db, data);
-    const hashText = questionReportedText(question);
+    const hashText = questionHashText(question);
     return {
       kind: "question", questionId, shareId: null,
-      reportedText: textOf(hashText), contentOwnerId: authorOf(question), hashText,
+      reportedText: questionReportedText(question), contentOwnerId: authorOf(question), hashText,
     };
   }
   case "answer": {
@@ -163,7 +163,7 @@ async function visibleShare(db, uid, data) {
 
 async function visibleShareInTransaction(transaction, db, uid, data) {
   if (data?.shareCode !== undefined && data?.shareId === undefined) {
-    return shareFromPreview(db, uid, data.shareCode);
+    return shareFromPreviewInTransaction(transaction, db, uid, data.shareCode);
   }
   const shareId = requiredDocId(data?.shareId, "shareId");
   const shareRef = db.collection("questionListShares").doc(shareId);
@@ -183,6 +183,23 @@ async function shareFromPreview(db, uid, rawShareCode) {
   return { ...share, id: shareSnapshot.id };
 }
 
+async function shareFromPreviewInTransaction(transaction, db, uid, rawShareCode) {
+  const shareCode = requiredDocId(rawShareCode, "shareCode");
+  const found = await shareSnapshotForCode(db, shareCode);
+  const shareRef = db.collection("questionListShares").doc(found.id);
+  const shareSnapshot = await transaction.get(shareRef);
+  if (!shareSnapshot.exists || shareSnapshot.data()?.shareCode !== shareCode) {
+    throw new HttpsError("not-found", "Share link not found.");
+  }
+  const { share } = await assertSharePreviewOpen({
+    db,
+    user: { uid },
+    shareSnapshot,
+    get: (ref) => transaction.get(ref),
+  });
+  return { ...share, id: shareSnapshot.id };
+}
+
 // A seeded question belongs to the app, also when createdBy holds the admin who added it.
 function authorOf(question) {
   return question.source === "userCreated" && typeof question.createdBy === "string" ? question.createdBy : null;
@@ -192,23 +209,52 @@ function textOf(value) {
   return typeof value === "string" ? value.slice(0, 1000) : "";
 }
 
+function localizedQuestionTexts(question) {
+  return question.localizedTexts && typeof question.localizedTexts === "object"
+    && !Array.isArray(question.localizedTexts)
+    ? question.localizedTexts
+    : {};
+}
+
+function questionLanguagePairs(question) {
+  const localized = localizedQuestionTexts(question);
+  return Object.keys(localized).sort()
+    .filter((language) => typeof localized[language] === "string" && localized[language].length > 0)
+    .map((language) => [language, localized[language]]);
+}
+
+// Hash the original text and each language on its own, so moving a field boundary cannot
+// reuse a dismissed report.
+function questionHashText(question) {
+  const text = typeof question.text === "string" ? question.text : "";
+  return JSON.stringify([text, ...questionLanguagePairs(question)]);
+}
+
 // Store every language the question holds, so a change to any of them can be reported again.
-// The caller sends no language: the server copies the trusted fields.
+// The caller sends no language: the server copies the trusted fields. Each language keeps a
+// share of the 1000-character store, so a long original cannot hide the translations.
 function questionReportedText(question) {
   const parts = [];
   if (typeof question.text === "string" && question.text.length > 0) {
     parts.push(question.text);
   }
-  const localized = question.localizedTexts && typeof question.localizedTexts === "object"
-    && !Array.isArray(question.localizedTexts)
-    ? question.localizedTexts
-    : {};
-  for (const language of Object.keys(localized).sort()) {
-    if (typeof localized[language] === "string" && localized[language].length > 0) {
-      parts.push(`${language}: ${localized[language]}`);
-    }
+  for (const [language, text] of questionLanguagePairs(question)) {
+    parts.push(`${language}: ${text}`);
   }
-  return parts.join("\n");
+  if (parts.length === 0) {
+    return "";
+  }
+  const separators = parts.length - 1;
+  const available = Math.max(parts.length, 1000 - separators);
+  const base = Math.floor(available / parts.length);
+  let extra = available % parts.length;
+  return parts.map((part) => {
+    const room = base + (extra > 0 ? 1 : 0);
+    if (extra > 0) {
+      extra -= 1;
+    }
+    return part.slice(0, room);
+  }).join("\n");
 }
 
 // One caller and one version of the content always give the same id, so repeating a report of

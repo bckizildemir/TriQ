@@ -145,52 +145,49 @@ async function deleteOwnQuestions({ db, bucket, uid }) {
     .where("source", "==", "userCreated")
     .get();
 
-  for (const questionSnapshot of snapshot.docs) {
-    const questionRef = questionSnapshot.ref;
-    // Lists and shares first: once the question is gone these queries cannot find it again on
-    // a retry.
-    await removeQuestionFromLists(db, questionRef.id);
-    await removeQuestionFromShares(db, questionRef.id, uid);
-    const answers = await questionRef.collection("userAnswers").get();
-    for (const answer of answers.docs) {
-      await deleteFilesWithPrefix(bucket, `answers/${answer.id}/${questionRef.id}/`);
-    }
-
-    // Deleting a document does not delete its subcollections; recursiveDelete does.
-    await db.recursiveDelete(questionRef);
-    // Sweep after the question is gone, so a report that landed during the delete is included.
-    await deleteQueryResults(
-      db,
-      db.collection("contentReports").where("questionId", "==", questionRef.id)
-    );
+  const pendingRef = db.collection("users").doc(uid).collection("accountDeletion").doc("pendingQuestions");
+  const pendingSnapshot = await pendingRef.get();
+  const pendingIds = Array.isArray(pendingSnapshot.data()?.questionIds)
+    ? pendingSnapshot.data().questionIds.filter((id) => typeof id === "string" && id.length > 0)
+    : [];
+  const questionIds = [...new Set([...pendingIds, ...snapshot.docs.map((document) => document.id)])];
+  if (questionIds.length > 0) {
+    await pendingRef.set({ questionIds });
   }
 
-  // A retry after the question was already deleted still finds leftover answer reports.
-  await deleteReportsForMissingQuestions(db, uid);
+  for (const questionId of questionIds) {
+    const questionRef = db.collection("questions").doc(questionId);
+    await deleteReportsForQuestion(db, questionId);
+    const questionSnapshot = await questionRef.get();
+    if (questionSnapshot.exists && questionSnapshot.data()?.createdBy === uid) {
+      // Lists and shares first: once the question is gone these queries cannot find it again on
+      // a retry.
+      await removeQuestionFromLists(db, questionId);
+      await removeQuestionFromShares(db, questionId, uid);
+      const answers = await questionRef.collection("userAnswers").get();
+      for (const answer of answers.docs) {
+        await deleteFilesWithPrefix(bucket, `answers/${answer.id}/${questionId}/`);
+      }
+
+      // Deleting a document does not delete its subcollections; recursiveDelete does.
+      await db.recursiveDelete(questionRef);
+    }
+    // Sweep after the question is gone, so a report that landed during the delete is included.
+    await deleteReportsForQuestion(db, questionId);
+  }
+
+  if (questionIds.length > 0) {
+    await pendingRef.delete();
+  }
 
   return snapshot.size;
 }
 
-async function deleteReportsForMissingQuestions(db, uid) {
-  const snapshot = await db.collection("contentReports").get();
-  const missing = [];
-  for (const report of snapshot.docs) {
-    const data = report.data() || {};
-    const questionId = data.questionId;
-    if (typeof questionId !== "string" || questionId.length === 0) {
-      continue;
-    }
-    if (data.contentOwnerId !== uid && data.contentOwnerId !== null) {
-      continue;
-    }
-    const question = await db.collection("questions").doc(questionId).get();
-    if (!question.exists) {
-      missing.push(report);
-    }
-  }
-  await commitInBatches(db, missing, (batch, document) => {
-    batch.delete(document.ref);
-  });
+async function deleteReportsForQuestion(db, questionId) {
+  await deleteQueryResults(
+    db,
+    db.collection("contentReports").where("questionId", "==", questionId)
+  );
 }
 
 async function removeQuestionFromLists(db, questionId) {
