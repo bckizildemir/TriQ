@@ -17,6 +17,9 @@ function fullAnswerStatsValue(fullStatsSnapshot, question) {
 
 function publishedAnswerStats(answerStats) {
   const published = {};
+  if (!answerStats || typeof answerStats !== "object") {
+    return published;
+  }
   for (const [slot, slotStats] of Object.entries(answerStats)) {
     const shared = Object.entries(slotStats)
       .filter(([, count]) => count >= MIN_PEOPLE_TO_PUBLISH_ANSWER);
@@ -27,4 +30,9 @@ function publishedAnswerStats(answerStats) {
   return published;
 }
 
-module.exports = { fullAnswerStatsRef, fullAnswerStatsValue, publishedAnswerStats };
+module.exports = {
+  MIN_PEOPLE_TO_PUBLISH_ANSWER,
+  fullAnswerStatsRef,
+  fullAnswerStatsValue,
+  publishedAnswerStats,
+};

@@ -11,6 +11,7 @@
     "serve": "firebase emulators:start --only functions",
     "deploy": "firebase deploy --only functions",
     "test:rules": "firebase emulators:exec --project demo-ttb-rules --only firestore,storage,auth \"node --test rules-emulator/securityRules.spec.js rules-emulator/accountDeletion.spec.js\"",
+    "test:backfill": "firebase emulators:exec --project demo-ttb-answer-stats-backfill --only firestore \"node --test rules-emulator/answerStatsBackfill.spec.js\"",
     "test:mutation": "stryker run"
   },
   "dependencies": {
