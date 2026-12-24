@@ -1,5 +1,5 @@
 const { HttpsError } = require("firebase-functions/v2/https");
-const { markAccountDeleted, unmarkAccountDeleted } = require("./deletedAccounts");
+const { isAccountDeleted, markAccountDeleted, unmarkAccountDeleted } = require("./deletedAccounts");
 const { USAGE_COLLECTION, dayKeyFor } = require("./aiUsageLimit");
 const { FieldPath, FieldValue, Timestamp } = require("firebase-admin/firestore");
 
@@ -30,6 +30,8 @@ async function deleteOwnAccountData({ db, bucket, auth, uid }) {
   }
 
   // First, so nothing the user's other devices still send can come back behind the deletion.
+  // A retry after a partial deletion already has a live marker; keep it if the profile read fails.
+  const deletionAlreadyStarted = await isAccountDeleted({ db, uid });
   await markAccountDeleted({ db, uid });
 
   const userRef = db.collection("users").doc(uid);
@@ -37,11 +39,14 @@ async function deleteOwnAccountData({ db, bucket, auth, uid }) {
   try {
     userSnapshot = await userRef.get();
   } catch (error) {
-    // Nothing is deleted yet. Leaving the marker would lock a still-live account for two hours.
-    try {
-      await unmarkAccountDeleted({ db, uid });
-    } catch {
-      // The original read failure is what the caller needs; a leftover marker still ends by itself.
+    // Nothing is deleted yet on a first attempt. Leaving the marker would lock a still-live
+    // account for two hours. A retry keeps the marker: earlier steps may already have deleted data.
+    if (!deletionAlreadyStarted) {
+      try {
+        await unmarkAccountDeleted({ db, uid });
+      } catch {
+        // The original read failure is what the caller needs; a leftover marker still ends by itself.
+      }
     }
     throw error;
   }

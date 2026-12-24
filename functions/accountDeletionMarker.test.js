@@ -42,3 +42,14 @@ test("a failed first profile read leaves a still-live account unblocked", async 
   assert.equal(await isAccountDeleted({ db, uid: "u1" }), false);
   assert.equal(db.documents.has("deletedAccounts/u1"), false);
 });
+
+test("a failed profile read on a deletion retry keeps the leftover-token block", async () => {
+  const db = dbWithFailingProfileRead();
+  db.documents.set("deletedAccounts/u1", { expiresAt: new Date(Date.now() + 60 * 60 * 1000) });
+
+  await assert.rejects(
+    () => deleteOwnAccountData({ db, bucket: {}, auth: {}, uid: "u1" }),
+    /profile read failed/
+  );
+  assert.equal(await isAccountDeleted({ db, uid: "u1" }), true);
+});
