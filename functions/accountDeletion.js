@@ -1,5 +1,5 @@
 const { HttpsError } = require("firebase-functions/v2/https");
-const { markAccountDeleted } = require("./deletedAccounts");
+const { markAccountDeleted, unmarkAccountDeleted } = require("./deletedAccounts");
 const { USAGE_COLLECTION, dayKeyFor } = require("./aiUsageLimit");
 const { FieldPath, FieldValue, Timestamp } = require("firebase-admin/firestore");
 
@@ -33,7 +33,18 @@ async function deleteOwnAccountData({ db, bucket, auth, uid }) {
   await markAccountDeleted({ db, uid });
 
   const userRef = db.collection("users").doc(uid);
-  const userSnapshot = await userRef.get();
+  let userSnapshot;
+  try {
+    userSnapshot = await userRef.get();
+  } catch (error) {
+    // Nothing is deleted yet. Leaving the marker would lock a still-live account for two hours.
+    try {
+      await unmarkAccountDeleted({ db, uid });
+    } catch {
+      // The original read failure is what the caller needs; a leftover marker still ends by itself.
+    }
+    throw error;
+  }
   const profileImageURL = stringOrNull(userSnapshot.data()?.profileImageURL);
 
   const counts = {
