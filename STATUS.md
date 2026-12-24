@@ -88,9 +88,14 @@ Previous focus, done 3/3: #151 (guest upgrade username) fixed in #161; #152 (old
 
 ## Last updated
 
-2026-12-20
+2026-12-24
 
 Last session:
+- 2026-12-24 (cloud thread): draft PR for #373 (Question Lists sheet: the empty middle of a list row
+  does not react to a tap). The row label now uses `.contentShape(.rect)`. Proved on the iPhone 12
+  simulator with the home-profile UI harness, then with
+  `TTBUITests/QuestionListSelectionSheetRowTapUITests`. verify-triq stayed blocked: staging Firebase
+  files are missing, and production was not used.
 - 2026-12-20 (cloud thread): one draft PR closes the three verification gaps. verify-triq refuses any target but
   the staging app (`triq-staging-20261217`, bundle `…ttb.staging`), so it is BLOCKED on main until the staging
   setup in #336 lands; the feature and change maps are rechecked at `8ebb9f8`; the guard job now runs the

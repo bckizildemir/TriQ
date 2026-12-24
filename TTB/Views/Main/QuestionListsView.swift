@@ -820,6 +820,7 @@ struct QuestionListSelectionSheet: View {
                                     Image(systemName: list.questionIds.contains(question.id) ? "checkmark.circle.fill" : "circle")
                                         .foregroundStyle(list.questionIds.contains(question.id) ? Color.green : Color.secondary)
                                 }
+                                .contentShape(.rect)
                             }
                             .buttonStyle(.plain)
                         }
