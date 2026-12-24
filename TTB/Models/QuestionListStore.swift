@@ -53,6 +53,7 @@ class QuestionListStore: ObservableObject {
     ] = [:]
     private var membershipOverlays: [String: [String: Bool]] = [:]
     private var locallyUpsertedListIDs: Set<String> = []
+    private var lastAuthoritativeSnapshot: [QuestionList]?
 #if DEBUG
     private var remoteMutationQueuedContinuations: [
         String: [CheckedContinuation<Void, Never>]
@@ -310,13 +311,7 @@ class QuestionListStore: ObservableObject {
             }
             let mutation = beginMutation(for: list.id)
             updateLocalList(list.id) { localList in
-                if isIncluded {
-                    if !localList.questionIds.contains(questionId) {
-                        localList.questionIds.append(questionId)
-                    }
-                } else {
-                    localList.questionIds.removeAll { $0 == questionId }
-                }
+                applyMembership(questionId, isIncluded: isIncluded, on: &localList)
                 localList.updatedAt = Date()
             }
             membershipOverlays[list.id, default: [:]][questionId] = isIncluded
@@ -333,6 +328,9 @@ class QuestionListStore: ObservableObject {
                     membershipOverlays[list.id] = nil
                 }
                 restore(previousList, for: mutation)
+                if authoritativeSnapshotRevision != mutation.authoritativeSnapshotRevision {
+                    publishListsFromLastSnapshot()
+                }
                 publish(error: error, for: mutation)
                 throw error
             }
@@ -365,6 +363,7 @@ class QuestionListStore: ObservableObject {
         mutationVersions.removeAll()
         membershipOverlays.removeAll()
         locallyUpsertedListIDs.removeAll()
+        lastAuthoritativeSnapshot = nil
         lists = []
         creationTasks.values.forEach { $0.cancel() }
         creationTasks.removeAll()
@@ -433,15 +432,19 @@ class QuestionListStore: ObservableObject {
         guard let overlay = membershipOverlays[list.id], !overlay.isEmpty else { return list }
         var merged = list
         for (questionID, isIncluded) in overlay {
-            if isIncluded {
-                if !merged.questionIds.contains(questionID) {
-                    merged.questionIds.append(questionID)
-                }
-            } else {
-                merged.questionIds.removeAll { $0 == questionID }
-            }
+            applyMembership(questionID, isIncluded: isIncluded, on: &merged)
         }
         return merged
+    }
+
+    private func applyMembership(_ questionID: String, isIncluded: Bool, on list: inout QuestionList) {
+        if isIncluded {
+            if !list.questionIds.contains(questionID) {
+                list.questionIds.append(questionID)
+            }
+        } else {
+            list.questionIds.removeAll { $0 == questionID }
+        }
     }
 
     private func clearSatisfiedMembershipOverlays(from snapshotList: QuestionList) {
@@ -462,6 +465,12 @@ class QuestionListStore: ObservableObject {
 
     private func applyAuthoritativeSnapshot(_ lists: [QuestionList]) {
         authoritativeSnapshotRevision &+= 1
+        lastAuthoritativeSnapshot = lists
+        publishListsFromLastSnapshot()
+    }
+
+    private func publishListsFromLastSnapshot() {
+        guard let lists = lastAuthoritativeSnapshot else { return }
         var merged: [QuestionList] = []
         var seen: Set<String> = []
 

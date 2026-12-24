@@ -173,6 +173,24 @@ struct QuestionListBackgroundCreateTests {
         #expect(failures.values.isEmpty)
     }
 
+    @Test func failedAddAfterACreateSnapshotLeavesTheNewListEmpty() async {
+        await service.failSetQuestion(for: "new-list")
+        await service.blockCreate(for: "user-1", returning: "new-list")
+        await service.blockSetQuestion(for: "new-list")
+        let task = store.startCreate(named: "Family", addingQuestionID: "q1")
+        await service.waitUntilCreateStarts(for: "user-1")
+        await service.resumeCreate(for: "user-1")
+        await service.waitUntilSetQuestionCallCount(1, for: "new-list")
+
+        store.applyListenerSnapshotForTesting([makeList(id: "new-list")])
+        await service.resumeSetQuestion(for: "new-list")
+        await task.value
+
+        #expect(store.lists.map(\.id) == ["new-list"])
+        #expect(store.lists.first?.questionIds == [])
+        #expect(failures.values == [.addQuestionFailed])
+    }
+
     @Test func newerSnapshotCanRemoveTheQuestionAfterTheAddIsEchoed() async {
         await service.blockCreate(for: "user-1", returning: "new-list")
         let task = store.startCreate(named: "Family", addingQuestionID: "q1")
