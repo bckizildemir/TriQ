@@ -31,8 +31,10 @@ async function submitContentReport({ db, user, data, createServerTimestamp }) {
     }
     await assertTargetStillVisible(transaction, db, uid, data);
     const now = createServerTimestamp();
+    const storedTarget = { ...target };
+    delete storedTarget.hashText;
     transaction.set(reportRef, {
-      ...target,
+      ...storedTarget,
       reason: data.reason,
       reporterId: uid,
       status: "open",
@@ -73,9 +75,10 @@ async function reportedContent(db, uid, data) {
   switch (data?.kind) {
   case "question": {
     const { questionId, question } = await visibleQuestion(db, data);
+    const hashText = questionReportedText(question);
     return {
       kind: "question", questionId, shareId: null,
-      reportedText: questionReportedText(question), contentOwnerId: authorOf(question),
+      reportedText: textOf(hashText), contentOwnerId: authorOf(question), hashText,
     };
   }
   case "answer": {
@@ -205,13 +208,13 @@ function questionReportedText(question) {
       parts.push(`${language}: ${localized[language]}`);
     }
   }
-  return textOf(parts.join("\n"));
+  return parts.join("\n");
 }
 
 // One caller and one version of the content always give the same id, so repeating a report of
 // the same text adds nothing. Changed text hashes differently and can be reported again.
 function reportId(uid, target) {
-  const digest = crypto.createHash("sha256").update(target.reportedText).digest("hex");
+  const digest = crypto.createHash("sha256").update(target.hashText ?? target.reportedText).digest("hex");
   const key = [uid, target.kind, target.questionId, target.shareId, digest];
   return crypto.createHash("sha256").update(JSON.stringify(key)).digest("hex");
 }

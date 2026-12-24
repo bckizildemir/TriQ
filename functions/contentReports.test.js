@@ -77,6 +77,26 @@ test("changing only a translation can be reported again", async () => {
   assert.equal(reports.some((report) => report.status === "dismissed"), true);
 });
 
+test("changing only a translation can be reported again when the main text is already 1000 characters", async () => {
+  const documents = seed();
+  documents["questions/q1"].text = "A".repeat(1000);
+  documents["questions/q1"].localizedTexts = { tr: "Önceki soru" };
+  const db = createFakeDb(documents);
+  const send = () => submitContentReport({
+    db, user: reader, data: { kind: "question", questionId: "q1", reason: "hate" }, createServerTimestamp: now,
+  });
+
+  await send();
+  db.documentsIn("contentReports")[0].status = "dismissed";
+  documents["questions/q1"].localizedTexts = { tr: "Yeni soru" };
+  await send();
+
+  const reports = db.documentsIn("contentReports");
+  assert.equal(reports.length, 2);
+  assert.equal(reports.some((report) => report.status === "open"), true);
+  assert.equal(reports.some((report) => report.status === "dismissed"), true);
+});
+
 test("changed content can be reported again", async () => {
   const documents = seed();
   const db = createFakeDb(documents);
