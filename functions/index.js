@@ -16,6 +16,7 @@ const {
   releaseUsername,
   resolveUsername,
 } = require("./usernameRegistry");
+const { usernameIdentityFromAuth } = require("./usernameIdentity");
 const {
   saveSuggestedAnswerImage,
   suggestAnswerImages,
@@ -544,16 +545,17 @@ exports.generateTrioQuestionSuggestions = aiCallable(AI_QUERY_GROUP, async (requ
 });
 
 exports.claimUsername = onCall({ region: REGION, enforceAppCheck: true }, async (request) => {
-  const signInProvider = request.auth?.token?.firebase?.sign_in_provider;
+  const identity = await usernameIdentityFromAuth({
+    uid: request.auth?.uid,
+    token: request.auth?.token,
+    getAuthUser: (uid) => admin.auth().getUser(uid),
+  });
   return claimUsername({
     db,
     user: { uid: request.auth?.uid },
     username: request.data?.username,
-    // The ID token's email is the one Auth has, so it wins over the client's copy (#262).
-    email: request.auth?.token?.email || request.data?.email || "",
-    isAnonymous: typeof request.data?.isAnonymous === "boolean"
-      ? request.data.isAnonymous
-      : signInProvider === "anonymous",
+    email: identity.email,
+    isAnonymous: identity.isAnonymous,
     createServerTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
     isReclaimableHolder: isAccountGoneOrAnonymous,
   });
@@ -585,13 +587,18 @@ exports.resolveUsername = onCall({ region: REGION, enforceAppCheck: true }, asyn
 });
 
 exports.releaseUsername = onCall({ region: REGION, enforceAppCheck: true }, async (request) => {
+  const identity = await usernameIdentityFromAuth({
+    uid: request.auth?.uid,
+    token: request.auth?.token,
+    getAuthUser: (uid) => admin.auth().getUser(uid),
+  });
   return releaseUsername({
     db,
     user: { uid: request.auth?.uid },
     username: request.data?.username,
     restoreUsername: request.data?.restoreUsername,
-    restoreEmail: request.data?.restoreEmail,
-    restoreIsAnonymous: request.data?.restoreIsAnonymous,
+    restoreEmail: identity.email,
+    restoreIsAnonymous: identity.isAnonymous,
     createServerTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
   });
 });

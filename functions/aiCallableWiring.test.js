@@ -105,7 +105,17 @@ test("username sign-in reads the current Auth email and claimUsername prefers th
   const source = readIndex().replace(/\s+/g, " ");
 
   assert.match(source, /getAuthEmail: async \(uid\) => \(await admin\.auth\(\)\.getUser\(uid\)\)\.email/);
-  assert.match(source, /email: request\.auth\?\.token\?\.email \|\| request\.data\?\.email \|\| ""/);
+  assert.match(source, /getAuthUser: \(uid\) => admin\.auth\(\)\.getUser\(uid\)/);
+});
+
+test("claimUsername and releaseUsername ignore email and guest flags sent by the app", () => {
+  const source = readIndex().replace(/\s+/g, " ");
+
+  assert.doesNotMatch(source, /request\.data\?\.email/);
+  assert.doesNotMatch(source, /request\.data\?\.isAnonymous/);
+  assert.doesNotMatch(source, /request\.data\?\.restoreEmail/);
+  assert.doesNotMatch(source, /request\.data\?\.restoreIsAnonymous/);
+  assert.match(source, /admin\.auth\(\)\.getUser/);
 });
 
 test("username and list-share write callables require App Check", () => {
