@@ -39,6 +39,67 @@ test("deleting a question also deletes the reports about it, including answers",
   assert.equal(db.getDocument("contentReports/other-question").reportedText, "Keep me");
 });
 
+test("a retry finds reports left after the question was already deleted", async () => {
+  const db = createFakeDb({
+    "users/author": { username: "Author" },
+    "contentReports/answer-report": {
+      kind: "answer", questionId: "q1", shareId: null, reportedText: "rude answer",
+      contentOwnerId: null, reporterId: "reader", status: "open",
+    },
+  });
+
+  await deleteOwnAccountData({
+    db,
+    bucket: fakeBucket(),
+    auth: { deleteUser: async () => {} },
+    uid: "author",
+  });
+
+  assert.equal(db.getDocument("contentReports/answer-report"), undefined);
+});
+
+test("a report that lands while the user document is deleted is swept", async () => {
+  const db = createFakeDb({ "users/author": { username: "Author" } });
+  const realDelete = db.recursiveDelete.bind(db);
+  db.recursiveDelete = async (ref) => {
+    if (ref.path === "users/author") {
+      db.setDocument("contentReports/late-report", {
+        kind: "question", questionId: "q1", shareId: null, reportedText: "A rude question?",
+        contentOwnerId: "author", reporterId: "reader", status: "open",
+      });
+    }
+    return realDelete(ref);
+  };
+
+  await deleteOwnAccountData({
+    db,
+    bucket: fakeBucket(),
+    auth: { deleteUser: async () => {} },
+    uid: "author",
+  });
+
+  assert.equal(db.getDocument("contentReports/late-report"), undefined);
+});
+
+test("a retry after the user document is gone still deletes leftover reports", async () => {
+  const db = createFakeDb({
+    "contentReports/late-report": {
+      kind: "question", questionId: "q1", shareId: null, reportedText: "A rude question?",
+      contentOwnerId: "author", reporterId: "reader", status: "open",
+    },
+  });
+
+  const result = await deleteOwnAccountData({
+    db,
+    bucket: fakeBucket(),
+    auth: { deleteUser: async () => {} },
+    uid: "author",
+  });
+
+  assert.equal(result.success, true);
+  assert.equal(db.getDocument("contentReports/late-report"), undefined);
+});
+
 function fakeBucket() {
   return {
     deleteFiles: async () => {},
@@ -102,6 +163,9 @@ function createFakeDb(initialDocuments) {
     getDocument(path) {
       const document = documents.get(path);
       return document === undefined ? undefined : structuredClone(document);
+    },
+    setDocument(path, data) {
+      documents.set(path, structuredClone(data));
     },
   };
 

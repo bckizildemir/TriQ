@@ -88,16 +88,7 @@ Previous focus, done 3/3: #151 (guest upgrade username) fixed in #161; #152 (old
 
 ## Last updated
 
-2026-12-24
-
-Last session:
-- 2026-12-24: on branch `report-fixes`, fixed review findings 2–7 of `301142a` (report and block a
-  shared list from its preview with the share code, including guests; question delete also removes
-  answer reports; a report does not commit after its reporter is gone; preview hides a block like a
-  closed link; changed text can be reported again; the report stores the preview owner name; padded
-  ids are refused). Finding 1 was left as a `blockUser` comment: an answer has no known author.
-  `cd functions && node --test`: 223 passed. Not pushed. Formal sync commits for question-list
-  sharing were not moved.
+2026-12-20
 
 Last session:
 - 2026-12-20 (cloud thread): one draft PR closes the three verification gaps. verify-triq refuses any target but

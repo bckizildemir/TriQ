@@ -15,8 +15,8 @@ const RECIPIENT_STATUSES = ["accepted", "left", "revoked"];
  *
  * Safe to run again: every step finds its work with a query or ignores a missing document or
  * file, and an Auth user that is already gone counts as deleted, so a retry after a partial
- * failure finishes the job. `users/<uid>` goes last of the Firestore data, so a failed run still
- * leaves the profile for the retry to read.
+ * failure finishes the job. Reports are swept after `users/<uid>` is gone, so a late report
+ * cannot outlive the account; a retry still finds leftover reports by uid.
  *
  * Other users' data is touched only where the owner allowed it: their answers, answer images and
  * favorites on the caller's own community questions go with those questions; the caller's
@@ -56,15 +56,16 @@ async function deleteOwnAccountData({ db, bucket, auth, uid }) {
     db.collection("usernames").where("uid", "==", uid)
   );
 
-  await deleteReports(db, uid);
   await deleteAiUsageCounter({ db, uid });
   await deleteFilesWithPrefix(bucket, `profiles/${uid}/`);
 
   for (const name of ["aiQueries", "aiUsage", "notificationDevices"]) {
     await db.recursiveDelete(userRef.collection(name));
   }
-  // Last: removes any other subcollection, then the user document itself.
+  // User document goes before the report sweep, so a report that committed while the
+  // profile still existed is removed too. A retry still finds leftover reports by uid.
   await db.recursiveDelete(userRef);
+  await deleteReports(db, uid);
 
   // The very last step: a failure anywhere above leaves the account, so the user can retry.
   const authUserDeleted = await deleteAuthUser(auth, uid);
@@ -155,16 +156,41 @@ async function deleteOwnQuestions({ db, bucket, uid }) {
       await deleteFilesWithPrefix(bucket, `answers/${answer.id}/${questionRef.id}/`);
     }
 
-    // Answer reports have no contentOwnerId, so they would survive the owner query below.
+    // Deleting a document does not delete its subcollections; recursiveDelete does.
+    await db.recursiveDelete(questionRef);
+    // Sweep after the question is gone, so a report that landed during the delete is included.
     await deleteQueryResults(
       db,
       db.collection("contentReports").where("questionId", "==", questionRef.id)
     );
-    // Deleting a document does not delete its subcollections; recursiveDelete does.
-    await db.recursiveDelete(questionRef);
   }
 
+  // A retry after the question was already deleted still finds leftover answer reports.
+  await deleteReportsForMissingQuestions(db, uid);
+
   return snapshot.size;
+}
+
+async function deleteReportsForMissingQuestions(db, uid) {
+  const snapshot = await db.collection("contentReports").get();
+  const missing = [];
+  for (const report of snapshot.docs) {
+    const data = report.data() || {};
+    const questionId = data.questionId;
+    if (typeof questionId !== "string" || questionId.length === 0) {
+      continue;
+    }
+    if (data.contentOwnerId !== uid && data.contentOwnerId !== null) {
+      continue;
+    }
+    const question = await db.collection("questions").doc(questionId).get();
+    if (!question.exists) {
+      missing.push(report);
+    }
+  }
+  await commitInBatches(db, missing, (batch, document) => {
+    batch.delete(document.ref);
+  });
 }
 
 async function removeQuestionFromLists(db, questionId) {

@@ -69,35 +69,7 @@ async function previewQuestionListShare({ db, user, data }) {
   // response; the stored copy is refreshed in acceptQuestionListShare, which needs a signed-in user.
   const ownerDisplayName = await currentShareOwnerDisplayName(db, share);
 
-  let isAccepted = false;
-  if (user?.uid) {
-    const recipientSnapshot = await shareSnapshot.ref.collection("recipients").doc(user.uid).get();
-    // A revoked share withdraws access even when the recipient document has not caught up:
-    // revokeShareRef updates the share before batching recipient statuses, so the two can
-    // disagree if that batch fails.
-    isAccepted = recipientSnapshot.exists
-      && recipientSnapshot.data()?.status === "accepted"
-      && share.status === "active";
-  }
-
-  // Disabling a link stops new claims; it does not withdraw access from recipients who
-  // already accepted, so an existing recipient re-opening the link is still routed to
-  // their shared list. Revocation is what withdraws access, and it flips accepted
-  // recipient documents to "revoked", so this cannot let a revoked recipient back in.
-  if (!isAccepted && !shareIsClaimable(share)) {
-    throw new HttpsError("failed-precondition", "This share link is not accepting recipients.");
-  }
-
-  // The same answer as for a closed link, so a blocked reader cannot tell blocking from
-  // ordinary unavailability. An accepted recipient keeps the access they already have.
-  if (!isAccepted && user?.uid) {
-    const blocks = await Promise.all(
-      blockRefsBetween(db, user.uid, share.ownerId).map((ref) => ref.get())
-    );
-    if (blocks.some((block) => block.exists)) {
-      throw new HttpsError("failed-precondition", "This share link is not accepting recipients.");
-    }
-  }
+  const { isAccepted } = await assertSharePreviewOpen({ db, user, shareSnapshot });
 
   const questionPreviewResult = await questionPreviewsForListShare(
     db,
@@ -514,6 +486,44 @@ function shareIsClaimable(share) {
   return share.status === "active" && share.isLinkEnabled === true;
 }
 
+// Preview, and a report or block that uses the share code, share this check. An accepted
+// recipient keeps access after the link is disabled or a block is written. Everyone else
+// gets the closed-link error for a disabled link and for a block, so the two look the same.
+async function assertSharePreviewOpen({ db, user, shareSnapshot }) {
+  const share = shareSnapshot.data() || {};
+  let isAccepted = false;
+  if (user?.uid) {
+    const recipientSnapshot = await shareSnapshot.ref.collection("recipients").doc(user.uid).get();
+    // A revoked share withdraws access even when the recipient document has not caught up:
+    // revokeShareRef updates the share before batching recipient statuses, so the two can
+    // disagree if that batch fails.
+    isAccepted = recipientSnapshot.exists
+      && recipientSnapshot.data()?.status === "accepted"
+      && share.status === "active";
+  }
+
+  // Disabling a link stops new claims; it does not withdraw access from recipients who
+  // already accepted, so an existing recipient re-opening the link is still routed to
+  // their shared list. Revocation is what withdraws access, and it flips accepted
+  // recipient documents to "revoked", so this cannot let a revoked recipient back in.
+  if (!isAccepted && !shareIsClaimable(share)) {
+    throw new HttpsError("failed-precondition", "This share link is not accepting recipients.");
+  }
+
+  // The same answer as for a closed link, so a blocked reader cannot tell blocking from
+  // ordinary unavailability. An accepted recipient keeps the access they already have.
+  if (!isAccepted && user?.uid) {
+    const blocks = await Promise.all(
+      blockRefsBetween(db, user.uid, share.ownerId).map((ref) => ref.get())
+    );
+    if (blocks.some((block) => block.exists)) {
+      throw new HttpsError("failed-precondition", "This share link is not accepting recipients.");
+    }
+  }
+
+  return { isAccepted, share };
+}
+
 function shareResponse(shareId, shareCode) {
   return {
     shareId,
@@ -618,6 +628,7 @@ module.exports = {
   revokeQuestionListShare,
   revokeSharesForSourceList,
   sendQuestionListShareReply,
+  assertSharePreviewOpen,
   currentShareOwnerDisplayName,
   shareIsClaimable,
   shareSnapshotForCode,

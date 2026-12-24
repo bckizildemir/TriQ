@@ -58,6 +58,25 @@ test("a guest can report too, and the same report twice stays one", async () => 
   assert.equal(reports[0].contentOwnerId, null);
 });
 
+test("changing only a translation can be reported again", async () => {
+  const documents = seed();
+  documents["questions/q1"].localizedTexts = { tr: "Önceki soru" };
+  const db = createFakeDb(documents);
+  const send = () => submitContentReport({
+    db, user: reader, data: { kind: "question", questionId: "q1", reason: "hate" }, createServerTimestamp: now,
+  });
+
+  await send();
+  db.documentsIn("contentReports")[0].status = "dismissed";
+  documents["questions/q1"].localizedTexts = { tr: "Yeni soru" };
+  await send();
+
+  const reports = db.documentsIn("contentReports");
+  assert.equal(reports.length, 2);
+  assert.equal(reports.some((report) => report.status === "open" && String(report.reportedText).includes("Yeni soru")), true);
+  assert.equal(reports.some((report) => report.status === "dismissed"), true);
+});
+
 test("changed content can be reported again", async () => {
   const documents = seed();
   const db = createFakeDb(documents);
@@ -122,6 +141,53 @@ test("a recipient reports a shared list, a stranger cannot", async () => {
   assert.equal(report.contentOwnerId, "author");
 });
 
+test("a closed share preview refuses report and block with the closed-link error", async () => {
+  const db = createFakeDb({
+    ...seed(),
+    "questionListShares/s1": {
+      ownerId: "author", listName: "Rude list", ownerDisplayName: "Rude name",
+      status: "active", isLinkEnabled: false, shareCode: "code-1",
+    },
+  });
+  const previewReader = { uid: "preview-reader", isAnonymous: false };
+  const closed = (error) => error.code === "failed-precondition"
+    && error.message === "This share link is not accepting recipients.";
+
+  await assert.rejects(
+    () => submitContentReport({
+      db, user: previewReader, data: { kind: "share", shareCode: "code-1", reason: "hate" }, createServerTimestamp: now,
+    }),
+    closed
+  );
+  await assert.rejects(
+    () => blockUser({ db, user: previewReader, data: { shareCode: "code-1" }, createServerTimestamp: now }),
+    closed
+  );
+});
+
+test("a blocked reader reporting or blocking from a live preview gets the closed-link error", async () => {
+  const db = createFakeDb({
+    ...seed(),
+    "users/preview-reader": { username: "Preview", isAnonymous: false },
+    "users/author/blockedUsers/preview-reader": { blockedAt: "before" },
+  });
+  const previewReader = { uid: "preview-reader", isAnonymous: false };
+  const closed = (error) => error.code === "failed-precondition"
+    && error.message === "This share link is not accepting recipients.";
+
+  await assert.rejects(
+    () => submitContentReport({
+      db, user: previewReader, data: { kind: "share", shareCode: "code-1", reason: "hate" }, createServerTimestamp: now,
+    }),
+    closed
+  );
+  await assert.rejects(
+    () => blockUser({ db, user: previewReader, data: { shareCode: "code-1" }, createServerTimestamp: now }),
+    closed
+  );
+  assert.equal(db.documentsIn("contentReports").length, 0);
+});
+
 test("a guest reports and blocks a shared list from its preview with the share code", async () => {
   const db = createFakeDb(seed());
   const guest = { uid: "guest", isAnonymous: true };
@@ -149,6 +215,23 @@ test("a signed-in reader reports and blocks a shared list from its preview with 
   const [report] = db.documentsIn("contentReports");
   assert.equal(report.shareId, "s1");
   assert.deepEqual(db.getDocument("users/preview-reader/blockedUsers/author"), { blockedAt: "now" });
+});
+
+test("a report refuses content that disappeared before it was stored", async () => {
+  const db = createFakeDb(seed());
+  const realRun = db.runTransaction.bind(db);
+  db.runTransaction = async (work) => {
+    db.deleteDocument("questions/q1");
+    return realRun(work);
+  };
+
+  await assert.rejects(
+    () => submitContentReport({
+      db, user: reader, data: { kind: "question", questionId: "q1", reason: "hate" }, createServerTimestamp: now,
+    }),
+    code("not-found")
+  );
+  assert.equal(db.documentsIn("contentReports").length, 0);
 });
 
 test("a report that finishes after its reporter was deleted does not stay", async () => {

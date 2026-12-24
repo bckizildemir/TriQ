@@ -297,17 +297,12 @@ function requiredIDList(value, field, maximumCount) {
     throw new HttpsError("invalid-argument", `${field} must be an array.`);
   }
 
-  const ids = [...new Set(
-    value
-      .filter((item) => typeof item === "string")
-      .map((item) => item.trim())
-      .filter((item) => item.length > 0)
-  )];
+  const ids = [...new Set(value.filter((item) => typeof item === "string" && item.length > 0))];
 
   if (ids.length === 0) {
     throw new HttpsError("invalid-argument", `${field} must contain at least one id.`);
   }
-  if (!ids.every(isDocId)) {
+  if (!ids.every((id) => id === id.trim() && isDocId(id))) {
     throw new HttpsError("invalid-argument", `${field} contains an invalid id.`);
   }
   if (ids.length > maximumCount) {

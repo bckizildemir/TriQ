@@ -144,6 +144,24 @@ test("addQuestionFavorites requires a permanent account", async () => {
   assert.deepEqual(db.getDocument("questions/q1").favoriteUserIds, []);
 });
 
+test("addQuestionFavorites refuses a padded id and does not favorite the trimmed one", async () => {
+  const db = createFakeDb({
+    "questions/q1": { source: "seeded", favoriteUserIds: [] },
+    "questions/ q1 ": { source: "seeded", favoriteUserIds: [] },
+  });
+
+  await assert.rejects(
+    () => addQuestionFavorites({
+      db,
+      user: { uid: "user-1", isAnonymous: false },
+      data: { questionIds: [" q1 "] },
+    }),
+    (error) => error.code === "invalid-argument"
+  );
+  assert.deepEqual(db.getDocument("questions/q1").favoriteUserIds, []);
+  assert.deepEqual(db.getDocument("questions/ q1 ").favoriteUserIds, []);
+});
+
 test("addQuestionFavorites validates the id list", async () => {
   const db = createFakeDb({});
 

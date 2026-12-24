@@ -1,7 +1,7 @@
 const crypto = require("node:crypto");
 const { HttpsError } = require("firebase-functions/v2/https");
 const { requiredDocId } = require("./firestoreIds");
-const { currentShareOwnerDisplayName, shareIsClaimable, shareSnapshotForCode } = require("./questionListShares");
+const { assertSharePreviewOpen, currentShareOwnerDisplayName, shareSnapshotForCode } = require("./questionListShares");
 
 const REPORT_REASONS = ["hate", "harassment", "sexual", "violence", "selfHarm", "spam", "other"];
 
@@ -29,6 +29,7 @@ async function submitContentReport({ db, user, data, createServerTimestamp }) {
     if (!reporter.exists) {
       throw new HttpsError("failed-precondition", "This account is no longer available.");
     }
+    await assertTargetStillVisible(transaction, db, uid, data);
     const now = createServerTimestamp();
     transaction.set(reportRef, {
       ...target,
@@ -74,17 +75,12 @@ async function reportedContent(db, uid, data) {
     const { questionId, question } = await visibleQuestion(db, data);
     return {
       kind: "question", questionId, shareId: null,
-      reportedText: textOf(question.text), contentOwnerId: authorOf(question),
+      reportedText: questionReportedText(question), contentOwnerId: authorOf(question),
     };
   }
   case "answer": {
-    const { questionId, question } = await visibleQuestion(db, data);
+    const { questionId } = await visibleQuestion(db, { ...data, kind: "answer" });
     // answerStats counts equal answers together, so an answer has no single author.
-    const isShown = typeof data.answer === "string"
-      && Object.values(question.answerStats || {}).some((slot) => Object.hasOwn(slot || {}, data.answer));
-    if (!isShown) {
-      throw new HttpsError("not-found", "Answer not found.");
-    }
     return {
       kind: "answer", questionId, shareId: null,
       reportedText: data.answer, contentOwnerId: null,
@@ -106,6 +102,10 @@ async function reportedContent(db, uid, data) {
 async function visibleQuestion(db, data) {
   const questionId = requiredDocId(data?.questionId, "questionId");
   const snapshot = await db.collection("questions").doc(questionId).get();
+  return visibleQuestionFromSnapshot(questionId, snapshot, data);
+}
+
+function visibleQuestionFromSnapshot(questionId, snapshot, data) {
   const question = snapshot.data() || {};
   const isVisible = snapshot.exists && (
     question.source !== "userCreated" || !question.moderationStatus || question.moderationStatus === "approved"
@@ -113,7 +113,26 @@ async function visibleQuestion(db, data) {
   if (!isVisible) {
     throw new HttpsError("not-found", "Question not found.");
   }
+  if (data?.kind === "answer") {
+    const isShown = typeof data.answer === "string"
+      && Object.values(question.answerStats || {}).some((slot) => Object.hasOwn(slot || {}, data.answer));
+    if (!isShown) {
+      throw new HttpsError("not-found", "Answer not found.");
+    }
+  }
   return { questionId, question };
+}
+
+async function assertTargetStillVisible(transaction, db, uid, data) {
+  if (data?.kind === "question" || data?.kind === "answer") {
+    const questionId = requiredDocId(data?.questionId, "questionId");
+    const snapshot = await transaction.get(db.collection("questions").doc(questionId));
+    visibleQuestionFromSnapshot(questionId, snapshot, data);
+    return;
+  }
+  if (data?.kind === "share") {
+    await visibleShareInTransaction(transaction, db, uid, data);
+  }
 }
 
 async function questionAuthor(db, data) {
@@ -139,17 +158,25 @@ async function visibleShare(db, uid, data) {
   return { ...share.data(), id: shareId };
 }
 
+async function visibleShareInTransaction(transaction, db, uid, data) {
+  if (data?.shareCode !== undefined && data?.shareId === undefined) {
+    return shareFromPreview(db, uid, data.shareCode);
+  }
+  const shareId = requiredDocId(data?.shareId, "shareId");
+  const shareRef = db.collection("questionListShares").doc(shareId);
+  const [share, recipient] = await Promise.all([
+    transaction.get(shareRef),
+    transaction.get(shareRef.collection("recipients").doc(uid)),
+  ]);
+  if (!share.exists || !recipient.exists) {
+    throw new HttpsError("not-found", "Share not found.");
+  }
+}
+
 async function shareFromPreview(db, uid, rawShareCode) {
   const shareCode = requiredDocId(rawShareCode, "shareCode");
   const shareSnapshot = await shareSnapshotForCode(db, shareCode);
-  const share = shareSnapshot.data() || {};
-  const recipient = await shareSnapshot.ref.collection("recipients").doc(uid).get();
-  const isAccepted = recipient.exists
-    && recipient.data()?.status === "accepted"
-    && share.status === "active";
-  if (!isAccepted && !shareIsClaimable(share)) {
-    throw new HttpsError("not-found", "Share not found.");
-  }
+  const { share } = await assertSharePreviewOpen({ db, user: { uid }, shareSnapshot });
   return { ...share, id: shareSnapshot.id };
 }
 
@@ -160,6 +187,25 @@ function authorOf(question) {
 
 function textOf(value) {
   return typeof value === "string" ? value.slice(0, 1000) : "";
+}
+
+// Store every language the question holds, so a change to any of them can be reported again.
+// The caller sends no language: the server copies the trusted fields.
+function questionReportedText(question) {
+  const parts = [];
+  if (typeof question.text === "string" && question.text.length > 0) {
+    parts.push(question.text);
+  }
+  const localized = question.localizedTexts && typeof question.localizedTexts === "object"
+    && !Array.isArray(question.localizedTexts)
+    ? question.localizedTexts
+    : {};
+  for (const language of Object.keys(localized).sort()) {
+    if (typeof localized[language] === "string" && localized[language].length > 0) {
+      parts.push(`${language}: ${localized[language]}`);
+    }
+  }
+  return textOf(parts.join("\n"));
 }
 
 // One caller and one version of the content always give the same id, so repeating a report of
