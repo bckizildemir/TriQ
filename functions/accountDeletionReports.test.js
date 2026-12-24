@@ -70,6 +70,33 @@ test("deleting one account leaves another author's answer reports, even when tha
   assert.equal(db.getDocument("contentReports/live-answer").reportedText, "live answer");
 });
 
+test("a pending question id that now belongs to someone else leaves that question's reports", async () => {
+  const db = createFakeDb({
+    "users/alice": { username: "Alice" },
+    "users/alice/accountDeletion/pendingQuestions": { questionIds: ["bob-q"] },
+    "questions/bob-q": {
+      source: "userCreated",
+      moderationStatus: "approved",
+      createdBy: "bob",
+      text: "Bob question",
+    },
+    "contentReports/bob-answer": {
+      kind: "answer", questionId: "bob-q", shareId: null, reportedText: "bob answer",
+      contentOwnerId: null, reporterId: "reader", status: "open",
+    },
+  });
+
+  await deleteOwnAccountData({
+    db,
+    bucket: fakeBucket(),
+    auth: { deleteUser: async () => {} },
+    uid: "alice",
+  });
+
+  assert.equal(db.getDocument("questions/bob-q").createdBy, "bob");
+  assert.equal(db.getDocument("contentReports/bob-answer").reportedText, "bob answer");
+});
+
 test("a retry finishes leftover answer reports after the author's question was already deleted", async () => {
   const db = createFakeDb({
     "users/author": { username: "Author" },

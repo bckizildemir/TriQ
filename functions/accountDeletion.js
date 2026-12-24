@@ -157,9 +157,14 @@ async function deleteOwnQuestions({ db, bucket, uid }) {
 
   for (const questionId of questionIds) {
     const questionRef = db.collection("questions").doc(questionId);
-    await deleteReportsForQuestion(db, questionId);
     const questionSnapshot = await questionRef.get();
-    if (questionSnapshot.exists && questionSnapshot.data()?.createdBy === uid) {
+    // A live question that is not the caller's is someone else's content. A missing
+    // question is swept because a retry only still has the pending id.
+    if (questionSnapshot.exists && questionSnapshot.data()?.createdBy !== uid) {
+      continue;
+    }
+    await deleteReportsForQuestion(db, questionId);
+    if (questionSnapshot.exists) {
       // Lists and shares first: once the question is gone these queries cannot find it again on
       // a retry.
       await removeQuestionFromLists(db, questionId);
