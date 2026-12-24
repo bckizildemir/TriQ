@@ -7,7 +7,7 @@ const { usernameIdentityFromAuth } = require("./usernameIdentity");
 test("username identity comes from Auth, including a guest with no email", async () => {
   const guest = await usernameIdentityFromAuth({
     uid: "guest",
-    token: { email: "spoof@example.test", firebase: { sign_in_provider: "password" } },
+    token: { firebase: { sign_in_provider: "anonymous" } },
     getAuthUser: async () => ({ email: undefined, providerData: [] }),
   });
   assert.deepEqual(guest, { email: "", isAnonymous: true });
@@ -23,15 +23,40 @@ test("username identity comes from Auth, including a guest with no email", async
   assert.deepEqual(member, { email: "member@example.test", isAnonymous: false });
 });
 
-test("username identity falls back to the verified token when Auth lookup fails", async () => {
-  const identity = await usernameIdentityFromAuth({
+test("a missing Auth user cannot claim or restore names with a cached token", async () => {
+  await assert.rejects(usernameIdentityFromAuth({
+    uid: "deleted",
+    token: { email: "former@example.test", firebase: { sign_in_provider: "password" } },
+    getAuthUser: async () => {
+      throw Object.assign(new Error("Deleted"), { code: "auth/user-not-found" });
+    },
+  }), { code: "unauthenticated" });
+});
+
+test("an Auth outage is retryable even with a cached token", async () => {
+  await assert.rejects(usernameIdentityFromAuth({
     uid: "member",
     token: { email: "token@example.test", firebase: { sign_in_provider: "password" } },
-    getAuthUser: async () => {
-      throw new Error("auth unavailable");
-    },
-  });
-  assert.deepEqual(identity, { email: "token@example.test", isAnonymous: false });
+    getAuthUser: async () => { throw new Error("auth unavailable"); },
+  }), { code: "unavailable" });
+});
+
+test("incomplete or conflicting Auth data cannot downgrade a linked account", async () => {
+  for (const record of [undefined, {}, { providerData: [] }, { providerData: [{ providerId: "password" }] }]) {
+    await assert.rejects(usernameIdentityFromAuth({
+      uid: "linked",
+      token: { email: "new@example.test", firebase: { sign_in_provider: "password" } },
+      getAuthUser: async () => record,
+    }), { code: "unavailable" });
+  }
+});
+
+test("a guest record cannot override a permanent sign-in provider without an email claim", async () => {
+  await assert.rejects(usernameIdentityFromAuth({
+    uid: "linked",
+    token: { firebase: { sign_in_provider: "password" } },
+    getAuthUser: async () => ({ providerData: [] }),
+  }), { code: "unavailable" });
 });
 
 test("guest upgrade, email change, rename and rollback keep the Auth identity", async () => {
