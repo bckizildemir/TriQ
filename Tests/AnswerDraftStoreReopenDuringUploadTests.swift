@@ -355,6 +355,43 @@ struct AnswerDraftStoreReopenDuringUploadTests {
         #expect(await images.deletedSlots.isEmpty)
     }
 
+    /// The first photo lands while the card is open; the user then adds a second photo in another
+    /// slot. The second save must store both, not only its own.
+    @Test func addingASecondPhotoKeepsTheFirstThatLandedWhileTheCardWasOpen() async throws {
+        let gate = UploadHoldGate()
+        let secondURL = "https://example.com/slot-1.jpg"
+        let persister = FakeAnswerPersister()
+        let host = FakeAnswerHost()
+        let store = AnswerDraftStore(
+            persister: persister,
+            images: GatedAnswerImageStore(gate: gate, urls: [0: uploadedURL, 1: secondURL])
+        )
+
+        let first = try #require(store.plan(
+            for: .fixture(["Coffee", "", ""], images: [0: .pendingLocal(UIImage())]),
+            baseline: .empty,
+            questionId: questionId,
+            in: host
+        ))
+        store.applyOptimistically(first, in: host)
+        let firstFinish = Task { await store.finish(first, in: host) }
+        await gate.waitUntilPaused()
+        let opened = try #require(host.normalized(questionId))
+
+        await gate.release()
+        await firstFinish.value
+
+        var edited = AnswerDraft(opened)
+        edited[1].image = .pendingLocal(UIImage())
+        let second = try #require(store.plan(for: edited, baseline: opened, questionId: questionId, in: host))
+        store.applyOptimistically(second, in: host)
+        await store.finish(second, in: host)
+
+        let saved = await persister.saved
+        #expect(saved.last?.urls == [uploadedURL, secondURL, nil])
+        #expect(host.normalized(questionId)?.urls == [uploadedURL, secondURL, nil])
+    }
+
     /// A photo the user really removed stays removed when that save fails and is tried again.
     @Test func failedRemovalOfASavedPhotoStaysARemoval() async throws {
         let stored = UserAnswer.fixture(
