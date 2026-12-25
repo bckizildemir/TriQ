@@ -10,7 +10,7 @@ import Foundation
 struct AppConfig {
     // MARK: - Onboarding & Legal
     static let onboardingVersion = 2
-    static let legalVersion = "2026-03"
+    static let legalVersion = "2026-12"
     static let aiTabDisclosureVersion = 1
     static let guestDailyAIQueryLimit = 5
 
