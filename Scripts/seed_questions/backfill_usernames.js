@@ -12,7 +12,8 @@
  *   node backfill_usernames.js --commit
  */
 
-const admin = require('firebase-admin');
+const { cert, initializeApp } = require('firebase-admin/app');
+const { FieldValue, getFirestore } = require('firebase-admin/firestore');
 const fs = require('fs');
 const path = require('path');
 
@@ -33,12 +34,12 @@ function initFirebase() {
   }
 
   const serviceAccount = require(SERVICE_ACCOUNT_FILE);
-  admin.initializeApp({
-    credential: admin.credential.cert(serviceAccount),
+  initializeApp({
+    credential: cert(serviceAccount),
   });
 
   console.log(`Firebase project: ${serviceAccount.project_id}`);
-  return admin.firestore();
+  return getFirestore();
 }
 
 async function main() {
@@ -63,7 +64,7 @@ async function main() {
       usernameNormalized: normalizedUsername,
       email: typeof data.email === 'string' ? data.email.trim() : '',
       isAnonymous: data.isAnonymous === true,
-      createdAt: data.createdAt || admin.firestore.FieldValue.serverTimestamp(),
+      createdAt: data.createdAt || FieldValue.serverTimestamp(),
     });
   }
 
@@ -113,7 +114,7 @@ async function main() {
     const chunk = uniqueCandidates.slice(index, index + BATCH_SIZE);
 
     for (const candidate of chunk) {
-      const now = admin.firestore.FieldValue.serverTimestamp();
+      const now = FieldValue.serverTimestamp();
       batch.set(
         db.collection('usernames').doc(candidate.usernameNormalized),
         {
