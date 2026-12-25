@@ -140,7 +140,7 @@ test("valid list routes preserve the preview and privacy headers", async () => {
 test("the question demo and unrelated neighbors still return the demo", async () => {
   const demo = await requestPage({ path: "/q/demo" });
   assert.equal(demo.status, 200);
-  assert.match(demo.html, /Kendini en cok hangi uc yerde evinde hissediyorsun\?/);
+  assert.match(demo.html, /Kendini en çok hangi üç yerde evinde hissediyorsun\?/);
   assert.deepEqual(demo.lookups, []);
 
   for (const path of ["/share/lists-extra/%E0", "/links/__x__", "/nested/share/lists/unknown"]) {

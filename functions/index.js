@@ -143,9 +143,9 @@ exports.questionSharePage = onRequest({ region: REGION }, async (request, respon
   if (!questionId || questionId === "demo") {
     response.status(200).send(renderQuestionSharePage({
       title: "TriQ",
-      description: "Her gun uc cevaplik bir soru. TriQ'de kendi trio'nu olustur.",
-      questionText: "Kendini en cok hangi uc yerde evinde hissediyorsun?",
-      category: "Gunluk yasam",
+      description: "Her gün üç cevaplık bir soru. TriQ'de kendi trio'nu oluştur.",
+      questionText: "Kendini en çok hangi üç yerde evinde hissediyorsun?",
+      category: "Günlük yaşam",
       questionUrl: canonicalQuestionUrl(questionId || "demo"),
       appUrl: appQuestionUrl(questionId || "demo"),
       isDemo: true,
@@ -157,9 +157,9 @@ exports.questionSharePage = onRequest({ region: REGION }, async (request, respon
     const snapshot = await db.collection("questions").doc(questionId).get();
     if (!snapshot.exists) {
       response.status(404).send(renderQuestionSharePage({
-        title: "Soru bulunamadi - TriQ",
-        description: "Bu TriQ sorusu bulunamadi veya artik yayinda degil.",
-        questionText: "Soru bulunamadi.",
+        title: "Soru bulunamadı - TriQ",
+        description: "Bu TriQ sorusu bulunamadı veya artık yayında değil.",
+        questionText: "Soru bulunamadı.",
         category: "TriQ",
         questionUrl: canonicalQuestionUrl(questionId),
         appUrl: appQuestionUrl(questionId),
@@ -170,9 +170,9 @@ exports.questionSharePage = onRequest({ region: REGION }, async (request, respon
     const question = snapshot.data() || {};
     if (!isShareableQuestion(question)) {
       response.status(404).send(renderQuestionSharePage({
-        title: "Soru yayinda degil - TriQ",
-        description: "Bu soru henuz paylasima acik degil.",
-        questionText: "Bu soru henuz paylasima acik degil.",
+        title: "Soru yayında değil - TriQ",
+        description: "Bu soru henüz paylaşıma açık değil.",
+        questionText: "Bu soru henüz paylaşıma açık değil.",
         category: "TriQ",
         questionUrl: canonicalQuestionUrl(questionId),
         appUrl: appQuestionUrl(questionId),
@@ -186,7 +186,7 @@ exports.questionSharePage = onRequest({ region: REGION }, async (request, respon
     response.set("Cache-Control", "public, max-age=300, s-maxage=600");
     response.status(200).send(renderQuestionSharePage({
       title: `${questionText} - TriQ`,
-      description: "Bu soruyu TriQ'de uc cevapla yanitla.",
+      description: "Bu soruyu TriQ'de üç cevapla yanıtla.",
       questionText,
       category: question.category || "TriQ",
       questionUrl: canonicalQuestionUrl(questionId),
@@ -196,8 +196,8 @@ exports.questionSharePage = onRequest({ region: REGION }, async (request, respon
     logger.error("Failed to render question share page", { questionId, error });
     response.status(500).send(renderQuestionSharePage({
       title: "TriQ",
-      description: "Soru sayfasi su anda yuklenemedi.",
-      questionText: "Soru sayfasi su anda yuklenemedi.",
+      description: "Soru sayfası şu anda yüklenemedi.",
+      questionText: "Soru sayfası şu anda yüklenemedi.",
       category: "TriQ",
       questionUrl: canonicalQuestionUrl(questionId),
       appUrl: appQuestionUrl(questionId),
@@ -681,7 +681,7 @@ function renderQuestionSharePage({
   const escapedCategory = escapeHtml(category);
   const escapedQuestionUrl = escapeHtml(questionUrl);
   const escapedAppUrl = escapeHtml(appUrl || questionUrl);
-  const appCopy = isDemo ? "Ornek paylasim sayfasi" : "Soruyu uygulamada ac";
+  const appCopy = isDemo ? "Örnek paylaşım sayfası" : "Soruyu uygulamada aç";
 
   return `<!doctype html>
 <html lang="tr">
@@ -798,7 +798,7 @@ function renderQuestionSharePage({
         <p>${escapedDescription}</p>
         <div class="actions">
           <a class="button" href="${escapedAppUrl}">${escapeHtml(appCopy)}</a>
-          <a class="button secondary" href="/">TriQ'yi kesfet</a>
+          <a class="button secondary" href="/">TriQ'yi keşfet</a>
         </div>
       </section>
     </main>
