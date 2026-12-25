@@ -1,3 +1,5 @@
+const { hasBlockedWord } = require("./wordFilter");
+
 // How many people gave each answer. Anyone signed in can read a question document, so its
 // `answerStats` holds only answers that several people gave: one person's free text may be
 // personal. The full counts stay in a subcollection no rule opens to clients.
@@ -22,7 +24,7 @@ function publishedAnswerStats(answerStats) {
   }
   for (const [slot, slotStats] of Object.entries(answerStats)) {
     const shared = Object.entries(slotStats)
-      .filter(([, count]) => count >= MIN_PEOPLE_TO_PUBLISH_ANSWER);
+      .filter(([answer, count]) => count >= MIN_PEOPLE_TO_PUBLISH_ANSWER && !hasBlockedWord(answer));
     if (shared.length > 0) {
       published[slot] = Object.fromEntries(shared);
     }

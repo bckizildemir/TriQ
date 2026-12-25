@@ -10,6 +10,7 @@ try {
   };
 }
 const { assertLiveAccountInTransaction } = require("./deletedAccounts");
+const { isBlockedUsername } = require("./wordFilter");
 
 // The first username AuthModelDependencies.defaultUserData writes, one pair per app language
 // (auth.placeholder.guestUser / auth.placeholder.user). firestore.rules isPlaceholderUsername holds
@@ -85,6 +86,9 @@ function validateClaimableUsername(displayUsername) {
       "invalid-argument",
       "Usernames may use Latin letters, digits, single spaces, '.', '_' and '-'."
     );
+  }
+  if (isBlockedUsername(displayUsername)) {
+    throw new HttpsError("invalid-argument", "This username is not allowed.");
   }
 }
 
@@ -304,6 +308,7 @@ async function releaseUsername({
     && !normalizedRestoreUsername.includes("/")
     && normalizedRestoreUsername.length <= 64
     && isClaimableUsername(cleanedRestoreUsername)
+    && !isBlockedUsername(cleanedRestoreUsername)
     ? db.collection("usernames").doc(normalizedRestoreUsername)
     : null;
 

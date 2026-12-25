@@ -48,6 +48,43 @@ test("claimUsername creates a private registry entry and updates the user doc", 
   assert.equal(db.getDocument("users", "user-1").usernameNormalized, "berke");
 });
 
+test("claimUsername refuses a name with a blocked word and writes nothing", async () => {
+  const db = createFakeDb({ users: { "user-1": { username: "User" } }, usernames: {} });
+
+  await assert.rejects(
+    claimUsername({
+      db,
+      user: { uid: "user-1" },
+      username: "xXfuckXx",
+      email: "",
+      isAnonymous: false,
+      createServerTimestamp: () => SERVER_TIMESTAMP,
+    }),
+    (error) => error.code === "invalid-argument"
+  );
+  assert.equal(db.getDocument("usernames", "xxfuckxx"), undefined);
+  assert.equal(db.getDocument("users", "user-1").username, "User");
+});
+
+test("releaseUsername does not bring back a name with a blocked word", async () => {
+  const db = createFakeDb({
+    users: { "user-1": { username: "Berke", usernameNormalized: "berke", isAnonymous: false } },
+    usernames: { berke: { uid: "user-1", username: "Berke" } },
+  });
+
+  await releaseUsername({
+    db,
+    user: { uid: "user-1" },
+    username: "Berke",
+    restoreUsername: "xXfuckXx",
+    restoreIsAnonymous: false,
+    createServerTimestamp: () => SERVER_TIMESTAMP,
+  });
+
+  assert.equal(db.getDocument("usernames", "xxfuckxx"), undefined);
+  assert.equal(db.getDocument("users", "user-1").username, "User");
+});
+
 test("claimUsername creates the user doc when it does not exist yet", async () => {
   const db = createFakeDb({
     users: {},

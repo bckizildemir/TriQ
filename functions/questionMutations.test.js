@@ -338,6 +338,27 @@ test("saveQuestionAnswers publishes an answer only once three people gave it", a
   assert.deepEqual(published(), {});
 });
 
+test("saveQuestionAnswers saves a blocked word for its writer and never publishes it", async () => {
+  const db = createFakeDb({
+    "questions/q1": { source: "seeded", category: "Daily", answerStats: {}, totalRespondents: 0 },
+  });
+  for (const uid of ["user-1", "user-2", "user-3"]) {
+    await saveQuestionAnswers({
+      db,
+      user: { uid, isAnonymous: true },
+      data: { questionId: "q1", answers: ["siktir", "Tea", ""] },
+      createTimestampFromDate: (date) => date,
+    });
+  }
+
+  assert.deepEqual(db.getDocument("questions/q1/userAnswers/user-1").answers, ["siktir", "Tea", ""]);
+  assert.deepEqual(db.getDocument("questions/q1").answerStats, { 1: { Tea: 3 } });
+  assert.deepEqual(db.getDocument("questions/q1/serverState/answerStats").slots, {
+    0: { siktir: 3 },
+    1: { Tea: 3 },
+  });
+});
+
 test("saveQuestionAnswers keeps the counts a question published before the threshold", async () => {
   const db = createFakeDb({
     "questions/q1": {
