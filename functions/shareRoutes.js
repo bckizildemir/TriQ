@@ -1,9 +1,15 @@
 const { isDocId } = require("./firestoreIds");
+const { currentProjectId, STAGING_PROJECT_ID } = require("./aiFakeProvider");
 
 const LIST_SHARE_ROUTE_PREFIX = "/share/lists";
 const LEGACY_LIST_SHARE_ROUTE_PREFIX = "/l";
 const QUESTION_ROUTE_PREFIX = "/q";
-const PUBLIC_HOST = "https://triq.web.app";
+
+function publicHost() {
+  return currentProjectId() === STAGING_PROJECT_ID
+    ? "https://triq-staging-20261217.web.app"
+    : "https://triq.web.app";
+}
 
 // A malformed escape ("%E0") makes decodeURIComponent throw, and a decoded "%2F" would turn one
 // path segment into a Firestore sub-path. Either way the URL names no document.
@@ -35,11 +41,11 @@ function listShareCodeFromPath(path) {
 }
 
 function canonicalQuestionUrl(questionId) {
-  return `${PUBLIC_HOST}${QUESTION_ROUTE_PREFIX}/${encodeURIComponent(questionId)}`;
+  return `${publicHost()}${QUESTION_ROUTE_PREFIX}/${encodeURIComponent(questionId)}`;
 }
 
 function canonicalListShareUrl(shareCode) {
-  return `${PUBLIC_HOST}${LIST_SHARE_ROUTE_PREFIX}/${encodeURIComponent(shareCode)}`;
+  return `${publicHost()}${LIST_SHARE_ROUTE_PREFIX}/${encodeURIComponent(shareCode)}`;
 }
 
 function appQuestionUrl(questionId) {
@@ -56,5 +62,6 @@ module.exports = {
   canonicalListShareUrl,
   canonicalQuestionUrl,
   listShareCodeFromPath,
+  publicHost,
   questionIdFromPath,
 };

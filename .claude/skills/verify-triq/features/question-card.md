@@ -10,10 +10,11 @@ answers and saves them, or closes the card. All sub-features proved on 2026-10-2
 - **Opening a card = AI call.** The card shows up to 5 quick answers; when the question has fewer
   than 5 stored ones, it calls the AI callable `suggestQuickAnswers` by itself, with no tap
   (`QuestionCardExpandedView.loadQuickAnswerSuggestions`; seen in the log on 2026-10-21). It runs only
-  against the staging fake AI provider (`../SKILL.md`, "Staging Firebase").
+  against the real AI provider on staging (`../SKILL.md`, "Staging Firebase").
 - **Wand = AI call** (`suggestAIAnswers`); **Find Image = live call** (`suggestAnswerImages`, Pexels
   photos); a saved suggested image calls `saveSuggestedAnswerImage` at save. The server log of the
-  2026-11-12 run shows each once with status 200. They run only against staging fixtures (see `../SKILL.md`, "Staging Firebase").
+  2026-11-12 run shows each once with status 200. The wand uses real AI on staging; Find Image needs its own
+  verified staging setup (see `../SKILL.md`, "Staging Firebase").
 - **Save answers = writes staging** (not AI): the callable `saveQuestionAnswers`
   (`functions/questionMutations.js`). It updates `questions/<qid>` (`answerStats`,
   `totalRespondents`, `todayRespondents`, `todayDate`, `lastAnsweredAt`) and sets
@@ -97,7 +98,8 @@ answers and saves them, or closes the card. All sub-features proved on 2026-10-2
 ## Driving it with axe
 
 Preconditions: [Guest onboarding](./guest-onboarding.md) done; Home shows at least one card; the
-staging fake AI provider is configured (`../SKILL.md`, "Staging Firebase").
+staging real AI provider is configured (`../SKILL.md`, "Staging Firebase"). Reopen a card only if doing so
+will stay within the one-call-per-AI-feature limit for the run.
 
 - `vt ui | grep 'question-card-'` and pick a card id; note its question id. `vt shot home-before-card`.
 - `vt tap --id <card id>`. Expect `question-card-fullscreen-root`. `vt shot card-open`, `vt tree card-open`.
