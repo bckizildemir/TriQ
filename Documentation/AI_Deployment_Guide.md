@@ -30,15 +30,17 @@ the cause. Run these steps in this order. Step 3 is the point of no return for o
 To undo: clear enforcement per provider in the console. Redeploying does not restore access.
 
 ## Firebase Rollout
+Name the project on every command. The commands below use staging; `--project prod` needs the owner's explicit yes for
+that command. Deploy functions by name, at most 3 at a time.
+
 ```bash
 firebase login
-firebase use <project-id>
-firebase functions:secrets:set GROQ_API_KEY
-firebase functions:secrets:set OPENROUTER_API_KEY
-firebase deploy --only functions
-firebase deploy --only firestore:rules
-firebase deploy --only firestore:indexes
-firebase deploy --only storage
+firebase functions:secrets:set GROQ_API_KEY --project staging
+firebase functions:secrets:set OPENROUTER_API_KEY --project staging
+firebase deploy --only functions:<name>,functions:<name> --project staging
+firebase deploy --only firestore:rules --project staging
+firebase deploy --only firestore:indexes --project staging
+firebase deploy --only storage --project staging
 ```
 
 Deploy `firestore:rules` together with the functions: the rules close `aiUsageDaily/{uid}` to clients,

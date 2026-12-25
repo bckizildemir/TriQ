@@ -51,12 +51,8 @@ struct QuestionListShare: Identifiable, Equatable {
         return Self.shareURL(for: shareCode)
     }
 
-    static func shareURL(for shareCode: String) -> URL? {
-        var components = URLComponents()
-        components.scheme = "https"
-        components.host = "triq.web.app"
-        components.path = "/share/lists/\(shareCode)"
-        return components.url
+    static func shareURL(for shareCode: String, environment: FirebaseEnvironment = .current) -> URL? {
+        AppWebHost.url(path: "/share/lists/\(shareCode)", environment: environment)
     }
 
     /// Also stamps `updatedAt` with the current date, regardless of which fields change.

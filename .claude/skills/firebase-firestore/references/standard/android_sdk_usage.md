@@ -5,7 +5,7 @@ This guide walks you through using Cloud Firestore in your Android app using Kot
 ### Enable Firestore via CLI
 
 This repository is an iOS app, and its Firestore service is already enabled in
-the project `ttbp-9d652`. Do NOT run a CLI command that enables or provisions
+both projects (staging `triq-staging-20261217`, production `ttbp-9d652`). Do NOT run a CLI command that enables or provisions
 the Firestore service. If a new platform needs setup, ask the user to do it.
 
  ---

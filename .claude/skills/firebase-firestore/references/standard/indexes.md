@@ -109,9 +109,10 @@ Your indexes should be defined in `firestore.indexes.json` (pointed to by
 
 ### CLI Commands
 
-A deploy overwrites the LIVE indexes of the production project. Do NOT run the
-deploy unless the user explicitly asks for it in the same turn. The command is:
+A deploy overwrites the LIVE indexes of the project it names. Do NOT run the
+deploy unless the user explicitly asks for it in the same turn. Use staging;
+`--project prod` needs its own explicit yes. The command is:
 
 ```bash
-npx -y firebase-tools@latest deploy --only firestore:indexes
+npx -y firebase-tools@latest deploy --only firestore:indexes --project staging
 ```
