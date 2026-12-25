@@ -65,6 +65,8 @@ async function deleteOwnAccountData({ db, bucket, auth, uid }) {
   // User document goes before the report sweep, so a report that committed while the
   // profile still existed is removed too. A retry still finds leftover reports by uid.
   await db.recursiveDelete(userRef);
+  // A block checks the profile, which is still there while its subcollections are being deleted.
+  await deleteQueryResults(db, userRef.collection("blockedUsers"));
   await deleteReports(db, uid);
 
   // The very last step: a failure anywhere above leaves the account, so the user can retry.

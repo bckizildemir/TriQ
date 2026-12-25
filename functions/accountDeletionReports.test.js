@@ -205,6 +205,26 @@ test("a report that lands while the user document is deleted is swept", async ()
   assert.equal(db.getDocument("contentReports/late-report"), undefined);
 });
 
+test("a block that lands while the user document is deleted is swept", async () => {
+  const db = createFakeDb({ "users/author": { username: "Author" } });
+  const realDelete = db.recursiveDelete.bind(db);
+  db.recursiveDelete = async (ref) => {
+    await realDelete(ref);
+    if (ref.path === "users/author") {
+      db.setDocument("users/author/blockedUsers/reader", { blockedAt: "now" });
+    }
+  };
+
+  await deleteOwnAccountData({
+    db,
+    bucket: fakeBucket(),
+    auth: { deleteUser: async () => {} },
+    uid: "author",
+  });
+
+  assert.equal(db.getDocument("users/author/blockedUsers/reader"), undefined);
+});
+
 test("a retry after the user document is gone still deletes leftover reports", async () => {
   const db = createFakeDb({
     "contentReports/late-report": {
