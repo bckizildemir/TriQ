@@ -227,8 +227,8 @@ struct AnswerDraftStoreReopenDuringUploadTests {
         #expect(saved.last?.urls[0] == uploadedURL)
     }
 
-    /// The second save's persist can start with a nil URL, then the first upload can merge its
-    /// URL, then the held persist can land last. The photo must still be the last write.
+    /// The second save's persist can start with a nil URL while the first upload lands. The photo must
+    /// still be in the last write.
     @Test func heldTextSaveDoesNotOverwriteAPhotoURLThatMergedMeanwhile() async throws {
         let uploadGate = UploadHoldGate()
         let persistGate = UploadHoldGate()
@@ -262,11 +262,10 @@ struct AnswerDraftStoreReopenDuringUploadTests {
         let secondFinish = Task { await store.finish(second, in: host) }
         await persistGate.waitUntilPaused()
 
+        // The first save's URL write waits for the held one, so release both before waiting for either.
         await uploadGate.release()
-        await firstFinish.value
-        #expect(host.normalized(questionId)?.urls[0] == uploadedURL)
-
         await persistGate.release()
+        await firstFinish.value
         await secondFinish.value
 
         let saved = await persister.saved

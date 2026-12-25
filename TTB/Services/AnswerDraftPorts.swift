@@ -42,7 +42,7 @@ protocol AnswerImageStoring: Sendable {
 /// feeds it already are. The store reaches it through this port instead of owning it, because
 /// rollback and compare-and-swap need *access* to that state, not ownership of it.
 @MainActor
-protocol AnswerCaching: AnyObject {
+protocol AnswerCaching: AnyObject, Sendable {
     /// Changes whenever the cache stops belonging to the user a save started for: on sign-out, and on
     /// a switch to another account. A save that finds it changed writes nothing more — no persist,
     /// no cache write, no report — because those would land in the next user's answers.

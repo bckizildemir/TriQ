@@ -17,7 +17,7 @@ private actor OverlapBackend: AnswerPersisting, AnswerImageStoring {
     private let failingWrites: Set<Int>
     private let failure: any Error
     private let firstPhoto: UIImage
-    private let failsFirstPhoto: Bool
+    private let failingSlots: Set<Int>
     private var writes = 0
 
     init(
@@ -26,14 +26,14 @@ private actor OverlapBackend: AnswerPersisting, AnswerImageStoring {
         failingWrites: Set<Int>,
         failure: any Error,
         firstPhoto: UIImage,
-        failsFirstPhoto: Bool
+        failingSlots: Set<Int>
     ) {
         self.files = files
         self.writeGates = writeGates
         self.failingWrites = failingWrites
         self.failure = failure
         self.firstPhoto = firstPhoto
-        self.failsFirstPhoto = failsFirstPhoto
+        self.failingSlots = failingSlots
     }
 
     func save(_ answer: NormalizedAnswer, for questionId: String) async throws {
@@ -52,7 +52,7 @@ private actor OverlapBackend: AnswerPersisting, AnswerImageStoring {
         }
 
         await uploadGate.pause()
-        if failsFirstPhoto { return .failed(slotIndex: slot, error: Refused()) }
+        if failingSlots.contains(slot) { return .failed(slotIndex: slot, error: Refused()) }
         files[slot] = "A"
         return .uploaded(slotIndex: slot, url: "A", attribution: nil)
     }
@@ -110,7 +110,7 @@ private struct Race {
         hold: Set<Int> = [],
         fail: Set<Int> = [],
         failure: any Error = OverlapBackend.Refused(),
-        failsPhotoA: Bool = false,
+        failingSlotsOfA: Set<Int> = [],
         startsWithPhoto: Bool = false
     ) {
         host = FakeAnswerHost()
@@ -121,7 +121,7 @@ private struct Race {
             failingWrites: fail,
             failure: failure,
             firstPhoto: photoA,
-            failsFirstPhoto: failsPhotoA
+            failingSlots: failingSlotsOfA
         )
         store = AnswerDraftStore(
             persister: backend,
@@ -136,16 +136,18 @@ private struct Race {
         try #require(writeGates[write])
     }
 
-    func saveA() throws -> RunningSave {
-        try save(.fixture(["Coffee", "", ""], images: [0: .pendingLocal(photoA)]), over: .empty)
+    func saveA(photosIn slots: [Int] = [0]) throws -> RunningSave {
+        let images = Dictionary(uniqueKeysWithValues: slots.map { ($0, SlotImage.pendingLocal(photoA)) })
+        return try save(.fixture(["Coffee", "", ""], images: images), over: .empty)
     }
 
     func saveARemovingThePhoto() throws -> RunningSave {
         try save(.fixture(["Coffee", "", ""]), over: old)
     }
 
-    func saveB(photoIn slot: Int? = nil) throws -> RunningSave {
-        let opened = try #require(host.normalized(questionId))
+    /// `opened` is what the card showed when B's editor opened: by default, what it shows now.
+    func saveB(photoIn slot: Int? = nil, opened: NormalizedAnswer? = nil) throws -> RunningSave {
+        let opened = try #require(opened ?? card)
         var draft = AnswerDraft(opened)
         draft[0].text = "Beans"
         if let slot { draft[slot].image = .pendingLocal(photoB) }
@@ -240,7 +242,7 @@ struct AnswerDraftStoreOverlappingSavesTests {
         let race = Race(
             hold: textWriteFails ? [1] : [],
             fail: textWriteFails ? [1] : [],
-            failsPhotoA: !textWriteFails
+            failingSlotsOfA: textWriteFails ? [] : [0]
         )
         let gate = textWriteFails ? try race.gate(1) : race.backend.uploadGate
         let saveA = try race.saveA()
@@ -312,5 +314,58 @@ struct AnswerDraftStoreOverlappingSavesTests {
 
         #expect(await race.backend.stored?.texts[0] == "Beans")
         #expect(await race.backend.stored?.urls[0] == "B")
+    }
+
+    /// A uploads two photos: slot 1 fails, and the URL write of slot 0 fails after B replaced that
+    /// photo. Only B's photo is wanted in slot 0, but the one in slot 1 is lost.
+    @Test func aFailedPhotoIsReportedWhenTheOtherOneWasReplacedDuringItsFailedWrite() async throws {
+        let race = Race(hold: [2], fail: [2], failingSlotsOfA: [1])
+        await race.backend.uploadGate.release()
+        let saveA = try race.saveA(photosIn: [0, 1])
+        try await race.gate(2).waitUntilPaused()
+        let saveB = try race.saveB(photoIn: 0)
+        try await race.gate(2).release()
+        await saveA.finish()
+        await saveB.finish()
+
+        #expect(race.host.reported.count == 1)
+        #expect(race.keptDraft?[1].image.isPending == true)
+        #expect(await race.backend.stored?.urls == ["B", nil, nil])
+    }
+
+    /// B's editor opened without the photo, so B has to finish the removal that A could not store.
+    @Test func aRemovalThatFailsIsStoredByTheNewerSave() async throws {
+        let race = Race(hold: [1], fail: [1], startsWithPhoto: true)
+        let saveA = try race.saveARemovingThePhoto()
+        try await race.gate(1).waitUntilPaused()
+        let saveB = try race.saveB()
+        try await race.gate(1).release()
+        await saveA.finish()
+        await saveB.finish()
+
+        let stored = try #require(await race.backend.stored)
+        #expect(stored.texts[0] == "Beans")
+        #expect(stored.urls[0] == nil)
+        #expect(await race.backend.files.isEmpty)
+        #expect(race.host.reported.isEmpty)
+    }
+
+    /// B's editor opened while the card already showed photo A, whose URL then failed to be stored.
+    @Test func aCardOpenedWithAPhotoThatWasTakenBackDoesNotShowItAgain() async throws {
+        let race = Race(hold: [2], fail: [2])
+        await race.backend.uploadGate.release()
+        let saveA = try race.saveA()
+        try await race.gate(2).waitUntilPaused()
+        let opened = try #require(race.card)
+        #expect(opened.urls[0] == "A")
+        try await race.gate(2).release()
+        await saveA.finish()
+        #expect(race.host.reported == [.imageURLSaveFailed])
+
+        try await race.saveB(opened: opened).finish()
+
+        #expect(await race.backend.stored?.texts[0] == "Beans")
+        #expect(await race.backend.stored?.urls[0] == nil)
+        #expect(race.card?.urls[0] == nil)
     }
 }
