@@ -40,6 +40,8 @@ struct HomeView: View {
                             ProgressView()
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                         } else {
+                            BlockListRetryNotice()
+
                             let todaysQuestions = contentSafety.visible(model.todaysQuestions)
                             if !todaysQuestions.isEmpty {
                                 let todaySourceID = "home.today"

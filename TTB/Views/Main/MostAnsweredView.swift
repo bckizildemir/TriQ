@@ -435,6 +435,12 @@ struct MostAnsweredView: View {
             .map { resolveUserData(for: $0) }
     }
 
+    /// The ranking is there, but its questions wait for the block list, so it is not empty.
+    private var isWaitingForBlockList: Bool {
+        guard let contentSafety else { return false }
+        return contentSafety.isBlockListPending && !contentSafety.needsRetry && !currentRankedItems.isEmpty
+    }
+
     private var currentRankedItems: [MostAnsweredItem] {
         switch selectedFilter {
         case .daily:
@@ -507,7 +513,9 @@ struct MostAnsweredView: View {
             VStack(spacing: Self.filterSpacing) {
                 filterPicker
 
-                if viewModel.isLoading && items.isEmpty {
+                BlockListRetryNotice()
+
+                if (viewModel.isLoading || isWaitingForBlockList) && items.isEmpty {
                     ProgressView()
                         .frame(maxWidth: .infinity)
                         .containerRelativeFrame(.vertical, alignment: .center, stateViewHeight)

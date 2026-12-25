@@ -6,8 +6,12 @@ struct ContentSafetyMenu: View {
     let question: Question
     /// The answers of other people the screen shows next to this question.
     var shownAnswers: [String] = []
-    /// Runs after a block the server took. The lists hide the question on their own.
-    var onBlocked: () -> Void = {}
+    /// The screen holds an answer that a block would hide. The alert then asks what to do with it.
+    var hasUnsavedAnswer = false
+    var onSaveAndClose: () -> Void = {}
+    /// Runs after a block the server took, with true when the reader gave up the unsaved answer. The
+    /// lists hide the question on their own.
+    var onBlocked: (_ dropsAnswer: Bool) -> Void = { _ in }
 
     @EnvironmentObject private var authModel: AuthModel
     @EnvironmentObject private var favoriteStore: FavoriteStore
@@ -73,8 +77,15 @@ struct ContentSafetyMenu: View {
                 Text(authorHandle.map { .blockAlertTitleNamed($0) } ?? .blockAlertTitleUnnamed),
                 isPresented: $isConfirmingBlock
             ) {
-                Button(role: .destructive, action: block) {
-                    Text(.blockAlertConfirm)
+                if hasUnsavedAnswer {
+                    Button(String(localized: .blockAlertSaveAndConfirm), action: saveAndBlock)
+                    Button(role: .destructive, action: dropAndBlock) {
+                        Text(.blockAlertDropAndConfirm)
+                    }
+                } else {
+                    Button(role: .destructive, action: blockOnly) {
+                        Text(.blockAlertConfirm)
+                    }
                 }
                 Button(String(localized: "common.cancel"), role: .cancel) {}
             } message: {
@@ -95,19 +106,38 @@ struct ContentSafetyMenu: View {
         isConfirmingBlock = true
     }
 
-    private func block() {
-        guard let contentSafety else { return }
+    private func blockOnly() {
+        block { onBlocked(false) }
+    }
+
+    private func dropAndBlock() {
+        block { onBlocked(true) }
+    }
+
+    /// Closes the screen now: the save has the answer, and a refused block says so in a toast.
+    private func saveAndBlock() {
+        block {}
+        onSaveAndClose()
+    }
+
+    private func block(onSuccess: @escaping () -> Void) {
+        guard let contentSafety, let blockerID = authModel.currentUserId, let authorID = question.createdBy else {
+            return
+        }
+        let author = BlockedPerson(
+            id: authorID, displayName: question.creatorAttributionUsername, blockedAt: .now
+        )
         Task {
             do {
-                try await contentSafety.block(.questionAuthor(questionID: question.id))
+                try await contentSafety.block(.questionAuthor(questionID: question.id), author: author)
+                // The toast and the screen belong to whoever blocked.
+                guard authModel.currentUserId == blockerID else { return }
                 toastCenter.showSuccess(
                     title: String(localized: .blockDone),
                     accessibilityIdentifier: "person-blocked-toast"
                 )
-                onBlocked()
-                if let authorID = question.createdBy {
-                    await favoriteStore.removeFavorites(writtenBy: authorID)
-                }
+                onSuccess()
+                await favoriteStore.removeFavorites(writtenBy: authorID, for: blockerID)
             } catch {
                 toastCenter.showError((error as? ContentSafetyError ?? .failed).message)
             }

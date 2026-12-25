@@ -24,6 +24,13 @@ enum FavoriteIdentity: Equatable {
     case guest(userId: String)
     case account(userId: String)
 
+    var userID: String? {
+        switch self {
+        case .signedOut: nil
+        case .guest(let userID), .account(let userID): userID
+        }
+    }
+
     /// The single rule for deriving who favorites belong to from auth state, so the app root and
     /// every UI-test harness agree. A harness that skips this leaves the store signed out, and
     /// every toggle silently fails.
@@ -289,9 +296,31 @@ final class FavoriteStore: ObservableObject {
     /// Takes the star off every question this person wrote, after the user blocked them. Those
     /// questions are hidden, so a guest could not free the place by hand. An unblock does not bring
     /// the stars back.
-    func removeFavorites(writtenBy authorID: String) async {
-        for question in favorites where question.isUserCreated && question.createdBy == authorID {
-            await toggle(question)
+    ///
+    /// - Parameter userID: Who blocked. The work stops when another account is on screen by then.
+    func removeFavorites(writtenBy authorID: String, for userID: String) async {
+        let owner = identity
+        guard owner.userID == userID else { return }
+
+        let theirs = favorites.filter { $0.isUserCreated && $0.createdBy == authorID }
+        if case .guest = owner {
+            for question in theirs {
+                guestFavorites.removeFavorite(questionId: question.id)
+            }
+            refreshFavorites()
+            return
+        }
+
+        for question in theirs {
+            applyPendingState(false, for: question)
+            do {
+                try await service.remove(questionId: question.id, userId: userID)
+                guard identity == owner else { return }
+            } catch {
+                guard identity == owner else { return }
+                clearPendingState(for: question.id)
+                self.error = error.localizedDescription
+            }
         }
     }
 
@@ -370,6 +399,10 @@ private struct UnavailableFavoriteService: FavoriteServicing {
     }
 
     func toggle(questionId: String, userId: String, currentState: Bool?) async throws -> Bool {
+        throw FavoriteStoreError.notSignedIn
+    }
+
+    func remove(questionId: String, userId: String) async throws {
         throw FavoriteStoreError.notSignedIn
     }
 

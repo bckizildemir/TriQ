@@ -9,14 +9,17 @@ extension FirestoreListenerHandle: BlockedPeopleListenerHandle {}
 struct ContentSafetyService: ContentSafetyServicing {
     func blockedPeopleListener(
         userId: String,
-        onChange: @escaping @MainActor @Sendable (Result<[BlockedPerson], Error>) -> Void
+        onChange: @escaping @MainActor @Sendable (Result<BlockedPeopleSnapshot, Error>) -> Void
     ) async -> any BlockedPeopleListenerHandle {
         FirestoreListenerHandle(
             registration: Firestore.firestore()
                 .collection("users").document(userId).collection("blockedUsers")
-                .addSnapshotListener { snapshot, error in
+                .addSnapshotListener(includeMetadataChanges: true) { snapshot, error in
                     Self.deliverBlockedPeople(
                         documents: snapshot?.documents.map { (id: $0.documentID, data: $0.data()) },
+                        isConfirmed: snapshot.map {
+                            !$0.metadata.isFromCache && !$0.metadata.hasPendingWrites
+                        } ?? false,
                         error: error,
                         to: onChange
                     )
@@ -98,8 +101,9 @@ struct ContentSafetyService: ContentSafetyServicing {
     /// person's questions again.
     static func deliverBlockedPeople(
         documents: [(id: String, data: [String: Any])]?,
+        isConfirmed: Bool,
         error: Error?,
-        to completion: @escaping @MainActor @Sendable (Result<[BlockedPerson], Error>) -> Void
+        to completion: @escaping @MainActor @Sendable (Result<BlockedPeopleSnapshot, Error>) -> Void
     ) {
         SnapshotDelivery.deliver(
             documents: documents,
@@ -112,7 +116,9 @@ struct ContentSafetyService: ContentSafetyServicing {
                     blockedAt: (document.data["blockedAt"] as? Timestamp)?.dateValue()
                 )
             },
-            to: completion
+            to: { result in
+                completion(result.map { BlockedPeopleSnapshot(people: $0, isConfirmed: isConfirmed) })
+            }
         )
     }
 }

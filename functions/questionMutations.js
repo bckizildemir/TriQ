@@ -18,8 +18,16 @@ const ANSWER_IMAGE_URL_PREFIX = "https://firebasestorage.googleapis.com/";
 const ATTRIBUTION_FIELDS = ["provider", "photoId", "photographer", "photographerURL", "photoURL"];
 const MAX_ATTRIBUTION_FIELD_LENGTH = 512;
 
+// Without `isFavorite` it flips the star. With it, the call asks for that state and may be repeated:
+// a star that another device already took off is not put back. `userId` is who the app meant.
 async function toggleQuestionFavorite({ db, user, data }) {
   const uid = authenticatedUID(user);
+  if (data?.userId !== undefined && data.userId !== uid) {
+    throw new HttpsError("failed-precondition", "Another account is signed in.");
+  }
+  if (data?.isFavorite !== undefined && typeof data.isFavorite !== "boolean") {
+    throw new HttpsError("invalid-argument", "isFavorite must be true or false.");
+  }
   const questionId = requiredDocId(data?.questionId, "questionId");
   const questionRef = db.collection("questions").doc(questionId);
 
@@ -36,22 +44,21 @@ async function toggleQuestionFavorite({ db, user, data }) {
     }
 
     const favoriteUserIds = favoriteUserIdsOf(question);
-    const isFavorite = favoriteUserIds.includes(uid);
-    const updatedFavorites = isFavorite
-      ? favoriteUserIds.filter((value) => value !== uid)
-      : [...favoriteUserIds, uid];
+    const isFavorite = data?.isFavorite ?? !favoriteUserIds.includes(uid);
+    const others = favoriteUserIds.filter((value) => value !== uid);
+    const updatedFavorites = isFavorite ? [...others, uid] : others;
 
     transaction.update(questionRef, {
       favoriteUserIds: updatedFavorites,
     });
     if (isFavorite) {
-      transaction.delete(favoriteRef(db, uid, questionId));
-    } else {
       transaction.set(favoriteRef(db, uid, questionId), favoriteValue(questionId));
+    } else {
+      transaction.delete(favoriteRef(db, uid, questionId));
     }
 
     return {
-      isFavorite: !isFavorite,
+      isFavorite,
       favoriteCount: updatedFavorites.length,
     };
   });

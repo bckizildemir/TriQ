@@ -54,7 +54,7 @@ final class FavoriteStoreTests: XCTestCase {
             await store.toggle(question)
         }
 
-        await store.removeFavorites(writtenBy: "author")
+        await store.removeFavorites(writtenBy: "author", for: "guest-1")
 
         XCTAssertEqual(guests.guestFavorites, ["other", "seeded"])
         XCTAssertEqual(store.favorites.map(\.id), ["other", "seeded"])
@@ -67,11 +67,58 @@ final class FavoriteStoreTests: XCTestCase {
         await store.setIdentity(.account(userId: "user-1"))
         service.emit([theirs, other])
 
-        await store.removeFavorites(writtenBy: "author")
+        await store.removeFavorites(writtenBy: "author", for: "user-1")
 
-        XCTAssertEqual(service.toggleCalls.map(\.questionId), ["theirs"])
-        XCTAssertEqual(service.toggleCalls.first?.currentState, true)
+        // Never a toggle: it would add the star when another device already took it off.
+        XCTAssertTrue(service.toggleCalls.isEmpty)
+        XCTAssertEqual(service.removeCalls.map(\.questionId), ["theirs"])
+        XCTAssertEqual(service.removeCalls.map(\.userId), ["user-1"])
         XCTAssertEqual(store.favorites.map(\.id), ["other"])
+    }
+
+    /// The block was slow, and somebody else is signed in when it is done.
+    func testALateBlockLeavesTheNextAccountsFavoritesAlone() async {
+        let theirs = Question(id: "theirs", text: "?", category: "Daily", source: .userCreated, createdBy: "author")
+        let (store, service, _) = makeStore()
+        await store.setIdentity(.account(userId: "user-2"))
+        service.emit([theirs])
+
+        await store.removeFavorites(writtenBy: "author", for: "user-1")
+
+        XCTAssertTrue(service.toggleCalls.isEmpty)
+        XCTAssertTrue(service.removeCalls.isEmpty)
+        XCTAssertEqual(store.favorites.map(\.id), ["theirs"])
+    }
+
+    func testAnAccountChangeStopsTheRemovalHalfway() async {
+        let first = Question(id: "first", text: "?", category: "Daily", source: .userCreated, createdBy: "author")
+        let second = Question(id: "second", text: "?", category: "Daily", source: .userCreated, createdBy: "author")
+        let (store, service, _) = makeStore()
+        await store.setIdentity(.account(userId: "user-1"))
+        service.emit([first, second])
+        service.duringRemove = {
+            await store.setIdentity(.account(userId: "user-2"))
+            service.emit([first, second])
+        }
+
+        await store.removeFavorites(writtenBy: "author", for: "user-1")
+
+        XCTAssertEqual(service.removeCalls.map(\.userId), ["user-1"])
+        XCTAssertTrue(service.toggleCalls.isEmpty)
+        XCTAssertEqual(store.favorites.count, 2)
+    }
+
+    func testARefusedRemovalPutsTheStarBack() async {
+        let theirs = Question(id: "theirs", text: "?", category: "Daily", source: .userCreated, createdBy: "author")
+        let (store, service, _) = makeStore()
+        await store.setIdentity(.account(userId: "user-1"))
+        service.emit([theirs])
+        service.removeError = FakeFavoriteServiceError.unavailable
+
+        await store.removeFavorites(writtenBy: "author", for: "user-1")
+
+        XCTAssertEqual(service.removeCalls.map(\.questionId), ["theirs"])
+        XCTAssertEqual(store.favorites.map(\.id), ["theirs"])
     }
 
     // MARK: - Optimism, reconciliation, rollback

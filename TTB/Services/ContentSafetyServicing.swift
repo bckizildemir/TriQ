@@ -6,7 +6,7 @@ protocol ContentSafetyServicing: Sendable {
     /// Streams everyone `userId` has blocked. `onChange` runs on the main actor.
     func blockedPeopleListener(
         userId: String,
-        onChange: @escaping @MainActor @Sendable (Result<[BlockedPerson], Error>) -> Void
+        onChange: @escaping @MainActor @Sendable (Result<BlockedPeopleSnapshot, Error>) -> Void
     ) async -> any BlockedPeopleListenerHandle
 
     /// Repeating a report of the same content is harmless: the server keeps one.

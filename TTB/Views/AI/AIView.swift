@@ -88,7 +88,15 @@ struct AIView: View {
             }
             .padding(.horizontal, 20)
 
-            if questions.isEmpty {
+            BlockListRetryNotice()
+
+            if questions.isEmpty, contentSafety?.isBlockListPending == true {
+                if contentSafety?.needsRetry == false {
+                    ProgressView(String(localized: "common.loading"))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 24)
+                }
+            } else if questions.isEmpty {
                 ContentUnavailableView {
                     Label(String(localized: "ai.trio.emptyTitle"), systemImage: "square.and.pencil")
                 } description: {

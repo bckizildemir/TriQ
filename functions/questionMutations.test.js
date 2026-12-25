@@ -61,6 +61,43 @@ test("addQuestionFavorites gives every accepted question a private copy, also on
   assert.equal(db.getDocument("users/user-1/favorites/pending"), undefined);
 });
 
+test("toggleQuestionFavorite with isFavorite false takes the star off and never adds one", async () => {
+  const db = createFakeDb({ "questions/q1": { source: "seeded", favoriteUserIds: ["user-1", "user-2"] } });
+  const remove = () => toggleQuestionFavorite({
+    db,
+    user: { uid: "user-1" },
+    data: { questionId: "q1", isFavorite: false, userId: "user-1" },
+  });
+
+  assert.deepEqual(await remove(), { isFavorite: false, favoriteCount: 1 });
+  assert.deepEqual(await remove(), { isFavorite: false, favoriteCount: 1 });
+  assert.deepEqual(db.getDocument("questions/q1").favoriteUserIds, ["user-2"]);
+  assert.equal(db.getDocument("users/user-1/favorites/q1"), undefined);
+});
+
+test("toggleQuestionFavorite refuses a call meant for another account", async () => {
+  const db = createFakeDb({ "questions/q1": { source: "seeded", favoriteUserIds: ["user-2"] } });
+
+  await assert.rejects(
+    () => toggleQuestionFavorite({
+      db,
+      user: { uid: "user-2" },
+      data: { questionId: "q1", isFavorite: false, userId: "user-1" },
+    }),
+    (error) => error.code === "failed-precondition"
+  );
+  assert.deepEqual(db.getDocument("questions/q1").favoriteUserIds, ["user-2"]);
+});
+
+test("toggleQuestionFavorite refuses an isFavorite that is not true or false", async () => {
+  const db = createFakeDb({ "questions/q1": { source: "seeded", favoriteUserIds: [] } });
+
+  await assert.rejects(
+    () => toggleQuestionFavorite({ db, user: { uid: "user-1" }, data: { questionId: "q1", isFavorite: "no" } }),
+    (error) => error.code === "invalid-argument"
+  );
+});
+
 test("toggleQuestionFavorite rejects unavailable community questions", async () => {
   const db = createFakeDb({
     "questions/q1": {

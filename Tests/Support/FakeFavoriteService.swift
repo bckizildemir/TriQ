@@ -30,6 +30,10 @@ final class FakeFavoriteService: FavoriteServicing {
     var addFavoritesUnavailableIDs: Set<String> = []
 
     private(set) var toggleCalls: [(questionId: String, userId: String, currentState: Bool?)] = []
+    var removeError: Error?
+    /// Runs while a removal is in flight, before the server's answer reaches the store.
+    var duringRemove: (@MainActor () async -> Void)?
+    private(set) var removeCalls: [(questionId: String, userId: String)] = []
     private(set) var addFavoritesCalls: [[String]] = []
     private(set) var listenerUserIDs: [String] = []
     private(set) var handles: [FakeFavoriteListenerHandle] = []
@@ -56,6 +60,17 @@ final class FakeFavoriteService: FavoriteServicing {
             throw error
         case nil:
             return !(currentState ?? false)
+        }
+    }
+
+    func remove(questionId: String, userId: String) async throws {
+        removeCalls.append((questionId: questionId, userId: userId))
+        if let hook = duringRemove {
+            duringRemove = nil
+            await hook()
+        }
+        if let removeError {
+            throw removeError
         }
     }
 

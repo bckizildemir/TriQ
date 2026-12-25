@@ -10,6 +10,13 @@ struct BlockedPeopleView: View {
     var body: some View {
         List {
             if !contentSafety.blockedPeople.isEmpty {
+                if contentSafety.listState == .failed {
+                    Section {
+                        Label(String(localized: .blockedPeopleFailedTitle), systemImage: "wifi.exclamationmark")
+                        Button(String(localized: "common.retry"), action: retry)
+                    }
+                }
+
                 Section {
                     ForEach(contentSafety.blockedPeople) { person in
                         BlockedPersonRow(

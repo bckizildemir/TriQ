@@ -4,7 +4,6 @@ struct SharedQuestionSheetView: View {
     let questionId: String
 
     @EnvironmentObject private var questionModel: QuestionModel
-    @Environment(ContentSafetyStore.self) private var contentSafety: ContentSafetyStore?
     @Environment(\.dismiss) private var dismiss
 
     @State private var question: Question?
@@ -12,8 +11,9 @@ struct SharedQuestionSheetView: View {
 
     var body: some View {
         Group {
-            // A question of a blocked person looks like one that is gone.
-            if let question = question.flatMap({ contentSafety.visible([$0]).first }) {
+            // The editor hides a blocked person's question itself: taking the editor away here would
+            // take an unsaved answer with it.
+            if let question {
                 QuestionDetailModalShell(
                     expandedState: ExpandedQuestionState(
                         question: question,
@@ -25,7 +25,7 @@ struct SharedQuestionSheetView: View {
             } else {
                 NavigationStack {
                     Group {
-                        if isLoading || contentSafety?.isBlockListPending == true {
+                        if isLoading {
                             ProgressView(String(localized: "common.loading"))
                         } else {
                             ContentUnavailableView(
