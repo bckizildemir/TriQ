@@ -12,6 +12,7 @@ try {
 }
 
 const logger = require("firebase-functions/logger");
+const { FAKE_PROVIDER, FakeProviderRefused, currentProjectId, fakeProviderContent } = require("./aiFakeProvider");
 
 const PROVIDERS = {
   groq: {
@@ -67,7 +68,7 @@ async function askAIQuestion(options) {
   const category = normalizedRequiredString(options.data?.category, "category", MAX_CATEGORY_LENGTH);
   const languageName = normalizedLanguageName(options.data?.languageName);
   const prompt = buildAskQuestionPrompt({ question, category, languageName });
-  const content = await makeProviderCall({ ...options, prompt, maxTokens: 500 });
+  const content = await makeProviderCall({ ...options, prompt, maxTokens: 500, expect: { kind: "list", count: 3 } });
   return { responses: parseNumberedList(content, 3, { exactCount: true }) };
 }
 
@@ -76,7 +77,7 @@ async function suggestAIAnswers(options) {
   const question = normalizedRequiredString(options.data?.question, "question", MAX_QUESTION_LENGTH);
   const languageName = normalizedLanguageName(options.data?.languageName);
   const prompt = buildAnswerSuggestionPrompt({ question, languageName });
-  const content = await makeProviderCall({ ...options, prompt, maxTokens: 500 });
+  const content = await makeProviderCall({ ...options, prompt, maxTokens: 500, expect: { kind: "list", count: 3 } });
   return { responses: parseNumberedList(content, 3, { exactCount: true }) };
 }
 
@@ -88,7 +89,7 @@ async function suggestQuickAnswers(options) {
   const limit = normalizedPositiveInt(options.data?.limit, 5, 1, MAX_QUICK_ANSWER_LIMIT);
   const languageName = normalizedLanguageName(options.data?.languageName);
   const prompt = buildQuickAnswerSuggestionPrompt({ question, category, excluding, limit, languageName });
-  const content = await makeProviderCall({ ...options, prompt, maxTokens: 500 });
+  const content = await makeProviderCall({ ...options, prompt, maxTokens: 500, expect: { kind: "list", count: limit } });
   const responses = parseNumberedList(content, limit, { exactCount: false });
   if (responses.length === 0) {
     throw new HttpsError("data-loss", "Provider response did not include valid answers.", { reason: "parsing" });
@@ -102,7 +103,7 @@ async function generateQuestionPrompt(options) {
   const category = normalizedRequiredString(options.data?.category, "category", MAX_CATEGORY_LENGTH);
   const languageName = normalizedLanguageName(options.data?.languageName);
   const prompt = buildQuestionCreationPrompt({ idea, category, languageName });
-  const content = await makeProviderCall({ ...options, prompt, maxTokens: 250 });
+  const content = await makeProviderCall({ ...options, prompt, maxTokens: 250, expect: { kind: "question" } });
   const question = parseDraftQuestion(content);
   if (question.length < 8) {
     throw new HttpsError("data-loss", "Provider response did not include a valid question.", { reason: "empty-response" });
@@ -116,7 +117,7 @@ async function generateQuestionVariations(options) {
   const count = normalizedPositiveInt(options.data?.count, 3, 1, MAX_VARIATION_COUNT);
   const languageName = normalizedLanguageName(options.data?.languageName);
   const prompt = buildVariationPrompt({ topic, count, languageName });
-  const content = await makeProviderCall({ ...options, prompt, maxTokens: 500 });
+  const content = await makeProviderCall({ ...options, prompt, maxTokens: 500, expect: { kind: "json", count } });
   const variations = parseQuestionVariations(content, count);
   if (variations.length < count) {
     logger.warn("generateQuestionVariations.insufficient", {
@@ -149,7 +150,7 @@ async function generateTrioQuestionSuggestions(options) {
     availableCategoryIds,
     languageName,
   });
-  const content = await makeProviderCall({ ...options, prompt, maxTokens: 650 });
+  const content = await makeProviderCall({ ...options, prompt, maxTokens: 650, expect: { kind: "json", count } });
   const result = parseTrioQuestionSuggestions(content, count, availableCategoryIds);
 
   if (result.suggestions.length < count) {
@@ -181,8 +182,20 @@ async function makeProviderCall({
   groqApiKey,
   openRouterApiKey,
   maxTokens,
+  expect,
+  projectId = currentProjectId(),
 }) {
   const providerName = normalizedProvider(provider);
+  if (providerName === FAKE_PROVIDER) {
+    try {
+      return fakeProviderContent({ prompt, expect, projectId });
+    } catch (error) {
+      if (error instanceof FakeProviderRefused) {
+        throw new HttpsError("failed-precondition", "AI provider is not configured.", { reason: "configuration" });
+      }
+      throw error;
+    }
+  }
   const config = PROVIDERS[providerName];
   const apiKey = normalizedApiKey(providerName === "groq" ? groqApiKey : openRouterApiKey, config.secretName);
   const resolvedModel = normalizedModel(model, config.defaultModel);
@@ -263,6 +276,9 @@ function requireAuthenticated(user) {
 
 function normalizedProvider(value) {
   const provider = typeof value === "string" ? value.trim().toLowerCase() : "groq";
+  if (provider === FAKE_PROVIDER) {
+    return provider;
+  }
   if (!PROVIDERS[provider]) {
     throw new HttpsError("failed-precondition", "AI provider is not configured.", { reason: "configuration" });
   }

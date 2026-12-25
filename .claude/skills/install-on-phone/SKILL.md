@@ -10,7 +10,7 @@ Both repos share `Scripts/xcb.sh`, so these steps are the same in TriQ and Purrt
 
 | Repo | Project (`<Project>`) | Bundle ID |
 |---|---|---|
-| TriQ | `TTB` | `app.berke.can.kizildemir.ttb` |
+| TriQ | `TTB` | `app.berke.can.kizildemir.ttb.staging` (Debug talks to staging, docs/adr/0014) |
 | Purrtine | `Purrtine` | `com.berkecankizildemir.CatCareCalendar` |
 
 ## 1. Find the phone

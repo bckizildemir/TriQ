@@ -20,24 +20,20 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         // a suite that reads the shared `NotificationService` reaches `Auth.auth()`, which traps
         // when the default app is missing.
         if UnitTestHost.isHostingUnitTests {
-            if FirebaseApp.app() == nil {
-                FirebaseApp.configure()
-            }
+            FirebaseConfigurator.configureDefaultApp(allowsPlaceholder: true)
             return true
         }
 
-        // Before every FirebaseApp.configure() below, including the harness one: Firebase reads the
+        // Before every FirebaseConfigurator call below, including the harness one: Firebase reads the
         // App Check factory while it configures.
         AppCheckInstaller.install(AppCheckPolicy.provider(for: .current))
 
         if UITestLaunchOptions.shouldSkipFirebaseConfiguration {
-            if FirebaseApp.app() == nil {
-                FirebaseApp.configure()
-            }
+            FirebaseConfigurator.configureDefaultApp(allowsPlaceholder: true)
             return true
         }
 
-        FirebaseApp.configure()
+        FirebaseConfigurator.configureDefaultApp(allowsPlaceholder: false)
 
         logger.info("Firebase configured for project \(FirebaseApp.app()?.options.projectID ?? "N/A")")
         NotificationService.shared.configure(application: application)

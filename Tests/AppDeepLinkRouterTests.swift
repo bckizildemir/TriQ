@@ -4,29 +4,30 @@ import Testing
 
 @MainActor
 struct AppDeepLinkRouterTests {
-    private let questionURL = URL(string: "https://triq.web.app/q/question-1")!
-    private let otherQuestionURL = URL(string: "https://triq.web.app/q/question-2")!
-    private let listURL = URL(string: "https://triq.web.app/l/list-code")!
+    /// The unit tests run a Debug build, so the default router opens the staging site's links.
+    private let questionURL = URL(string: "https://\(AppWebHost.current)/q/question-1")!
+    private let otherQuestionURL = URL(string: "https://\(AppWebHost.current)/q/question-2")!
+    private let listURL = URL(string: "https://\(AppWebHost.current)/l/list-code")!
 
-    /// The new public address plus the two hosts that links shared before the move still use.
-    nonisolated private static let acceptedHosts = [
+    /// A Release build opens the public address plus the two hosts that links shared before the move use.
+    nonisolated private static let productionHosts = [
         "triq.web.app",
         "ttbp-9d652.web.app",
         "ttbp-9d652.firebaseapp.com",
     ]
 
-    @Test(arguments: acceptedHosts)
+    @Test(arguments: productionHosts)
     func questionLinkOpensOnEveryAcceptedHost(host: String) throws {
-        let router = AppDeepLinkRouter()
+        let router = AppDeepLinkRouter(environment: .production)
 
         router.handle(try #require(URL(string: "https://\(host)/q/question-1")))
 
         #expect(router.sharedQuestion?.questionId == "question-1")
     }
 
-    @Test(arguments: acceptedHosts)
+    @Test(arguments: productionHosts)
     func listLinkOpensOnEveryAcceptedHost(host: String) throws {
-        let router = AppDeepLinkRouter()
+        let router = AppDeepLinkRouter(environment: .production)
 
         router.handle(try #require(URL(string: "https://\(host)/share/lists/list-code")))
 
@@ -96,7 +97,7 @@ struct AppDeepLinkRouterTests {
 
     @Test func sameQuestionLinkWhileOpenIsIgnoredAndDoesNotHoldTheRouter() {
         let router = AppDeepLinkRouter()
-        let thirdURL = URL(string: "https://triq.web.app/q/question-3")!
+        let thirdURL = URL(string: "https://\(AppWebHost.current)/q/question-3")!
 
         router.handle(questionURL)
         router.handle(questionURL)
@@ -173,7 +174,7 @@ struct AppDeepLinkRouterTests {
         router.onboardingPhase = .running
 
         router.handle(listURL)
-        router.handle(try #require(URL(string: "https://triq.web.app/l/other-code")))
+        router.handle(try #require(URL(string: "https://\(AppWebHost.current)/l/other-code")))
         router.onboardingPhase = .idle
 
         #expect(router.sharedQuestionList?.shareCode == "other-code")
@@ -274,7 +275,7 @@ struct AppDeepLinkRouterTests {
         router.onboardingPhase = .running
         router.handle(listURL)
         router.handle(questionURL)
-        router.handle(try #require(URL(string: "https://triq.web.app/l/newer-code")))
+        router.handle(try #require(URL(string: "https://\(AppWebHost.current)/l/newer-code")))
 
         router.onboardingPhase = .idle
         router.sharedQuestion = nil
@@ -451,5 +452,34 @@ struct AppDeepLinkRouterTests {
 
         #expect(router.sharedQuestionList?.shareCode == "list-code")
         #expect(router.heldQuestionList == nil)
+    }
+
+    // MARK: - Staging and production stay apart (docs/adr/0014)
+
+    @Test(arguments: productionHosts)
+    func aStagingBuildIgnoresProductionLinks(host: String) throws {
+        let router = AppDeepLinkRouter(environment: .staging)
+
+        router.handle(try #require(URL(string: "https://\(host)/q/question-1")))
+        router.handle(try #require(URL(string: "https://\(host)/share/lists/list-code")))
+
+        #expect(router.sharedQuestion == nil)
+        #expect(router.sharedQuestionList == nil)
+    }
+
+    @Test func aStagingBuildOpensStagingLinks() throws {
+        let router = AppDeepLinkRouter(environment: .staging)
+
+        router.handle(try #require(URL(string: "https://\(AppWebHost.stagingHost)/share/lists/list-code")))
+
+        #expect(router.sharedQuestionList?.shareCode == "list-code")
+    }
+
+    @Test func aProductionBuildIgnoresStagingLinks() throws {
+        let router = AppDeepLinkRouter(environment: .production)
+
+        router.handle(try #require(URL(string: "https://\(AppWebHost.stagingHost)/q/question-1")))
+
+        #expect(router.sharedQuestion == nil)
     }
 }

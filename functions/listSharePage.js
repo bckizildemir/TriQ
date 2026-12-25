@@ -1,8 +1,6 @@
-const { appListShareUrl, canonicalListShareUrl } = require("./shareRoutes");
+const { appListShareUrl, canonicalListShareUrl, publicHost } = require("./shareRoutes");
 
 const LOGO_PATH = "/assets/launch-logo.png";
-const LOGO_URL = `https://triq.web.app${LOGO_PATH}`;
-const HOME_URL = "https://triq.web.app/";
 
 // The one place the install target and the support address live. The owner has not given an App Store
 // URL or a support address yet, so the install button defaults to the TestFlight invite and the support
@@ -294,7 +292,7 @@ function renderListSharePage({
     <meta property="og:type" content="article">
     <meta property="og:locale" content="tr_TR">
     <meta property="og:url" content="${escapedShareUrl}">
-    <meta property="og:image" content="${LOGO_URL}">
+    <meta property="og:image" content="${publicHost()}${LOGO_PATH}">
     <meta name="twitter:card" content="summary">
     <meta name="theme-color" content="#F7F1E8">
     <link rel="canonical" href="${escapedShareUrl}">
@@ -304,7 +302,7 @@ function renderListSharePage({
   </head>
   <body>
     <main>
-      <a class="brand" href="${HOME_URL}">
+      <a class="brand" href="${publicHost()}/">
         <img src="${LOGO_PATH}" alt="">
         <span>TriQ</span>
       </a>
@@ -351,7 +349,7 @@ function renderListUnavailablePage({ kind = "unavailable", config = SHARE_PAGE_C
   </head>
   <body>
     <main>
-      <a class="brand" href="${HOME_URL}">
+      <a class="brand" href="${publicHost()}/">
         <img src="${LOGO_PATH}" alt="">
         <span>TriQ</span>
       </a>
@@ -360,7 +358,7 @@ function renderListUnavailablePage({ kind = "unavailable", config = SHARE_PAGE_C
         <p>${escapeHtml(body)}</p>
         <div class="actions">
           <a class="button" id="install-link" href="${escapedInstallUrl}">TriQ'yu indir</a>
-          <a class="button secondary" href="${HOME_URL}">TriQ'yu keşfet</a>
+          <a class="button secondary" href="${publicHost()}/">TriQ'yu keşfet</a>
         </div>
         ${supportMarkup(config)}
       </section>
