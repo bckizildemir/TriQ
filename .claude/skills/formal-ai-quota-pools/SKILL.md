@@ -140,7 +140,7 @@ Covered: `functions/aiUsageLimit.js` (`consumeDailyQuota`, `nextProjectDocument`
 only), `functions/accountDeletion.js` (`deleteOwnAccountData`, the `aiUsageDaily` delete),
 `firestore.rules` (`aiUsageDaily`, `aiUsageProjectDaily`).
 
-Sync commit: `ac264cd709e49bdaac71da1abc6e510f682a334f` (2026-12-24). Only username identity lookup changed in functions/index.js. The AI callable wrapper, options and quota order are unchanged. The covered files are listed in `covered.txt`. Proved at `b5b03d7` (the #153 fix): two
+Sync commit: `33330fad529aeeb9b1369db6958de71a55749b16` (2026-12-25; re-read: claimUsername and releaseUsername take the identity from Auth. aiCallable and the quota functions are unchanged. Previous reviews: 2026-12-24). Only username identity lookup changed in functions/index.js. The AI callable wrapper, options and quota order are unchanged. The covered files are listed in `covered.txt`. Proved at `b5b03d7` (the #153 fix): two
 scratch breaks in `functions/aiUsageLimit.js` were caught and dropped: `used > limit` in
 `nextProjectDocument` (`PoolWithinDailyLimit` CHANGED on all four configs) and calling the handler
 before `consumeDailyQuota` (`UidWithinDailyLimit` CHANGED on `core`).

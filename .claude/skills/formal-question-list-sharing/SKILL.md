@@ -85,7 +85,7 @@ Coverage (each action's comment gives the lines):
 - `TTB/Views/Main/SharedQuestionListViews.swift`: the order preview -> Accept, and that Remove
   Shared List stays enabled while Send Answers is in flight.
 
-Sync commit: `4b11b5a038b01d907c206cab86d59e67560ed7fc` (2026-12-24). The share write, recipient read and batch still run in that order. A list-delete retry can resume at the recipient read. List deletion remains outside the model. The covered files are listed in `covered.txt`.
+Sync commit: `33330fad529aeeb9b1369db6958de71a55749b16` (2026-12-25; re-read: a list-delete retry also sweeps the recipients of a share that is already revoked. It repeats the modelled revoke steps. Previous reviews: 2026-12-24). The share write, recipient read and batch still run in that order. A list-delete retry can resume at the recipient read. List deletion remains outside the model. The covered files are listed in `covered.txt`.
 
 `check.sh` fails with exit 3 when a line the model stands on is gone (`anchor` lines in the script),
 and prints a NOTE when a covered file changed since the sync commit. Then: re-read the changed
