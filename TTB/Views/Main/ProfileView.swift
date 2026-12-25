@@ -463,19 +463,8 @@ struct SettingsSectionView: View {
         Divider()
           .padding(.leading, 76)
 
-        Link(destination: URL(string: "mailto:support@example.com")!) {
-          SettingsRowView(
-            icon: "envelope",
-            iconColor: .orange,
-            title: String(localized: "profile.settings.feedback")
-          )
-          .padding(.horizontal, 20)
-        }
-        .buttonStyle(ScaleButtonStyle())
-        .disabled(actionsDisabled)
-
-        Divider()
-          .padding(.leading, 76)
+        SupportLinkRow()
+          .disabled(actionsDisabled)
 
         Button(action: signOut) {
           SettingsRowView(
@@ -1165,6 +1154,9 @@ struct GuestSettingsSectionView: View {
       ProfileSectionHeader(title: String(localized: "common.account"))
 
       VStack(spacing: 0) {
+        SupportLinkRow()
+          .disabled(actionsDisabled)
+
         Button {
           showingSignOutConfirmation = true
         } label: {

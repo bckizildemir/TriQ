@@ -10,7 +10,7 @@ import Foundation
 struct AppConfig {
     // MARK: - Onboarding & Legal
     static let onboardingVersion = 2
-    static let legalVersion = "2026-03"
+    static let legalVersion = "2026-12"
     static let aiTabDisclosureVersion = 1
     static let guestDailyAIQueryLimit = 5
 
@@ -21,6 +21,11 @@ struct AppConfig {
 
     static var privacyURL: URL? {
         AppWebHost.url(path: "/privacy.html")
+    }
+
+    /// The support page: contact address and common questions. Feedback in Profile opens it.
+    static var supportURL: URL? {
+        AppWebHost.url(path: "/support")
     }
 
     // MARK: - AI

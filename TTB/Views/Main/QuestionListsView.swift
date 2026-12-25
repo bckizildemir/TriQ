@@ -150,7 +150,7 @@ struct QuestionListsContentView: View {
     private var listsView: some View {
         List {
             if !questionListStore.lists.isEmpty || !questionListStore.pendingCreations.isEmpty {
-                Section("Question Lists") {
+                Section(String(localized: .questionListsTitle)) {
                     ForEach(questionListStore.pendingCreations) { pending in
                         PendingListRowView(
                             pending: pending,

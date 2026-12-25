@@ -361,14 +361,16 @@ struct OnboardingFlowView: View {
         .font(.caption)
         .foregroundStyle(.secondary)
 
-      if let privacyURL = viewModel.privacyURL {
-        Link(String(localized: "onboarding.legal.privacy"), destination: privacyURL)
-          .font(.caption.weight(.semibold))
-      }
+      HStack(spacing: 0) {
+        if let privacyURL = viewModel.privacyURL {
+          Link(String(localized: "onboarding.legal.privacy"), destination: privacyURL)
+            .font(.caption.weight(.semibold))
+        }
 
-      Text(OnboardingContent.legalInlineSuffix)
-        .font(.caption)
-        .foregroundStyle(.secondary)
+        Text(OnboardingContent.legalInlineSuffix)
+          .font(.caption)
+          .foregroundStyle(.secondary)
+      }
     }
   }
 
