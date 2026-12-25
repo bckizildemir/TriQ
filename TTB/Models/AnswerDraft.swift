@@ -205,6 +205,19 @@ struct AnswerDraft {
         return recovered
     }
 
+    /// This draft with `answer`'s stored images in the given slots, where it shows none itself.
+    ///
+    /// For a draft kept after a failed save: its editor never saw a photo that was still uploading.
+    func fillingEmptyImages(at filled: [Int], from answer: NormalizedAnswer?) -> AnswerDraft {
+        guard let answer else { return self }
+        var draft = self
+        for index in filled where !slots[index].image.isPresent {
+            guard let url = answer.urls[index] else { continue }
+            draft[index].image = .saved(url: url, attribution: answer.attributions[index])
+        }
+        return draft
+    }
+
     /// The draft as it stands once pending uploads have been handed off.
     ///
     /// Matches what the editor did by hand after starting a background save: forget the local image

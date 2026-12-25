@@ -79,6 +79,9 @@ protocol AnswerCaching: AnyObject {
     /// the user typed. `nil` forgets it.
     func keepUnsavedDraft(_ draft: AnswerDraft?, for questionId: String)
 
+    /// What ``keepUnsavedDraft(_:for:)`` holds for a question, if anything.
+    func unsavedDraft(for questionId: String) -> AnswerDraft?
+
     /// The image the device still holds for one slot while its upload runs, if any.
     func pendingImage(slotIndex: Int, for questionId: String) -> UIImage?
 }

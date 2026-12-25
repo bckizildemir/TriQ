@@ -165,6 +165,10 @@ final class FakeAnswerHost: AnswerCaching, AnswerSaveErrorReporting {
         unsavedDrafts[questionId] = draft
     }
 
+    func unsavedDraft(for questionId: String) -> AnswerDraft? {
+        unsavedDrafts[questionId]
+    }
+
     func pendingImage(slotIndex: Int, for questionId: String) -> UIImage? {
         pendingImages[questionId]?[slotIndex]
     }

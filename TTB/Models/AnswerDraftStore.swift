@@ -233,7 +233,13 @@ final class AnswerDraftStore {
             // would be about an answer the user has already replaced.
             if !isSuperseded(plan) {
                 // The editor closed when the save started, so this is the only copy of the answer.
-                host.keepUnsavedDraft(plan.draft, for: plan.questionId)
+                let cached = cachedAnswer(for: plan, in: host)
+                // A photo that was there at opening and is gone now was removed by the user.
+                let unseen = (0 ..< AnswerDraft.slotCount).filter { plan.baseline.urls[$0] == nil }
+                host.keepUnsavedDraft(
+                    plan.draft.fillingEmptyImages(at: unseen, from: cached),
+                    for: plan.questionId
+                )
                 host.report(.textSaveFailed)
             }
             return
@@ -455,6 +461,10 @@ final class AnswerDraftStore {
             attributions: attributions
         )
         host.cache(merged, for: plan.questionId)
+        // A failed text edit left its draft behind without this photo; retrying it would delete it.
+        if let kept = host.unsavedDraft(for: plan.questionId) {
+            host.keepUnsavedDraft(kept.fillingEmptyImages(at: mergedSlots, from: merged), for: plan.questionId)
+        }
 
         do {
             try await persistMergedUpload(merged, plan, in: host)
