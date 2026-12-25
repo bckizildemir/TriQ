@@ -73,6 +73,12 @@ struct QuestionCardExpandedView: View {
     @State private var isShowingQuestionLists = false
     @State private var dismissedGuestWarningQuestionID: String?
 
+    /// The stored answer when the editor opened. `baseline` follows the model when the parent
+    /// renders again; this does not.
+    @State private var openedAnswer: NormalizedAnswer
+    /// A save started or the user closed. A draft whose save fails now is for the next editor.
+    @State private var isClosing = false
+
     /// What the editor opened with, for deciding whether anything changed and which images went away.
     private let baseline: NormalizedAnswer
 
@@ -199,7 +205,9 @@ struct QuestionCardExpandedView: View {
         )
 
         baseline = opened
-        _draft = State(initialValue: AnswerDraft(opened))
+        _openedAnswer = State(initialValue: opened)
+        // Over the stored baseline, so a draft whose save failed counts as unsaved changes.
+        _draft = State(initialValue: model.unsavedDraft(for: questionId) ?? AnswerDraft(opened))
     }
 
     var body: some View {
@@ -299,6 +307,12 @@ struct QuestionCardExpandedView: View {
             hasUnsavedChanges: hasUnsavedChanges,
             onSave: { _ = commitDraft() }
         )
+        .modifier(UnsavedDraftRecovery(
+            model: model,
+            questionId: question.id,
+            isEditing: !isClosing,
+            onRecover: { draft = draft.recovering($0, openedWith: openedAnswer) }
+        ))
         .task(id: question.id) {
             analytics.capture(.questionCardOpened)
             await loadQuickAnswerSuggestions()
@@ -1158,6 +1172,7 @@ struct QuestionCardExpandedView: View {
         )
 
         if started {
+            isClosing = true
             analytics.capture(.answerSaved(hasImage: draft.indices.contains { draft[$0].image.isPresent }))
         }
 
@@ -1181,6 +1196,7 @@ struct QuestionCardExpandedView: View {
     }
 
     private func dismissFullscreen() {
+        isClosing = true
         if let onClose {
             onClose()
         } else {

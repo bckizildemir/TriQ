@@ -9,6 +9,9 @@ import SwiftUI
 struct AnswerSavePlan {
     let questionId: String
 
+    /// The editor's draft as the user left it, handed back if the save fails.
+    let draft: AnswerDraft
+
     /// What the editor opened with. Only used to notice images the user removed.
     let baseline: NormalizedAnswer
 
@@ -141,6 +144,7 @@ final class AnswerDraftStore {
 
         return AnswerSavePlan(
             questionId: questionId,
+            draft: draft,
             baseline: baseline,
             previous: previous,
             optimistic: optimistic,
@@ -178,6 +182,7 @@ final class AnswerDraftStore {
         newestSave[plan.questionId] = plan.sequence
         host.cache(optimisticKeepingURLsLandedSinceOpen(plan, in: host), for: plan.questionId)
         host.setPendingImages(plan.previews, for: plan.questionId)
+        host.keepUnsavedDraft(nil, for: plan.questionId)
     }
 
     /// The reopened editor froze empty slots while an earlier upload was still running. If that
@@ -227,6 +232,8 @@ final class AnswerDraftStore {
             // A newer save of this question reports its own outcome; an error for this older one
             // would be about an answer the user has already replaced.
             if !isSuperseded(plan) {
+                // The editor closed when the save started, so this is the only copy of the answer.
+                host.keepUnsavedDraft(plan.draft, for: plan.questionId)
                 host.report(.textSaveFailed)
             }
             return
