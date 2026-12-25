@@ -17,12 +17,13 @@ Release 1.0 (owner, 2026-12-25): one branch, `release/1.0`, merged once with one
 ## Last updated
 
 2026-12-26: `release/1.0` made from `report-screens` (`fd34f7a`: the tried trial version `dcca08e` plus the report, block
-and AI permission screens), the last heads of ten PRs and `support-page` (support, privacy and terms pages).
+and AI permission screens), the last heads of ten PRs, `support-page` (support, privacy and terms pages) and `server-prep` (Turkish letters
+on the web pages, one live index kept).
 What was tried, and what stayed BLOCKED, is in the release PR.
 
 ## Next step
 
-1. Merge the last app fixes from `report-screens` into `release/1.0` and wait for CI.
+1. Try the final commit of `release/1.0` in the app (the release PR says what is untried).
 2. Owner's yes for the merge.
 3. Production deploy, each step with the owner's yes. Before `storage.rules`: the Storage service account needs the role
    `roles/firebaserules.firestoreServiceAgent`, or every photo upload is refused.
@@ -37,6 +38,9 @@ evidence package in CI), #362 (crash symbols to PostHog) and every Dependabot PR
 - Not provable on a simulator or with one device: #365 (push token per account), #375 (push token cleanup), and a second
   device that still holds a deleted account's token (#363, #389).
 - #376 (image retry) is proven by unit tests; no load failed in the trial.
+- The new legal version `2026-12` shows the whole intro once more to an existing user; read in the code, not tried.
+- A shared question's web page and link preview are always Turkish. About 98 app texts have no Turkish version, most on
+  admin or list sharing screens.
 - PostHog: `error_shown` and the daily-limit event of the Trio and AI screens are not sent; nobody has seen events
   arrive from a Release build. Events queued before a withdrawal may still be sent.
 - #223 (answer image paths not proven), #213 and #211 (image viewer limits), #240 (slowest server starts miss the save
@@ -46,7 +50,8 @@ evidence package in CI), #362 (crash symbols to PostHog) and every Dependabot PR
 ## Waits for the owner
 
 - Support, privacy and terms pages: minimum age, reply time, law, effective date, support mailbox, name of the person or
-  company. None is decided. They are yellow marks in `Website/`; the pages must not go live with them.
+  company. None is decided. They are yellow marks in `Website/`; the pages must not go live with them, and
+  Profile > Feedback and the home page's beta button now open the support page.
 - #139 (server copies before launch): decide the copy cap once there is a release date; it needs a deploy.
 - #219 and #221 (firebase-admin 14), #21 and #22 (Swift 6 stages 5a and 5b), #44 (keyboard under the image menu).
 - #68 (UI tests in CI): one run on GitHub gave 51 of 53 passed; keeping them on is a later decision.
