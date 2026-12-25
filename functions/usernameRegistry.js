@@ -88,7 +88,9 @@ function validateClaimableUsername(displayUsername) {
     );
   }
   if (isBlockedUsername(displayUsername)) {
-    throw new HttpsError("invalid-argument", "This username is not allowed.");
+    throw new HttpsError("invalid-argument", "This username is not allowed.", {
+      reason: "username-not-allowed",
+    });
   }
 }
 

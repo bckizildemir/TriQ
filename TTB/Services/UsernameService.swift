@@ -8,6 +8,7 @@ struct ClaimedUsername {
 
 enum UsernameServiceError: LocalizedError {
   case invalidUsername
+  case usernameNotAllowed
   case usernameAlreadyExists
   case userNotFound
   case missingEmail
@@ -20,6 +21,8 @@ enum UsernameServiceError: LocalizedError {
       return AppLocalization.prefersEnglish
         ? "Enter a valid username."
         : "Geçerli bir kullanıcı adı gir."
+    case .usernameNotAllowed:
+      return String(localized: "auth.error.usernameNotAllowed")
     case .usernameAlreadyExists:
       return String(localized: "auth.error.usernameTaken")
     case .userNotFound:
@@ -107,7 +110,7 @@ final class UsernameService: Sendable {
     }
   }
 
-  private func mapFunctionsError(_ error: Error, context: FunctionCallContext) -> Error {
+  func mapFunctionsError(_ error: Error, context: FunctionCallContext) -> Error {
     let nsError = error as NSError
     guard nsError.domain == FunctionsErrorDomain else {
       return error
@@ -124,14 +127,17 @@ final class UsernameService: Sendable {
         return UsernameServiceError.userNotFound
       }
     case .invalidArgument:
-      return UsernameServiceError.invalidUsername
+      let details = nsError.userInfo[FunctionsErrorDetailsKey] as? [String: Any]
+      return details?["reason"] as? String == "username-not-allowed"
+        ? UsernameServiceError.usernameNotAllowed
+        : UsernameServiceError.invalidUsername
     default:
       return UsernameServiceError.unknown(error)
     }
   }
 }
 
-private enum FunctionCallContext {
+enum FunctionCallContext {
   case claimUsername
   case resolveUsername
 }

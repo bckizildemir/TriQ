@@ -60,7 +60,7 @@ test("claimUsername refuses a name with a blocked word and writes nothing", asyn
       isAnonymous: false,
       createServerTimestamp: () => SERVER_TIMESTAMP,
     }),
-    (error) => error.code === "invalid-argument"
+    (error) => error.code === "invalid-argument" && error.details?.reason === "username-not-allowed"
   );
   assert.equal(db.getDocument("usernames", "xxfuckxx"), undefined);
   assert.equal(db.getDocument("users", "user-1").username, "User");

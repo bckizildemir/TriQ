@@ -7400,6 +7400,23 @@
         }
       }
     },
+    "auth.error.usernameNotAllowed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This name cannot be used. Pick another one."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu ad kullanılamaz. Başka bir ad seç."
+          }
+        }
+      }
+    },
     "auth.error.usernameServiceUnavailable" : {
       "extractionState" : "manual",
       "localizations" : {
