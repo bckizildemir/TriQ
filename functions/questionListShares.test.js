@@ -859,6 +859,157 @@ for (const exit of ["leave", "revoke"]) {
   });
 }
 
+const liveMarker = () => ({ expiresAt: new Date(Date.now() + 60 * 60 * 1000) });
+
+test("acceptQuestionListShare refuses a leftover token and stores no recipient", async () => {
+  const db = createFakeDb({
+    "deletedAccounts/recipient": liveMarker(),
+    "users/owner": { username: "Berke" },
+    "users/recipient": { username: "Ada" },
+    "questionListShares/share-1": {
+      ownerId: "owner",
+      listName: "Friends",
+      questionIds: ["q1"],
+      shareCode: "code-1",
+      recipientCap: 25,
+      acceptedRecipientCount: 0,
+      status: "active",
+      isLinkEnabled: true,
+    },
+  });
+
+  await assert.rejects(
+    () => acceptQuestionListShare({
+      db,
+      user: { uid: "recipient", isAnonymous: false },
+      data: { shareCode: "code-1" },
+      createServerTimestamp: () => "now",
+    }),
+    (error) => error.code === "unauthenticated"
+  );
+  assert.equal(db.getDocument("questionListShares/share-1/recipients/recipient"), undefined);
+  assert.equal(db.getDocument("questionListShares/share-1").acceptedRecipientCount, 0);
+});
+
+test("sendQuestionListShareReply refuses a leftover token and stores no reply", async () => {
+  const db = createFakeDb({
+    "deletedAccounts/recipient": liveMarker(),
+    "users/recipient": { username: "Ada" },
+    "questionListShares/share-1": {
+      ownerId: "owner",
+      listName: "Friends",
+      questionIds: ["q1"],
+      shareCode: "code-1",
+      status: "active",
+      isLinkEnabled: true,
+    },
+    "questionListShares/share-1/recipients/recipient": {
+      recipientId: "recipient",
+      status: "accepted",
+    },
+    "questions/q1/userAnswers/recipient": {
+      userId: "recipient",
+      answers: ["Tea", "", ""],
+    },
+  });
+
+  await assert.rejects(
+    () => sendQuestionListShareReply({
+      db,
+      user: { uid: "recipient", isAnonymous: false },
+      data: { shareId: "share-1" },
+      createServerTimestamp: () => "now",
+    }),
+    (error) => error.code === "unauthenticated"
+  );
+  assert.equal(
+    db.getDocument("questionListShares/share-1/recipients/recipient").latestReplyAnswerSnapshots,
+    undefined
+  );
+});
+
+test("the other share writes refuse a leftover token and leave the share unchanged", async () => {
+  const db = createFakeDb({
+    "deletedAccounts/owner": liveMarker(),
+    "deletedAccounts/recipient": liveMarker(),
+    "users/owner": { username: "Berke" },
+    "questionLists/list-1": {
+      ownerId: "owner",
+      name: "Friends",
+      questionIds: ["q1"],
+    },
+    "questionListShares/share-1": {
+      ownerId: "owner",
+      listName: "Friends",
+      questionIds: ["q1"],
+      shareCode: "code-1",
+      recipientCap: 25,
+      acceptedRecipientCount: 1,
+      status: "active",
+      isLinkEnabled: true,
+    },
+    "questionListShares/share-1/recipients/recipient": {
+      recipientId: "recipient",
+      status: "accepted",
+      unreadByOwner: true,
+    },
+  });
+  const owner = { uid: "owner", isAnonymous: false };
+  const recipient = { uid: "recipient", isAnonymous: false };
+  const stamp = () => "now";
+
+  await assert.rejects(
+    () => createQuestionListShare({
+      db,
+      user: owner,
+      data: { listId: "list-1" },
+      createServerTimestamp: stamp,
+      createShareCode: () => "new-code",
+    }),
+    (error) => error.code === "unauthenticated"
+  );
+  await assert.rejects(
+    () => disableQuestionListShare({
+      db, user: owner, data: { shareId: "share-1" }, createServerTimestamp: stamp,
+    }),
+    (error) => error.code === "unauthenticated"
+  );
+  await assert.rejects(
+    () => regenerateQuestionListShareLink({
+      db, user: owner, data: { shareId: "share-1" }, createServerTimestamp: stamp,
+      createShareCode: () => "regen-code",
+    }),
+    (error) => error.code === "unauthenticated"
+  );
+  await assert.rejects(
+    () => revokeQuestionListShare({
+      db, user: owner, data: { shareId: "share-1" }, createServerTimestamp: stamp,
+    }),
+    (error) => error.code === "unauthenticated"
+  );
+  await assert.rejects(
+    () => leaveQuestionListShare({
+      db, user: recipient, data: { shareId: "share-1" }, createServerTimestamp: stamp,
+    }),
+    (error) => error.code === "unauthenticated"
+  );
+  await assert.rejects(
+    () => markQuestionListShareReplySeen({
+      db,
+      user: owner,
+      data: { shareId: "share-1", recipientId: "recipient" },
+      createServerTimestamp: stamp,
+    }),
+    (error) => error.code === "unauthenticated"
+  );
+
+  assert.equal(db.getDocument("questionListShares/share-1").shareCode, "code-1");
+  assert.equal(db.getDocument("questionListShares/share-1").isLinkEnabled, true);
+  assert.equal(db.getDocument("questionListShares/share-1").status, "active");
+  assert.equal(db.getDocument("questionListShares/share-1/recipients/recipient").status, "accepted");
+  assert.equal(db.getDocument("questionListShares/share-1/recipients/recipient").unreadByOwner, true);
+});
+
 function createRaceDb() {
   return createFakeDb({
     "questionLists/list-1": { ownerId: "owner", name: "Trip", questionIds: ["q1"] },

@@ -135,7 +135,7 @@ test("accept enforces App Check and shares the create and reply daily quota (#29
   ]) {
     assert.match(
       source,
-      new RegExp(`exports\\.${name} = onCall\\(\\{ region: REGION, enforceAppCheck: true \\}, withDailyQuota\\(\\{ db, group: SHARE_WRITE_GROUP \\}, `),
+      new RegExp(`exports\\.${name} = onCall\\(\\{ region: REGION, enforceAppCheck: true \\}, withLiveAccount\\(\\{ db \\}, withDailyQuota\\(\\{ db, group: SHARE_WRITE_GROUP \\}, `),
       `${name} must enforce App Check and use the SHARE_WRITE_GROUP daily quota`
     );
   }

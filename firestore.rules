@@ -97,7 +97,7 @@ service cloud.firestore {
 
       // Admins can create/delete any question. Permanent users can publish only
       // their own public Trio prompts.
-      allow create: if isAdmin() || (
+      allow create: if !accountIsDeleted(request.auth.uid) && (isAdmin() || (
         isPermanentUser() &&
         request.resource.data.keys().hasOnly([
           'text', 'category', 'contentId', 'localizedTexts', 'languageCode', 'source', 'createdAt', 'createdBy', 'creatorUsername', 'isAnnounced', 'moderationStatus', 'featuredPlacement'
@@ -125,13 +125,13 @@ service cloud.firestore {
           (request.resource.data.localizedTexts is map && request.resource.data.localizedTexts.size() <= 16)) &&
         (!(request.resource.data.keys().hasAny(['languageCode'])) ||
           (request.resource.data.languageCode is string && request.resource.data.languageCode.size() <= 16))
-      );
+      ));
 
       allow delete: if isAdmin();
 
       // Update logic: An operation is allowed if the user is an admin OR
       // if it's a regular user updating only specific, allowed fields.
-      allow update: if isAdmin() || (
+      allow update: if !accountIsDeleted(request.auth.uid) && (isAdmin() || (
         isPermanentUser() &&
         resource.data.createdBy == request.auth.uid &&
         resource.data.source == 'userCreated' &&
@@ -140,7 +140,7 @@ service cloud.firestore {
         // the attribution must equal the user's username after that batch.
         isOwnUsername(request.resource.data.creatorUsername,
                       getAfter(/databases/$(database)/documents/users/$(request.auth.uid)))
-      );
+      ));
 
     }
 
@@ -208,6 +208,7 @@ service cloud.firestore {
       allow update: if 
           // Rule for Regular Users: They can update their own document...
           (isAuthenticated() && request.auth.uid == userId &&
+            !accountIsDeleted(userId) &&
             request.resource.data.diff(resource.data).affectedKeys().hasOnly([
               'username', 'email', 'updatedAt', 'hasProfilePicture',
               'usernameNormalized', 'profileImageURL', 'isAnonymous',

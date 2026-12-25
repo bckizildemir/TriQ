@@ -177,13 +177,26 @@ test("saveSuggestedAnswerImage rejects non-Pexels image URLs", async () => {
   );
 });
 
-function questionDb(existingIds = ["question-1"]) {
+function questionDb(existingIds = ["question-1"], extraDocuments = {}) {
+  const documents = new Map(Object.entries(extraDocuments));
   return {
     collection(name) {
-      assert.equal(name, "questions");
       return {
         doc(id) {
-          return { get: async () => ({ exists: existingIds.includes(id) }) };
+          const path = `${name}/${id}`;
+          return {
+            id,
+            path,
+            get: async () => {
+              if (name === "questions") {
+                return { exists: existingIds.includes(id) };
+              }
+              return {
+                exists: documents.has(path),
+                data: () => documents.get(path),
+              };
+            },
+          };
         },
       };
     },
@@ -211,6 +224,72 @@ function saveRequest(overrides = {}) {
     ...overrides,
   };
 }
+
+const liveMarker = () => ({ expiresAt: new Date(Date.now() + 60 * 60 * 1000) });
+
+test("saveSuggestedAnswerImage refuses a leftover token and stores no file", async () => {
+  const savedFiles = [];
+  await assert.rejects(
+    () => saveSuggestedAnswerImage(saveRequest({
+      db: questionDb(["question-1"], { "deletedAccounts/user-1": liveMarker() }),
+      bucket: {
+        name: "bucket",
+        file(path) {
+          return {
+            async save() { savedFiles.push(path); },
+            async delete() {},
+          };
+        },
+      },
+    })),
+    (error) => error.code === "unauthenticated"
+  );
+  assert.deepEqual(savedFiles, []);
+});
+
+test("an image save that finishes after deletion starts does not leave the file behind", async () => {
+  const documents = new Map();
+  const files = new Set();
+  const db = questionDb(["question-1"]);
+  db.collection = (name) => ({
+    doc(id) {
+      const path = `${name}/${id}`;
+      return {
+        id,
+        path,
+        get: async () => {
+          if (name === "questions") {
+            return { exists: id === "question-1" };
+          }
+          return {
+            exists: documents.has(path),
+            data: () => documents.get(path),
+          };
+        },
+      };
+    },
+  });
+
+  await assert.rejects(
+    () => saveSuggestedAnswerImage(saveRequest({
+      db,
+      bucket: {
+        name: "bucket",
+        file(path) {
+          return {
+            async save() {
+              files.add(path);
+              documents.set("deletedAccounts/user-1", liveMarker());
+            },
+            async delete() { files.delete(path); },
+          };
+        },
+      },
+    })),
+    (error) => error.code === "unauthenticated"
+  );
+  assert.equal(files.size, 0);
+});
 
 test("saveSuggestedAnswerImage refuses a question that does not exist", async () => {
   await assert.rejects(

@@ -374,6 +374,21 @@ describe("storage", () => {
     await assertFails(storage("alice").ref("answers/alice/q1/slot_3.jpg").put(jpeg, { contentType: "image/jpeg" }));
   });
 
+  // Here and not in accountDeletion.spec.js: storage.rules reads Firestore of the project the
+  // emulator was started with, and only this file uses that project.
+  test("a deleted account cannot upload until its block ends", async () => {
+    const uploads = () => ["answers/alice/q1/slot_0.jpg", "profiles/alice/profile.jpg"]
+      .map((path) => storage("alice").ref(path).put(jpeg, { contentType: "image/jpeg" }));
+    const block = (expiresAt) => testEnv.withSecurityRulesDisabled((context) =>
+      context.firestore().doc("deletedAccounts/alice").set({ expiresAt }));
+
+    await block(new Date(Date.now() + 60_000));
+    for (const upload of uploads()) await assertFails(upload);
+
+    await block(new Date(Date.now() - 60_000));
+    for (const upload of uploads()) await assertSucceeds(upload);
+  });
+
   test("an upload to another user's folder is refused", async () => {
     await assertFails(storage("mallory").ref("profiles/alice/profile.jpg").put(jpeg, { contentType: "image/jpeg" }));
   });

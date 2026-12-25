@@ -377,6 +377,20 @@ describe("a token that outlives its account", () => {
     assert.equal(await exists("users/alice/notificationDevices/d1"), false);
   });
 
+  test("cannot create a question again", async () => {
+    await deleteAccount("alice");
+    const alice = client("alice");
+
+    await assertFails(alice.doc("questions/again").set({
+      text: "What would you take to a desert island?",
+      category: "general",
+      source: "userCreated",
+      createdAt: new Date(),
+      createdBy: "alice",
+      moderationStatus: "pending",
+    }));
+  });
+
   test("cannot store an AI query or AI usage again", async () => {
     await deleteAccount("alice");
     const alice = client("alice");

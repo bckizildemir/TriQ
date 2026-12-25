@@ -1,6 +1,7 @@
 const crypto = require("node:crypto");
 const { HttpsError } = require("firebase-functions/v2/https");
 const { requiredDocId } = require("./firestoreIds");
+const { assertLiveAccountInTransaction } = require("./deletedAccounts");
 const { canonicalListShareUrl } = require("./shareRoutes");
 const { questionPreviewsForListShare } = require("./listSharePage");
 
@@ -32,22 +33,25 @@ async function createQuestionListShare({
     : {};
   const shareCode = createShareCode();
 
-  await shareRef.set({
-    ownerId: uid,
-    ownerDisplayName,
-    sourceListId: listId,
-    listName: normalizedListName(list.name),
-    questionIds,
-    includeOwnerAnswers,
-    ownerAnswerSnapshots,
-    shareCode,
-    shareCodePrefix: shareCode.slice(0, 6),
-    recipientCap: DEFAULT_RECIPIENT_CAP,
-    acceptedRecipientCount: 0,
-    status: "active",
-    isLinkEnabled: true,
-    createdAt: now,
-    updatedAt: now,
+  await db.runTransaction(async (transaction) => {
+    await assertLiveAccountInTransaction(transaction, db, uid);
+    transaction.set(shareRef, {
+      ownerId: uid,
+      ownerDisplayName,
+      sourceListId: listId,
+      listName: normalizedListName(list.name),
+      questionIds,
+      includeOwnerAnswers,
+      ownerAnswerSnapshots,
+      shareCode,
+      shareCodePrefix: shareCode.slice(0, 6),
+      recipientCap: DEFAULT_RECIPIENT_CAP,
+      acceptedRecipientCount: 0,
+      status: "active",
+      isLinkEnabled: true,
+      createdAt: now,
+      updatedAt: now,
+    });
   });
 
   return shareResponse(shareRef.id, shareCode);
@@ -129,6 +133,7 @@ async function acceptQuestionListShare({
   const now = createServerTimestamp();
 
   await db.runTransaction(async (transaction) => {
+    await assertLiveAccountInTransaction(transaction, db, uid);
     const [currentShareSnapshot, recipientSnapshot, acceptedRecipientsSnapshot] = await Promise.all([
       transaction.get(shareRef),
       transaction.get(recipientRef),
@@ -201,6 +206,7 @@ async function disableQuestionListShare({
   const now = createServerTimestamp();
 
   await db.runTransaction(async (transaction) => {
+    await assertLiveAccountInTransaction(transaction, db, uid);
     const shareSnapshot = await transaction.get(shareRef);
     assertOwnedShare(shareSnapshot, uid);
     transaction.update(shareRef, {
@@ -227,6 +233,7 @@ async function regenerateQuestionListShareLink({
   const ownerDisplayName = await displayNameForUser(db, uid);
 
   await db.runTransaction(async (transaction) => {
+    await assertLiveAccountInTransaction(transaction, db, uid);
     const shareSnapshot = await transaction.get(shareRef);
     assertOwnedShare(shareSnapshot, uid);
     transaction.update(shareRef, {
@@ -272,6 +279,7 @@ async function leaveQuestionListShare({
   const now = createServerTimestamp();
 
   await db.runTransaction(async (transaction) => {
+    await assertLiveAccountInTransaction(transaction, db, uid);
     const [shareSnapshot, recipientSnapshot, acceptedRecipientsSnapshot] = await Promise.all([
       transaction.get(shareRef),
       transaction.get(recipientRef),
@@ -328,6 +336,7 @@ async function sendQuestionListShareReply({
   // Re-check the share and the membership inside the transaction: the recipient may have
   // left, or the owner revoked, since the plain reads above.
   await db.runTransaction(async (transaction) => {
+    await assertLiveAccountInTransaction(transaction, db, uid);
     const [currentShareSnapshot, currentRecipientSnapshot] = await Promise.all([
       transaction.get(shareRef),
       transaction.get(recipientRef),
@@ -365,6 +374,7 @@ async function markQuestionListShareReplySeen({
   const now = createServerTimestamp();
 
   await db.runTransaction(async (transaction) => {
+    await assertLiveAccountInTransaction(transaction, db, uid);
     const shareSnapshot = await transaction.get(shareRef);
     assertOwnedShare(shareSnapshot, uid);
     transaction.update(recipientRef, {
@@ -408,14 +418,16 @@ async function revokeShareRef({
   createServerTimestamp,
 }) {
   const now = createServerTimestamp();
-  const shareSnapshot = await shareRef.get();
-  assertOwnedShare(shareSnapshot, ownerId);
-
-  await shareRef.update({
-    status: "revoked",
-    isLinkEnabled: false,
-    revokedAt: now,
-    updatedAt: now,
+  await db.runTransaction(async (transaction) => {
+    await assertLiveAccountInTransaction(transaction, db, ownerId);
+    const shareSnapshot = await transaction.get(shareRef);
+    assertOwnedShare(shareSnapshot, ownerId);
+    transaction.update(shareRef, {
+      status: "revoked",
+      isLinkEnabled: false,
+      revokedAt: now,
+      updatedAt: now,
+    });
   });
 
   const recipientsSnapshot = await shareRef.collection("recipients").get();

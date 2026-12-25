@@ -329,7 +329,7 @@ exports.saveQuestionAnswers = onCall({ region: REGION }, withLiveAccount({ db },
   });
 }));
 
-exports.createQuestionList = onCall({ region: REGION }, async (request) => {
+exports.createQuestionList = onCall({ region: REGION }, withLiveAccount({ db }, async (request) => {
   return createQuestionList({
     db,
     user: {
@@ -339,9 +339,9 @@ exports.createQuestionList = onCall({ region: REGION }, async (request) => {
     data: request.data,
     createServerTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
   });
-});
+}));
 
-exports.updateQuestionList = onCall({ region: REGION }, async (request) => {
+exports.updateQuestionList = onCall({ region: REGION }, withLiveAccount({ db }, async (request) => {
   return updateQuestionList({
     db,
     user: {
@@ -351,9 +351,9 @@ exports.updateQuestionList = onCall({ region: REGION }, async (request) => {
     data: request.data,
     createServerTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
   });
-});
+}));
 
-exports.deleteQuestionList = onCall({ region: REGION }, async (request) => {
+exports.deleteQuestionList = onCall({ region: REGION }, withLiveAccount({ db }, async (request) => {
   const result = await deleteQuestionList({
     db,
     user: {
@@ -370,9 +370,9 @@ exports.deleteQuestionList = onCall({ region: REGION }, async (request) => {
     createServerTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
   });
   return result;
-});
+}));
 
-exports.setQuestionInList = onCall({ region: REGION }, async (request) => {
+exports.setQuestionInList = onCall({ region: REGION }, withLiveAccount({ db }, async (request) => {
   return setQuestionInList({
     db,
     user: {
@@ -382,9 +382,9 @@ exports.setQuestionInList = onCall({ region: REGION }, async (request) => {
     data: request.data,
     createServerTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
   });
-});
+}));
 
-exports.createQuestionListShare = onCall({ region: REGION, enforceAppCheck: true }, withDailyQuota({ db, group: SHARE_WRITE_GROUP }, async (request) => {
+exports.createQuestionListShare = onCall({ region: REGION, enforceAppCheck: true }, withLiveAccount({ db }, withDailyQuota({ db, group: SHARE_WRITE_GROUP }, async (request) => {
   return createQuestionListShare({
     db,
     user: {
@@ -394,7 +394,7 @@ exports.createQuestionListShare = onCall({ region: REGION, enforceAppCheck: true
     data: request.data,
     createServerTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
   });
-}));
+})));
 
 // The app calls preview through the same Functions instance as create and reply (which already
 // enforce App Check), so it sends a token. The public share web page is the plain HTTP route
@@ -407,7 +407,7 @@ exports.previewQuestionListShare = onCall({ region: REGION, enforceAppCheck: tru
   });
 });
 
-exports.acceptQuestionListShare = onCall({ region: REGION, enforceAppCheck: true }, withDailyQuota({ db, group: SHARE_WRITE_GROUP }, async (request) => {
+exports.acceptQuestionListShare = onCall({ region: REGION, enforceAppCheck: true }, withLiveAccount({ db }, withDailyQuota({ db, group: SHARE_WRITE_GROUP }, async (request) => {
   return acceptQuestionListShare({
     db,
     user: {
@@ -417,9 +417,9 @@ exports.acceptQuestionListShare = onCall({ region: REGION, enforceAppCheck: true
     data: request.data,
     createServerTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
   });
-}));
+})));
 
-exports.disableQuestionListShare = onCall({ region: REGION }, async (request) => {
+exports.disableQuestionListShare = onCall({ region: REGION }, withLiveAccount({ db }, async (request) => {
   return disableQuestionListShare({
     db,
     user: {
@@ -429,46 +429,10 @@ exports.disableQuestionListShare = onCall({ region: REGION }, async (request) =>
     data: request.data,
     createServerTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
   });
-});
+}));
 
-exports.regenerateQuestionListShareLink = onCall({ region: REGION }, async (request) => {
+exports.regenerateQuestionListShareLink = onCall({ region: REGION }, withLiveAccount({ db }, async (request) => {
   return regenerateQuestionListShareLink({
-    db,
-    user: {
-      uid: request.auth?.uid,
-      isAnonymous: request.auth?.token?.firebase?.sign_in_provider === "anonymous",
-    },
-    data: request.data,
-    createServerTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
-  });
-});
-
-exports.revokeQuestionListShare = onCall({ region: REGION }, async (request) => {
-  return revokeQuestionListShare({
-    db,
-    user: {
-      uid: request.auth?.uid,
-      isAnonymous: request.auth?.token?.firebase?.sign_in_provider === "anonymous",
-    },
-    data: request.data,
-    createServerTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
-  });
-});
-
-exports.leaveQuestionListShare = onCall({ region: REGION }, async (request) => {
-  return leaveQuestionListShare({
-    db,
-    user: {
-      uid: request.auth?.uid,
-      isAnonymous: request.auth?.token?.firebase?.sign_in_provider === "anonymous",
-    },
-    data: request.data,
-    createServerTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
-  });
-});
-
-exports.sendQuestionListShareReply = onCall({ region: REGION, enforceAppCheck: true }, withDailyQuota({ db, group: SHARE_WRITE_GROUP }, async (request) => {
-  return sendQuestionListShareReply({
     db,
     user: {
       uid: request.auth?.uid,
@@ -479,7 +443,43 @@ exports.sendQuestionListShareReply = onCall({ region: REGION, enforceAppCheck: t
   });
 }));
 
-exports.markQuestionListShareReplySeen = onCall({ region: REGION }, async (request) => {
+exports.revokeQuestionListShare = onCall({ region: REGION }, withLiveAccount({ db }, async (request) => {
+  return revokeQuestionListShare({
+    db,
+    user: {
+      uid: request.auth?.uid,
+      isAnonymous: request.auth?.token?.firebase?.sign_in_provider === "anonymous",
+    },
+    data: request.data,
+    createServerTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
+  });
+}));
+
+exports.leaveQuestionListShare = onCall({ region: REGION }, withLiveAccount({ db }, async (request) => {
+  return leaveQuestionListShare({
+    db,
+    user: {
+      uid: request.auth?.uid,
+      isAnonymous: request.auth?.token?.firebase?.sign_in_provider === "anonymous",
+    },
+    data: request.data,
+    createServerTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
+  });
+}));
+
+exports.sendQuestionListShareReply = onCall({ region: REGION, enforceAppCheck: true }, withLiveAccount({ db }, withDailyQuota({ db, group: SHARE_WRITE_GROUP }, async (request) => {
+  return sendQuestionListShareReply({
+    db,
+    user: {
+      uid: request.auth?.uid,
+      isAnonymous: request.auth?.token?.firebase?.sign_in_provider === "anonymous",
+    },
+    data: request.data,
+    createServerTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
+  });
+})));
+
+exports.markQuestionListShareReplySeen = onCall({ region: REGION }, withLiveAccount({ db }, async (request) => {
   return markQuestionListShareReplySeen({
     db,
     user: {
@@ -489,7 +489,7 @@ exports.markQuestionListShareReplySeen = onCall({ region: REGION }, async (reque
     data: request.data,
     createServerTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
   });
-});
+}));
 
 // Both image callables spend shared resources (the Pexels quota, Storage bytes), so they need
 // the same two guards as the AI callables: App Check and a per-uid daily limit.
@@ -508,14 +508,14 @@ exports.suggestAnswerImages = onCall(
 
 exports.saveSuggestedAnswerImage = onCall(
   { region: REGION, enforceAppCheck: true },
-  withDailyQuota({ db, group: IMAGE_SAVE_GROUP }, async (request) => {
+  withLiveAccount({ db }, withDailyQuota({ db, group: IMAGE_SAVE_GROUP }, async (request) => {
     return saveSuggestedAnswerImage({
       db,
       user: { uid: request.auth?.uid },
       data: request.data,
       bucket: storage.bucket(),
     });
-  })
+  }))
 );
 
 exports.askAIQuestion = aiCallable(AI_QUERY_GROUP, async (request) => {

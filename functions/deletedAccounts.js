@@ -15,9 +15,26 @@ function markerRef(db, uid) {
   return db.collection(DELETED_ACCOUNTS_COLLECTION).doc(uid);
 }
 
+function markerPayload(now = new Date()) {
+  return { expiresAt: new Date(now.getTime() + MARKER_LIFETIME_MS) };
+}
+
 /** The marker holds only its end time. The TTL policy in firestore.indexes.json removes it later. */
 async function markAccountDeleted({ db, uid, now = new Date() }) {
-  await markerRef(db, uid).set({ expiresAt: new Date(now.getTime() + MARKER_LIFETIME_MS) });
+  await markerRef(db, uid).set(markerPayload(now));
+}
+
+/**
+ * Reads the profile and publishes the marker together. A failed read writes nothing, so one
+ * deletion cannot lift a marker another deletion already published.
+ */
+async function readProfileAndMarkDeleted({ db, uid, now = new Date() }) {
+  const userRef = db.collection("users").doc(uid);
+  return db.runTransaction(async (transaction) => {
+    const userSnapshot = await transaction.get(userRef);
+    transaction.set(markerRef(db, uid), markerPayload(now));
+    return userSnapshot;
+  });
 }
 
 function markerEndMillis(expiresAt) {
@@ -68,6 +85,7 @@ module.exports = {
   assertLiveAccountInTransaction,
   isAccountDeleted,
   markAccountDeleted,
+  readProfileAndMarkDeleted,
   unmarkAccountDeleted,
   withLiveAccount,
 };

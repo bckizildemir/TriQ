@@ -1,5 +1,5 @@
 const { HttpsError } = require("firebase-functions/v2/https");
-const { isAccountDeleted, markAccountDeleted, unmarkAccountDeleted } = require("./deletedAccounts");
+const { readProfileAndMarkDeleted } = require("./deletedAccounts");
 const { USAGE_COLLECTION, dayKeyFor } = require("./aiUsageLimit");
 const { FieldPath, FieldValue, Timestamp } = require("firebase-admin/firestore");
 
@@ -30,26 +30,10 @@ async function deleteOwnAccountData({ db, bucket, auth, uid }) {
   }
 
   // First, so nothing the user's other devices still send can come back behind the deletion.
-  // A retry after a partial deletion already has a live marker; keep it if the profile read fails.
-  const deletionAlreadyStarted = await isAccountDeleted({ db, uid });
-  await markAccountDeleted({ db, uid });
-
+  // The profile read and the marker share one transaction: a failed read writes nothing, so a
+  // first attempt leaves a live account unblocked and a later attempt cannot lift another run's marker.
   const userRef = db.collection("users").doc(uid);
-  let userSnapshot;
-  try {
-    userSnapshot = await userRef.get();
-  } catch (error) {
-    // Nothing is deleted yet on a first attempt. Leaving the marker would lock a still-live
-    // account for two hours. A retry keeps the marker: earlier steps may already have deleted data.
-    if (!deletionAlreadyStarted) {
-      try {
-        await unmarkAccountDeleted({ db, uid });
-      } catch {
-        // The original read failure is what the caller needs; a leftover marker still ends by itself.
-      }
-    }
-    throw error;
-  }
+  const userSnapshot = await readProfileAndMarkDeleted({ db, uid });
   const profileImageURL = stringOrNull(userSnapshot.data()?.profileImageURL);
 
   const counts = {
@@ -84,6 +68,10 @@ async function deleteOwnAccountData({ db, bucket, auth, uid }) {
   }
   // Last: removes any other subcollection, then the user document itself.
   await db.recursiveDelete(userRef);
+
+  // An upload that started before the marker can finish after the first prefix delete.
+  await deleteFilesWithPrefix(bucket, `answers/${uid}/`);
+  await deleteFilesWithPrefix(bucket, `profiles/${uid}/`);
 
   // The very last step: a failure anywhere above leaves the account, so the user can retry.
   const authUserDeleted = await deleteAuthUser(auth, uid);

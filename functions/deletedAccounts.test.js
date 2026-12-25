@@ -63,7 +63,24 @@ test("every callable the app can call by itself and that writes user data is wra
     "saveQuestionAnswers",
     "claimUsername",
     "releaseUsername",
+    "createQuestionList",
+    "updateQuestionList",
+    "deleteQuestionList",
+    "setQuestionInList",
+    "createQuestionListShare",
+    "acceptQuestionListShare",
+    "disableQuestionListShare",
+    "regenerateQuestionListShareLink",
+    "revokeQuestionListShare",
+    "leaveQuestionListShare",
+    "sendQuestionListShareReply",
+    "markQuestionListShareReplySeen",
+    "saveSuggestedAnswerImage",
   ]) {
-    assert.match(source, new RegExp(`exports\\.${name} = onCall\\(\\{[^}]*\\}, withLiveAccount\\(\\{ db \\}, `));
+    const start = source.indexOf(`exports.${name} = onCall(`);
+    assert.notEqual(start, -1, `${name} is exported`);
+    const next = source.indexOf("\nexports.", start + 1);
+    const block = source.slice(start, next === -1 ? undefined : next);
+    assert.match(block, /withLiveAccount\(\{ db \},/, `${name} must refuse a deleted account's leftover token`);
   }
 });

@@ -5,11 +5,18 @@ service firebase.storage {
 
     // ImageService.uploadImage always sends JPEG. Refusing every other type keeps out SVG, which
     // can carry script.
+    // Same leftover-token block as firestore.rules: a deleted uid can still hold a valid ID token.
+    function accountIsDeleted(userId) {
+      return firestore.exists(/databases/(default)/documents/deletedAccounts/$(userId))
+             && firestore.get(/databases/(default)/documents/deletedAccounts/$(userId)).data.expiresAt > request.time;
+    }
+
     function isOwnJpegUpload(userId) {
       return request.auth != null
              && request.auth.uid == userId
              && request.resource.size < 5 * 1024 * 1024
-             && request.resource.contentType == 'image/jpeg';
+             && request.resource.contentType == 'image/jpeg'
+             && !accountIsDeleted(userId);
     }
 
     // Answer images: each user owns their own answer media. Shared question

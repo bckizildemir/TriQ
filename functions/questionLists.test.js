@@ -175,6 +175,70 @@ test("question lists reject adding more than 500 questions", async () => {
   assert.deepEqual(db.getDocument("questionLists/list-1").questionIds, questionIds);
 });
 
+const liveMarker = () => ({ expiresAt: new Date(Date.now() + 60 * 60 * 1000) });
+
+test("createQuestionList refuses a leftover token and stores no list", async () => {
+  const db = createFakeDb({
+    "deletedAccounts/user-1": liveMarker(),
+  });
+
+  await assert.rejects(
+    () => createQuestionList({
+      db,
+      user: { uid: "user-1", isAnonymous: false },
+      data: { name: "Family" },
+      createServerTimestamp: () => "now",
+      createDocumentId: () => "list-1",
+    }),
+    (error) => error.code === "unauthenticated"
+  );
+  assert.equal(db.getDocument("questionLists/list-1"), undefined);
+});
+
+test("the other list writes refuse a leftover token and leave the list unchanged", async () => {
+  const db = createFakeDb({
+    "deletedAccounts/user-1": liveMarker(),
+    "questions/q1": { source: "seeded" },
+    "questionLists/list-1": {
+      ownerId: "user-1",
+      name: "Family",
+      questionIds: [],
+      visibility: "private",
+    },
+  });
+  const user = { uid: "user-1", isAnonymous: false };
+
+  await assert.rejects(
+    () => updateQuestionList({
+      db,
+      user,
+      data: { listId: "list-1", name: "Renamed" },
+      createServerTimestamp: () => "later",
+    }),
+    (error) => error.code === "unauthenticated"
+  );
+  await assert.rejects(
+    () => setQuestionInList({
+      db,
+      user,
+      data: { listId: "list-1", questionId: "q1", isIncluded: true },
+      createServerTimestamp: () => "later",
+    }),
+    (error) => error.code === "unauthenticated"
+  );
+  await assert.rejects(
+    () => deleteQuestionList({
+      db,
+      user,
+      data: { listId: "list-1" },
+    }),
+    (error) => error.code === "unauthenticated"
+  );
+
+  assert.equal(db.getDocument("questionLists/list-1").name, "Family");
+  assert.deepEqual(db.getDocument("questionLists/list-1").questionIds, []);
+});
+
 function createFakeDb(initialDocuments) {
   const documents = new Map(
     Object.entries(initialDocuments).map(([path, data]) => [path, structuredClone(data)])
