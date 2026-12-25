@@ -68,6 +68,7 @@ Secrets.xcconfig
 
 # Firebase service account keys
 **/serviceAccountKey.json
+**/serviceAccountKey.*.json
 Scripts/seed_questions/node_modules/
 functions/node_modules/
 

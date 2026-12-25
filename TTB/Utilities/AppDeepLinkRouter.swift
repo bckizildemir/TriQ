@@ -27,6 +27,13 @@ struct AcceptedQuestionListShareNavigationRequest: Identifiable, Equatable {
 
 @MainActor
 final class AppDeepLinkRouter: ObservableObject {
+    /// Which web hosts this router opens links from (`AppWebHost.acceptedHosts(for:)`).
+    let environment: FirebaseEnvironment
+
+    init(environment: FirebaseEnvironment = .current) {
+        self.environment = environment
+    }
+
     /// The link on screen. Presentation binds to these two; only one is ever set at a time.
     @Published var sharedQuestion: SharedQuestionDeepLink? {
         didSet {
@@ -122,12 +129,12 @@ final class AppDeepLinkRouter: ObservableObject {
     /// A link that arrives while another is on screen waits here, so the open screen is never torn
     /// down under the user (its draft guard needs a normal close). It shows when that one closes.
     func handle(_ url: URL) {
-        if let shareCode = Self.questionListShareCode(from: url) {
+        if let shareCode = Self.questionListShareCode(from: url, environment: environment) {
             present(.questionList(SharedQuestionListDeepLink(shareCode: shareCode)))
             return
         }
 
-        guard let questionId = Self.questionId(from: url) else { return }
+        guard let questionId = Self.questionId(from: url, environment: environment) else { return }
         present(.question(SharedQuestionDeepLink(questionId: questionId)))
     }
 
@@ -208,8 +215,8 @@ final class AppDeepLinkRouter: ObservableObject {
         acceptedQuestionListShareDetail = nil
     }
 
-    static func questionId(from url: URL) -> String? {
-        guard isSupportedWebHost(url.host) || url.scheme == "ttbp" else {
+    static func questionId(from url: URL, environment: FirebaseEnvironment = .current) -> String? {
+        guard isSupportedWebHost(url.host, environment: environment) || url.scheme == "ttbp" else {
             return nil
         }
 
@@ -222,8 +229,8 @@ final class AppDeepLinkRouter: ObservableObject {
         return questionId.isEmpty ? nil : questionId
     }
 
-    static func questionListShareCode(from url: URL) -> String? {
-        guard isSupportedWebHost(url.host) || url.scheme == "ttbp" else {
+    static func questionListShareCode(from url: URL, environment: FirebaseEnvironment = .current) -> String? {
+        guard isSupportedWebHost(url.host, environment: environment) || url.scheme == "ttbp" else {
             return nil
         }
 
@@ -242,17 +249,11 @@ final class AppDeepLinkRouter: ObservableObject {
         return shareCode.isEmpty ? nil : shareCode
     }
 
-    /// `triq.web.app` is the public address. The two `ttbp-9d652` hosts stay accepted because
-    /// links shared before the move (TestFlight builds) still point at them.
-    private static let supportedWebHosts: Set<String> = [
-        "triq.web.app",
-        "ttbp-9d652.web.app",
-        "ttbp-9d652.firebaseapp.com",
-    ]
-
-    private static func isSupportedWebHost(_ host: String?) -> Bool {
+    /// A Release build opens `triq.web.app` and the two older production hosts; a Debug build opens
+    /// only the staging site (`AppWebHost`).
+    private static func isSupportedWebHost(_ host: String?, environment: FirebaseEnvironment) -> Bool {
         guard let host else { return false }
-        return supportedWebHosts.contains(host)
+        return AppWebHost.acceptedHosts(for: environment).contains(host)
     }
 
     private static func routeComponents(from url: URL) -> [String] {
