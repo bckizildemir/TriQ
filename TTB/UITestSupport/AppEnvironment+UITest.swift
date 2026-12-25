@@ -26,6 +26,12 @@ extension AppEnvironment {
         UITestGuestFavoriteSeed.apply(to: storage)
         let guestFavorites = GuestFavoriteModel(storage: storage)
 
+        // A harness has no live AI, so its AI buttons work without the permission sheet.
+        let consentStore = AIConsentStore(suiteName: "ai.consent.harness")
+        if let userID = authModel.currentUserId {
+            consentStore.save(.granted, for: userID)
+        }
+
         return AppEnvironment(
             authModel: authModel,
             questionModel: questionModel,
@@ -43,6 +49,7 @@ extension AppEnvironment {
             categoryModel: categoryModel ?? CategoryModel(localCategories: Category.defaultCategories),
             notificationService: .shared,
             deepLinkRouter: AppDeepLinkRouter(opensListLinks: true),
+            aiConsent: AIConsentModel(store: consentStore),
             // Guest ids resolve through the harness's own question model rather than a corpus
             // passed in beside it. The old `FavoriteStore.uiTest(corpus:)` took a second list that
             // could disagree with the one on screen; this cannot.

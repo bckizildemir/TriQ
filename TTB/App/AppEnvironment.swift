@@ -66,6 +66,9 @@ final class AppEnvironment: ObservableObject {
     let analytics: any AnalyticsService
     let analyticsConsent: AnalyticsConsentModel
 
+    /// The AI permission the sheet and the Profile switch change.
+    let aiConsent: AIConsentModel
+
     /// The badge listener every screen used to build for itself. `HomeView`'s guard covered one of
     /// four construction sites; `ProfileView`, `AnswersContentView`, and `MostAnsweredView` built
     /// theirs with none, so a harness that reached any of the three opened a live Firestore
@@ -127,6 +130,7 @@ final class AppEnvironment: ObservableObject {
         toastCenter: ToastCenter = ToastCenter(),
         analytics: any AnalyticsService = NoOpAnalyticsService(),
         analyticsConsent: AnalyticsConsentModel? = nil,
+        aiConsent: AIConsentModel = AIConsentModel(),
         favoriteStore: FavoriteStore? = nil,
         services: AppEnvironmentServices = .none,
         badgeModel: BadgeModel? = nil,
@@ -149,6 +153,7 @@ final class AppEnvironment: ObservableObject {
         self.deepLinkRouter = deepLinkRouter
         self.toastCenter = toastCenter
         self.analytics = analytics
+        self.aiConsent = aiConsent
         // A harness gets a model that never raises the consent prompt over the screen under test.
         self.analyticsConsent = analyticsConsent ?? AnalyticsConsentModel(
             store: AnalyticsConsentStore(userDefaults: UserDefaults(suiteName: "analytics.harness") ?? .standard),

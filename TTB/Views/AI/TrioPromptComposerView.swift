@@ -4,10 +4,12 @@ struct TrioPromptComposerView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.toastCenter) private var toastCenter
     @EnvironmentObject private var categoryModel: CategoryModel
+    @Environment(AIConsentModel.self) private var aiConsent: AIConsentModel?
     @ObservedObject var model: TrioPromptModel
     let onSubmit: () async -> Bool
 
     @FocusState private var isQuestionFocused: Bool
+    @State private var isAskingAIConsent = false
 
     var body: some View {
         NavigationStack {
@@ -131,13 +133,11 @@ struct TrioPromptComposerView: View {
     private var aiAction: some View {
         Button {
             isQuestionFocused = false
-            Task {
-                await model.generateSuggestions(
-                    for: model.trimmedDraft,
-                    availableCategoryIDs: activeCategoryIDs
-                )
+            if aiConsent?.isAllowed == true {
+                generateIdeas()
+            } else {
+                isAskingAIConsent = true
             }
-            triggerHapticFeedback(style: .medium)
         } label: {
             Label(
                 model.isGeneratingSuggestions
@@ -153,6 +153,25 @@ struct TrioPromptComposerView: View {
         .disabled(!canGenerateIdeas)
         .accessibilityIdentifier("trio-generate-ideas-button")
         .accessibilityHint(String(localized: "ai.trioComposer.generateIdeasHint"))
+        .sheet(isPresented: $isAskingAIConsent, onDismiss: continueAfterAIConsent) {
+            AIConsentSheet()
+        }
+    }
+
+    /// The tap that raised the permission sheet goes on by itself after a yes.
+    private func continueAfterAIConsent() {
+        guard aiConsent?.isAllowed == true else { return }
+        generateIdeas()
+    }
+
+    private func generateIdeas() {
+        Task {
+            await model.generateSuggestions(
+                for: model.trimmedDraft,
+                availableCategoryIDs: activeCategoryIDs
+            )
+        }
+        triggerHapticFeedback(style: .medium)
     }
 
     @ViewBuilder

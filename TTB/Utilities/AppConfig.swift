@@ -23,6 +23,11 @@ struct AppConfig {
         AppWebHost.url(path: "/privacy.html")
     }
 
+    // MARK: - AI
+    /// The company the app names when it asks for the AI permission. It must match the server's
+    /// provider (`AI_PROVIDER` in functions/aiProviderProxy.js, Groq by default).
+    static let aiCompanyName = "Groq"
+
     // MARK: - Rate Limiting
     static let rateLimitPerMinute = 30
 }

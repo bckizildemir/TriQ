@@ -581,6 +581,7 @@ struct ProfileView: View {
   /// The app-wide model that Home also reads, so an edit here reaches the Home avatar (#70).
   @ObservedObject private var model: ProfileModel
   @EnvironmentObject private var badgeModel: BadgeModel
+  @Environment(AIConsentModel.self) private var aiConsent: AIConsentModel?
   @State private var activeSheet: ProfileSheet?
   @State private var shouldShowDeletePasswordAfterEditDismiss = false
   @State private var isShowingErrorAlert = false
@@ -666,6 +667,9 @@ struct ProfileView: View {
     ContentSectionView()
     NotificationSettingsSectionView()
     AnalyticsSettingsSectionView()
+    if let aiConsent {
+      AIConsentSettingsSectionView(consent: aiConsent)
+    }
 
     if model.isAdmin {
       AdminToolsView()

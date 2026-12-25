@@ -39,6 +39,7 @@ struct QuestionCardExpandedView: View {
     /// the app's no-AI mode, and it still comes from whoever wired the app.
     @Environment(\.aiService) private var aiService
     @Environment(\.answerImageSuggestionService) private var answerImageSuggestionService
+    @Environment(AIConsentModel.self) private var aiConsent: AIConsentModel?
     @EnvironmentObject private var authModel: AuthModel
     @EnvironmentObject private var favoriteStore: FavoriteStore
     @EnvironmentObject private var guestFavoriteModel: GuestFavoriteModel
@@ -46,6 +47,9 @@ struct QuestionCardExpandedView: View {
     /// The answer being edited. One value, three slots, each slot's image in exactly one state.
     @State private var draft: AnswerDraft
     @State private var aiLoadingIndex: Int? = nil
+    @State private var isAskingAIConsent = false
+    /// The answer whose AI button raised the permission sheet; a yes fills it.
+    @State private var slotAwaitingAIConsent: Int?
     @State private var aiError: String?
     @State private var quickAnswerSuggestions: [String] = []
     @State private var quickSuggestionsIncludeAI = false
@@ -295,6 +299,9 @@ struct QuestionCardExpandedView: View {
         }
         .sheet(isPresented: $isShowingQuestionLists) {
             QuestionListSelectionSheet(question: currentQuestion)
+        }
+        .sheet(isPresented: $isAskingAIConsent, onDismiss: continueAfterAIConsent) {
+            AIConsentSheet()
         }
         .fullScreenCover(item: $presentedAnswerImage) { presentedImage in
             AnswerImageFullscreenView(presentedImage: presentedImage)
@@ -645,7 +652,7 @@ struct QuestionCardExpandedView: View {
                     .accessibilityLabel(String(localized: "question.ai.fill"))
             } else if shouldShowAIAction(for: index) {
                 Button {
-                    Task { await fillWithAI(at: index) }
+                    requestAIFill(at: index)
                 } label: {
                     slotActionIcon("wand.and.sparkles")
                 }
@@ -1048,6 +1055,25 @@ struct QuestionCardExpandedView: View {
         analytics.capture(.answerImageRemoved)
     }
 
+    private func requestAIFill(at index: Int) {
+        guard aiConsent?.isAllowed == true else {
+            slotAwaitingAIConsent = index
+            isAskingAIConsent = true
+            return
+        }
+        Task { await fillWithAI(at: index) }
+    }
+
+    private func continueAfterAIConsent() {
+        guard let index = slotAwaitingAIConsent else { return }
+        slotAwaitingAIConsent = nil
+        guard aiConsent?.isAllowed == true else { return }
+        Task {
+            await fillWithAI(at: index)
+            await loadQuickAnswerSuggestions()
+        }
+    }
+
     private func fillWithAI(at index: Int) async {
         guard let aiService else { return }
 
@@ -1100,7 +1126,9 @@ struct QuestionCardExpandedView: View {
             return
         }
 
-        guard let aiService else {
+        // Before a yes the card shows only the local suggestions and does not ask: the sheet belongs
+        // to a tap on an AI button.
+        guard let aiService, aiConsent?.isAllowed == true else {
             await MainActor.run {
                 isLoadingQuickSuggestions = false
             }

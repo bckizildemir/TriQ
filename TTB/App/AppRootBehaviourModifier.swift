@@ -194,6 +194,9 @@ struct AppRootBehaviourModifier: ViewModifier {
             )
             .onOpenURL(perform: deepLinkRouter.handle)
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb, perform: handleUserActivity)
+            .onChange(of: authModel.currentUserId, initial: true) { _, userID in
+                environment.aiConsent.setUser(userID)
+            }
             .task(id: environment.favoriteIdentity) {
                 await environment.favoriteStore.setIdentity(environment.favoriteIdentity)
             }

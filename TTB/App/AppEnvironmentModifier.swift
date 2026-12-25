@@ -16,6 +16,7 @@ struct AppEnvironmentModifier: ViewModifier {
             .environment(\.sheetDismissDelay, environment.sheetDismissDelay)
             .environment(\.isListSharingEnabled, environment.isListSharingEnabled)
             .environment(\.analytics, environment.analytics)
+            .environment(environment.aiConsent)
             .environmentObject(environment.analyticsConsent)
             .environmentObject(environment.authModel)
             .environmentObject(environment.questionModel)

@@ -2879,6 +2879,186 @@
         }
       }
     },
+    "ai.consent.allow" : {
+      "comment" : "Button that allows sending text to the AI company.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İzin ver"
+          }
+        }
+      }
+    },
+    "ai.consent.body" : {
+      "comment" : "%@ is the name of the AI company.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To suggest questions and answers, the text you write is sent to an AI company called %@."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soru ve cevap önerileri için yazdığın metin, %@ adlı AI şirketine gönderilir."
+          }
+        }
+      }
+    },
+    "ai.consent.footer" : {
+      "comment" : "Last line of the AI permission sheet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If you don’t allow it, you can still write and share your own question. You can turn this off any time in Profile."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İzin vermezsen soruyu kendin yazıp paylaşabilirsin. İzni istediğin zaman Profil’den kapatabilirsin."
+          }
+        }
+      }
+    },
+    "ai.consent.notNow" : {
+      "comment" : "Button that refuses sending text to the AI company.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not now"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şimdi değil"
+          }
+        }
+      }
+    },
+    "ai.consent.notSent.detail" : {
+      "comment" : "What does not go to the AI company.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your name, email, photos"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adın, e-postan, fotoğrafların"
+          }
+        }
+      }
+    },
+    "ai.consent.notSent.title" : {
+      "comment" : "Heading of the list of data that does not go to the AI company.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not sent"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gönderilmeyen"
+          }
+        }
+      }
+    },
+    "ai.consent.pictures" : {
+      "comment" : "Find Image must match question.image.find.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When you tap Find Image, that answer goes to Pexels, a photo site. This choice does not change that."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Görsel Bul” dediğinde o cevap, fotoğraf sitesi Pexels’e gider. Buradaki seçimin bunu değiştirmez."
+          }
+        }
+      }
+    },
+    "ai.consent.sent.detail" : {
+      "comment" : "What goes to the AI company.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The question you open; ideas, questions and answers you write; the category you pick"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Açtığın soru; yazdığın fikir, soru ve cevaplar; seçtiğin kategori"
+          }
+        }
+      }
+    },
+    "ai.consent.sent.title" : {
+      "comment" : "Heading of the list of data that goes to the AI company.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sent"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gönderilen"
+          }
+        }
+      }
+    },
+    "ai.consent.title" : {
+      "comment" : "Title of the AI permission sheet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send what you write to an AI service?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yazdıkların AI servisine gitsin mi?"
+          }
+        }
+      }
+    },
     "ai.error.consentRequired" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8810,6 +8990,42 @@
         }
       }
     },
+    "profile.ai.allow" : {
+      "comment" : "Profile switch for the AI permission.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send what I write to AI"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yazdıklarım AI’a gönderilsin"
+          }
+        }
+      }
+    },
+    "profile.ai.footer" : {
+      "comment" : "%@ is the name of the AI company.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For question and answer suggestions, your text goes to an AI company called %@. Turning this off stops sending right away."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soru ve cevap önerileri için metnin %@ adlı AI şirketine gider. Kapatınca gönderim hemen durur."
+          }
+        }
+      }
+    },
     "profile.analytics.footer" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8840,6 +9056,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Anonim kullanım verisi paylaş"
+          }
+        }
+      }
+    },
+    "profile.section.ai" : {
+      "comment" : "Profile section title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI"
           }
         }
       }
