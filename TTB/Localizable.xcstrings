@@ -8727,6 +8727,23 @@
         }
       }
     },
+    "block.alert.dropAndConfirm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Block without saving"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaydetmeden engelle"
+          }
+        }
+      }
+    },
     "block.alert.message" : {
       "comment" : "Alert text before a block.",
       "extractionState" : "manual",
@@ -8741,6 +8758,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sorularını artık görmezsin, favorilerinden de çıkarlar. Kendisine haber verilmez."
+          }
+        }
+      }
+    },
+    "block.alert.saveAndConfirm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save my answer and block"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cevabımı kaydet ve engelle"
           }
         }
       }
@@ -14232,6 +14266,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Galeriden Seç"
+          }
+        }
+      }
+    },
+    "question.hidden.unsavedAnswer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your unsaved answer is still here. Tap the check mark to save it, or close."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaydedilmemiş cevabın duruyor. Kaydetmek için onay işaretine dokun ya da kapat."
           }
         }
       }
