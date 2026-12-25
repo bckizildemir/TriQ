@@ -11415,13 +11415,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enable these to get your daily prompts on time and personalize your answers with photos. You can always change this later in Settings."
+            "value" : "Enable these to hear about new questions and add photos to your answers. You can always change this later in Settings."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Günlük sorularını zamanında almak ve cevaplarına fotoğraf eklemek için bunları aç. İstediğin zaman Ayarlar'dan değiştirebilirsin."
+            "value" : "Yeni sorulardan haberdar olmak ve cevaplarına fotoğraf eklemek için bunları aç. İstediğin zaman Ayarlar'dan değiştirebilirsin."
           }
         }
       }
@@ -11432,13 +11432,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Get reminders so you don't miss the questions of the day."
+            "value" : "Find out when new questions and categories arrive."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Günün sorularını kaçırmamak için hatırlatma al."
+            "value" : "Yeni sorular ve kategoriler çıkınca haber al."
           }
         }
       }
