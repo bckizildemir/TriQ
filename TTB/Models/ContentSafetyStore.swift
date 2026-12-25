@@ -26,6 +26,8 @@ final class ContentSafetyStore {
     /// Blocks of this session that no confirmed list has shown yet. A list that left the server before
     /// the block must not bring the person back.
     @ObservationIgnored private var freshBlocks: [BlockedPerson] = []
+    /// People whose block is running and whom no confirmed list has shown yet.
+    @ObservationIgnored private var unconfirmedBlockIDs: Set<String> = []
     @ObservationIgnored private let service: any ContentSafetyServicing
     @ObservationIgnored private let storage: BlockedPeopleStorage
     /// Returns when the server had long enough to answer.
@@ -66,6 +68,7 @@ final class ContentSafetyStore {
         userID = newUserID
         blockedPeople = []
         freshBlocks = []
+        unconfirmedBlockIDs = []
         isBlockListPending = newUserID != nil
         await restartListener()
     }
@@ -107,6 +110,7 @@ final class ContentSafetyStore {
         case .success(let snapshot):
             guard snapshot.isConfirmed else { return }
             freshBlocks.removeAll { fresh in snapshot.people.contains { $0.id == fresh.id } }
+            unconfirmedBlockIDs.subtract(snapshot.people.map(\.id))
             show(snapshot.people + freshBlocks)
             isBlockListPending = false
             listState = .loaded
@@ -182,10 +186,19 @@ final class ContentSafetyStore {
     /// - Parameter author: The person on screen, hidden as soon as the server took the block.
     func block(_ target: BlockTarget, author: BlockedPerson? = nil) async throws {
         let blockerID = try signedInUserID()
+        if let author {
+            unconfirmedBlockIDs.insert(author.id)
+        }
+        defer {
+            if let author {
+                unconfirmedBlockIDs.remove(author.id)
+            }
+        }
         try await service.block(target)
         guard userID == blockerID else { return }
 
-        if let author {
+        // A list that already showed the person can since have lost them to an unblock elsewhere.
+        if let author, unconfirmedBlockIDs.contains(author.id) {
             freshBlocks.removeAll { $0.id == author.id }
             freshBlocks.append(author)
             changeKnownList(blockedPeople.filter { $0.id != author.id } + [author])

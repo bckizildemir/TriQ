@@ -267,6 +267,19 @@ struct ContentSafetyStoreTests {
         #expect(store.isBlockListPending)
     }
 
+    /// The server's list can arrive before the block call returns, and another phone can unblock after.
+    @Test func aBlockAlreadyConfirmedIsNotKeptPastARemoteUnblock() async throws {
+        let author = BlockedPerson(id: "author", blockedAt: .now)
+        await store.setUser("reader")
+        service.emit([])
+        service.duringBlock = { [service] in service.emit([author]) }
+
+        try await store.block(.questionAuthor(questionID: "q1"), author: author)
+        service.emit([])
+
+        #expect(store.blockedPeople.isEmpty)
+    }
+
     @Test func offlineWithoutAConfirmedListTheAppOffersARetry() async {
         storage.save([], for: "someone-else")
         await store.setUser("reader")
