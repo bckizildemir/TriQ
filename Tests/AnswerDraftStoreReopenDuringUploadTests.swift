@@ -51,6 +51,31 @@ private actor GatedAnswerImageStore: AnswerImageStoring {
     }
 }
 
+/// Holds one persist call so a later merge can finish first.
+private actor GatedAnswerPersister: AnswerPersisting {
+    private let holdCall: Int
+    private let gate: UploadHoldGate
+    private let inner = FakeAnswerPersister()
+    private var callCount = 0
+
+    init(holdCall: Int, gate: UploadHoldGate) {
+        self.holdCall = holdCall
+        self.gate = gate
+    }
+
+    func save(_ answer: NormalizedAnswer, for questionId: String) async throws {
+        callCount += 1
+        if callCount == holdCall {
+            await gate.pause()
+        }
+        try await inner.save(answer, for: questionId)
+    }
+
+    var saved: [NormalizedAnswer] {
+        get async { await inner.saved }
+    }
+}
+
 /// Reopening the card while a photo upload is still running, then saving a text edit, must keep
 /// the photo. The editor rebuilds from the optimistic cache, which has the text and no URL yet.
 @MainActor
@@ -225,5 +250,53 @@ struct AnswerDraftStoreReopenDuringUploadTests {
         #expect(host.normalized(questionId)?.texts[0] == "Coffee beans")
         let saved = await persister.saved
         #expect(saved.last?.urls[0] == uploadedURL)
+    }
+
+    /// The second save's persist can start with a nil URL, then the first upload can merge its
+    /// URL, then the held persist can land last. The photo must still be the last write.
+    @Test func heldTextSaveDoesNotOverwriteAPhotoURLThatMergedMeanwhile() async throws {
+        let uploadGate = UploadHoldGate()
+        let persistGate = UploadHoldGate()
+        let persister = GatedAnswerPersister(holdCall: 2, gate: persistGate)
+        let host = FakeAnswerHost()
+        let store = AnswerDraftStore(
+            persister: persister,
+            images: GatedAnswerImageStore(gate: uploadGate, urls: [0: uploadedURL])
+        )
+
+        let first = try #require(store.plan(
+            for: .fixture(["Coffee", "", ""], images: [0: .pendingLocal(UIImage())]),
+            baseline: .empty,
+            questionId: questionId,
+            in: host
+        ))
+        store.applyOptimistically(first, in: host)
+        let firstFinish = Task { await store.finish(first, in: host) }
+        await uploadGate.waitUntilPaused()
+
+        let opened = try #require(host.normalized(questionId))
+        var reopened = AnswerDraft(opened)
+        reopened[0].text = "Coffee beans"
+        let second = try #require(store.plan(
+            for: reopened,
+            baseline: opened,
+            questionId: questionId,
+            in: host
+        ))
+        store.applyOptimistically(second, in: host)
+        let secondFinish = Task { await store.finish(second, in: host) }
+        await persistGate.waitUntilPaused()
+
+        await uploadGate.release()
+        await firstFinish.value
+        #expect(host.normalized(questionId)?.urls[0] == uploadedURL)
+
+        await persistGate.release()
+        await secondFinish.value
+
+        let saved = await persister.saved
+        #expect(saved.last?.urls[0] == uploadedURL)
+        #expect(saved.last?.texts[0] == "Coffee beans")
+        #expect(host.normalized(questionId)?.urls[0] == uploadedURL)
     }
 }

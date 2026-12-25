@@ -352,7 +352,7 @@ final class AnswerDraftStore {
         guard !hasEnded(plan, in: host) else { throw AnswerSaveSkipped.sessionEnded }
 
         do {
-            try await persister.save(answerKeepingCachedURLs(answer, plan, in: host), for: plan.questionId)
+            try await saveKeepingCachedURLs(answer, plan, in: host)
         } catch let firstError {
             guard retryPolicy.isRetryable(firstError), !Task.isCancelled else { throw firstError }
 
@@ -365,7 +365,24 @@ final class AnswerDraftStore {
             guard !Task.isCancelled, !isSuperseded(plan), !hasEnded(plan, in: host) else {
                 throw firstError
             }
-            try await persister.save(answerKeepingCachedURLs(answer, plan, in: host), for: plan.questionId)
+            try await saveKeepingCachedURLs(answer, plan, in: host)
+        }
+    }
+
+    /// Writes `answer`, then writes again if a URL landed in the cache during that await. A
+    /// text-only save can start with a nil slot, lose the race to the upload merge, and otherwise
+    /// land last with the photo gone.
+    private func saveKeepingCachedURLs(
+        _ answer: NormalizedAnswer,
+        _ plan: AnswerSavePlan,
+        in host: any AnswerDraftHost
+    ) async throws {
+        guard let persister else { return }
+        let first = answerKeepingCachedURLs(answer, plan, in: host)
+        try await persister.save(first, for: plan.questionId)
+        let again = answerKeepingCachedURLs(answer, plan, in: host)
+        if again != first {
+            try await persister.save(again, for: plan.questionId)
         }
     }
 
@@ -432,6 +449,8 @@ final class AnswerDraftStore {
             try await persistMergedUpload(merged, plan, in: host)
         } catch {
             guard !hasEnded(plan, in: host) else { return }
+            // A newer save may own the cache by now. Putting `current` back would wipe it.
+            guard cachedAnswer(for: plan, in: host) == merged else { return }
             host.cache(current, for: plan.questionId)
             host.report(.imageURLSaveFailed)
         }
@@ -457,6 +476,8 @@ final class AnswerDraftStore {
                 throw firstError
             }
             guard !Task.isCancelled, !hasEnded(plan, in: host) else { throw firstError }
+            // A still-newer save may have replaced the cache during the wait.
+            guard cachedAnswer(for: plan, in: host) == answer else { return }
             try await persister.save(answer, for: plan.questionId)
         }
     }
