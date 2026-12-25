@@ -10,7 +10,9 @@
     "migrate:legacy": "node migrate_legacy_questions.js",
     "migrate:release-state": "node backfill_release_announcement_state.js",
     "migrate:question-moderation": "node backfill_question_moderation.js --dry-run",
-    "migrate:remove-share-recipient-rosters": "node remove_share_recipient_rosters.js --dry-run"
+    "migrate:remove-share-recipient-rosters": "node remove_share_recipient_rosters.js --dry-run",
+    "reset:staging": "node reset_staging.js",
+    "test": "node --test stagingGuard.test.js"
   },
   "dependencies": {
     "firebase-admin": "^13.10.0"

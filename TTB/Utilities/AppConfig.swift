@@ -14,24 +14,15 @@ struct AppConfig {
     static let aiTabDisclosureVersion = 1
     static let guestDailyAIQueryLimit = 5
 
+    /// The legal pages live on the site of this build's Firebase project (`AppWebHost`).
     static var termsURL: URL? {
-        url(forInfoDictionaryKey: "TERMS_URL")
+        AppWebHost.url(path: "/terms.html")
     }
 
     static var privacyURL: URL? {
-        url(forInfoDictionaryKey: "PRIVACY_URL")
+        AppWebHost.url(path: "/privacy.html")
     }
 
     // MARK: - Rate Limiting
     static let rateLimitPerMinute = 30
-
-    private static func url(forInfoDictionaryKey key: String) -> URL? {
-        guard let rawValue = Bundle.main.object(forInfoDictionaryKey: key) as? String,
-              !rawValue.isEmpty,
-              rawValue != "$(\(key))",
-              let url = URL(string: rawValue) else {
-            return nil
-        }
-        return url
-    }
 }

@@ -6,7 +6,7 @@ compatibility: This skill is best used with the Firebase CLI, but does not requi
 
 ## Prerequisites
 
-- **Firebase Project**: `ttbp-9d652`. It exists already. NEVER create a Firebase project (see `firebase-basics`).
+- **Firebase Project**: staging (`--project staging`, `triq-staging-20261217`) by default. Production (`--project prod`, `ttbp-9d652`) only after the user's explicit yes. Both exist already. NEVER create a Firebase project (see `firebase-basics`).
 - **Firebase CLI**: Installed and logged in (see `firebase-basics`).
 
 ## Core Concepts
@@ -67,11 +67,11 @@ Configure Firebase Authentication in `firebase.json` by adding an 'auth' block:
 ```
 
 A deploy is necessary before an auth configuration change takes effect. The
-deploy also overwrites the LIVE auth configuration of the production project.
+deploy also overwrites the LIVE auth configuration of the project it names.
 Therefore, do NOT run the deploy unless the user explicitly asks for it in the
 same turn. Report that the deploy is pending, and let the user run:
 ```bash
-npx -y firebase-tools@latest deploy --only auth
+npx -y firebase-tools@latest deploy --only auth --project staging
 ```
 
 #### Option 2. Enabling Authentication in Console
