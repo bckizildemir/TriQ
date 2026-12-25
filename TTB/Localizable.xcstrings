@@ -324,7 +324,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "İlk rozetini oluşturmak icin + dugmesine dokun."
+            "value" : "İlk rozetini oluşturmak için + düğmesine dokun."
           }
         }
       }
@@ -460,7 +460,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ikon (SF Symbol)"
+            "value" : "İkon (SF Symbol)"
           }
         }
       }
@@ -477,7 +477,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rozet Kimligi"
+            "value" : "Rozet Kimliği"
           }
         }
       }
@@ -545,7 +545,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hedef Sayi"
+            "value" : "Hedef Sayı"
           }
         }
       }
@@ -562,7 +562,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Baslik"
+            "value" : "Başlık"
           }
         }
       }
@@ -579,7 +579,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tur"
+            "value" : "Tür"
           }
         }
       }
@@ -664,7 +664,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ornek Rozetleri Yukle"
+            "value" : "Örnek Rozetleri Yükle"
           }
         }
       }
@@ -1190,7 +1190,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kategori secimi"
+            "value" : "Kategori seçimi"
           }
         }
       }
@@ -1973,7 +1973,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Başarılı olmak icin 3 tavsiye"
+            "value" : "Başarılı olmak için 3 tavsiye"
           }
         }
       }
@@ -1990,7 +1990,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stresle bas etme yolları"
+            "value" : "Stresle baş etme yolları"
           }
         }
       }
@@ -2126,7 +2126,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yaratıcılık ve sanat konulari"
+            "value" : "Yaratıcılık ve sanat konuları"
           }
         }
       }
@@ -2143,7 +2143,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yaratıcılık becerilerini gelistirme"
+            "value" : "Yaratıcılık becerilerini geliştirme"
           }
         }
       }
@@ -2211,7 +2211,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eğlence ve bos zaman aktiviteleri"
+            "value" : "Eğlence ve boş zaman aktiviteleri"
           }
         }
       }
@@ -2228,7 +2228,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ev yapımı eglence aktiviteleri"
+            "value" : "Ev yapımı eğlence aktiviteleri"
           }
         }
       }
@@ -2245,7 +2245,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Arkadaşlarla yapilaçak oyunlar"
+            "value" : "Arkadaşlarla yapılacak oyunlar"
           }
         }
       }
@@ -2262,7 +2262,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hafta sonu etkinlik onerileri"
+            "value" : "Hafta sonu etkinlik önerileri"
           }
         }
       }
@@ -2313,7 +2313,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sağlıkli yasam tavsiyeleri"
+            "value" : "Sağlıklı yaşam tavsiyeleri"
           }
         }
       }
@@ -2381,7 +2381,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Öğrenme ve gelişim konulari"
+            "value" : "Öğrenme ve gelişim konuları"
           }
         }
       }
@@ -2432,7 +2432,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yaraticiligi gelistirme yolları"
+            "value" : "Yaratıcılığı geliştirme yolları"
           }
         }
       }
@@ -2517,7 +2517,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Merak ettiginiz konular"
+            "value" : "Merak ettiğiniz konular"
           }
         }
       }
@@ -2551,7 +2551,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kisisel gelişim ve farkındalık"
+            "value" : "Kişisel gelişim ve farkındalık"
           }
         }
       }
@@ -2585,7 +2585,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Özgüvenimi artırmak icin 3 yol"
+            "value" : "Özgüvenimi artırmak için 3 yol"
           }
         }
       }
@@ -2721,7 +2721,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En iyi seçenekler icin oneriler"
+            "value" : "En iyi seçenekler için öneriler"
           }
         }
       }
@@ -2738,7 +2738,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En iyi 3 kitap onerisi"
+            "value" : "En iyi 3 kitap önerisi"
           }
         }
       }
@@ -2772,7 +2772,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En populer 3 muzik turu"
+            "value" : "En popüler 3 müzik türü"
           }
         }
       }
@@ -2857,7 +2857,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yurt dışı seyahat onerileri"
+            "value" : "Yurt dışı seyahat önerileri"
           }
         }
       }
@@ -6165,7 +6165,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "İlk paylaşımı sen yap. Sorular burada en yeniden en eskiye akaçak."
+            "value" : "İlk paylaşımı sen yap. Sorular burada en yeniden en eskiye akacak."
           }
         }
       }
@@ -6250,7 +6250,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Misafir hesaplarda gunluk %lld AI taslak hakkın var. Yarin tekrar deneyebilirsin."
+            "value" : "Misafir hesaplarda günlük %lld AI taslak hakkın var. Yarın tekrar deneyebilirsin."
           }
         }
       }
@@ -6335,7 +6335,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Misafir hesaplar AI taslağıni günde %lld kez kullanabilir."
+            "value" : "Misafir hesaplar AI taslağını günde %lld kez kullanabilir."
           }
         }
       }
@@ -7293,7 +7293,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lutfen e-posta adresini gir."
+            "value" : "Lütfen e-posta adresini gir."
           }
         }
       }
@@ -7344,7 +7344,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Şifre en az 6 karakter olmali."
+            "value" : "Şifre en az 6 karakter olmalı."
           }
         }
       }
@@ -7582,7 +7582,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cevaplarini, favorilerini ve AI geçmişini korumak icin hesap oluştur."
+            "value" : "Cevaplarını, favorilerini ve AI geçmişini korumak için hesap oluştur."
           }
         }
       }
@@ -7667,7 +7667,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uygulamayi hesap oluşturmadan dene."
+            "value" : "Uygulamayı hesap oluşturmadan dene."
           }
         }
       }
@@ -7701,7 +7701,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kullanıcı adi veya e-posta alanı"
+            "value" : "Kullanıcı adı veya e-posta alanı"
           }
         }
       }
@@ -7718,7 +7718,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kullanıcı adi veya e-posta"
+            "value" : "Kullanıcı adı veya e-posta"
           }
         }
       }
@@ -7803,7 +7803,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kayit ol"
+            "value" : "Kayıt ol"
           }
         }
       }
@@ -8092,7 +8092,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kullanıcı adi alanı"
+            "value" : "Kullanıcı adı alanı"
           }
         }
       }
@@ -8143,7 +8143,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ rozet detayi"
+            "value" : "%@ rozet detayı"
           }
         }
       }
@@ -8211,7 +8211,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rozet Detayi"
+            "value" : "Rozet Detayı"
           }
         }
       }
@@ -8296,7 +8296,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kazanildi!"
+            "value" : "Kazanıldı!"
           }
         }
       }
@@ -8313,7 +8313,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kazanildi"
+            "value" : "Kazanıldı"
           }
         }
       }
@@ -8398,7 +8398,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Senin cevabın: görsel yanit"
+            "value" : "Senin cevabın: görsel yanıt"
           }
         }
       }
@@ -8670,7 +8670,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bu soruyu cevaplamak veya düzenlemek icin çift dokun."
+            "value" : "Bu soruyu cevaplamak veya düzenlemek için çift dokun."
           }
         }
       }
@@ -10506,7 +10506,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Merhaba, dunya!"
+            "value" : "Merhaba, dünya!"
           }
         }
       }
@@ -10811,7 +10811,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bir soruyu cevapladiginda burada görünür."
+            "value" : "Bir soruyu cevapladığında burada görünür."
           }
         }
       }
@@ -10879,7 +10879,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ kategorisinde henuz soru yok."
+            "value" : "%@ kategorisinde henüz soru yok."
           }
         }
       }
@@ -10913,7 +10913,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bu kategorideki sorulari yeniden yukler."
+            "value" : "Bu kategorideki soruları yeniden yükler."
           }
         }
       }
@@ -10930,7 +10930,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sorulari yenile"
+            "value" : "Soruları yenile"
           }
         }
       }
@@ -11049,7 +11049,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tümunu Gor"
+            "value" : "Tümünü Gör"
           }
         }
       }
@@ -11066,7 +11066,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En Iyiler"
+            "value" : "En İyiler"
           }
         }
       }
@@ -11370,7 +11370,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yasal kosullari kabul et"
+            "value" : "Yasal koşulları kabul et"
           }
         }
       }
@@ -11404,7 +11404,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gec"
+            "value" : "Geç"
           }
         }
       }
@@ -12260,7 +12260,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tümunu Göster"
+            "value" : "Tümünü Göster"
           }
         }
       }
@@ -12277,7 +12277,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Profil sayfasini kapatir."
+            "value" : "Profil sayfasını kapatır."
           }
         }
       }
@@ -12549,7 +12549,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bu islem geri alinamaz."
+            "value" : "Bu işlem geri alınamaz."
           }
         }
       }
@@ -12583,7 +12583,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Profil Fotoğrafıni Değiştir"
+            "value" : "Profil Fotoğrafını Değiştir"
           }
         }
       }
@@ -12600,7 +12600,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Profil fotoğrafıni değiştir"
+            "value" : "Profil fotoğrafını değiştir"
           }
         }
       }
@@ -12617,7 +12617,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yeni bir profil fotoğrafı secmek icin dokun."
+            "value" : "Yeni bir profil fotoğrafı seçmek için dokun."
           }
         }
       }
@@ -12736,7 +12736,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Profil degisikliklerini kaydet"
+            "value" : "Profil değişikliklerini kaydet"
           }
         }
       }
@@ -12770,7 +12770,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kullanıcı adi alanı"
+            "value" : "Kullanıcı adı alanı"
           }
         }
       }
@@ -12804,7 +12804,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kullanici adi sorularina eszamanlanamadi cunku tek seferde guncellenecek cok fazla soru var."
+            "value" : "Kullanıcı adı sorularına eşzamanlanamadı çünkü tek seferde güncellenecek çok fazla soru var."
           }
         }
       }
@@ -13008,7 +13008,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rozetler, istatistikler, profil fotoğrafı ve daha genis AI kullanımi hesabınla açılır."
+            "value" : "Rozetler, istatistikler, profil fotoğrafı ve daha geniş AI kullanımı hesabınla açılır."
           }
         }
       }
@@ -13042,7 +13042,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Oturum açilmadi"
+            "value" : "Oturum açılmadı"
           }
         }
       }
@@ -13127,7 +13127,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hesap oluşturma ekranini açar."
+            "value" : "Hesap oluşturma ekranını açar."
           }
         }
       }
@@ -13195,7 +13195,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Icerik guncellemeleri"
+            "value" : "İçerik güncellemeleri"
           }
         }
       }
@@ -13212,7 +13212,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iOS bildirim ayarlarini ac"
+            "value" : "iOS bildirim ayarlarını aç"
           }
         }
       }
@@ -13229,7 +13229,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bildirim izni verildi. Bu anahtar, bu cihaz icin icerik duyurusu bildirimlerini kontrol eder."
+            "value" : "Bildirim izni verildi. Bu anahtar, bu cihaz için içerik duyurusu bildirimlerini kontrol eder."
           }
         }
       }
@@ -13246,7 +13246,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bildirim izni iOS Ayarlarinda kapali."
+            "value" : "Bildirim izni iOS Ayarlarında kapalı."
           }
         }
       }
@@ -13263,7 +13263,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yeni kategoriler veya secilmis sorular yayinlandiginda bildirim almak icin bunu etkinlestir."
+            "value" : "Yeni kategoriler veya seçilmiş sorular yayınlandığında bildirim almak için bunu etkinleştir."
           }
         }
       }
@@ -13297,7 +13297,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Profil fotoğrafıni görüntülemek icin dokun."
+            "value" : "Profil fotoğrafını görüntülemek için dokun."
           }
         }
       }
@@ -13467,7 +13467,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "İstatistikler ekranini kapatir."
+            "value" : "İstatistikler ekranını kapatır."
           }
         }
       }
@@ -13484,7 +13484,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Soru çözerek istatistiklerini oluşturmaya basla."
+            "value" : "Soru çözerek istatistiklerini oluşturmaya başla."
           }
         }
       }
@@ -13598,7 +13598,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yapay zekadan oneri al"
+            "value" : "Yapay zekâdan öneri al"
           }
         }
       }
@@ -13615,7 +13615,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bu cevabi yapay zeka ile doldur."
+            "value" : "Bu cevabı yapay zekâ ile doldur."
           }
         }
       }
@@ -13717,7 +13717,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Soru karti: %@"
+            "value" : "Soru kartı: %@"
           }
         }
       }
@@ -13836,7 +13836,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld kisi cevap verdi"
+            "value" : "%lld kişi cevap verdi"
           }
         }
       }
@@ -13853,7 +13853,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "@%@ tarafindan eklendi"
+            "value" : "@%@ tarafından eklendi"
           }
         }
       }
@@ -13870,7 +13870,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ tarafindan eklendi"
+            "value" : "%@ tarafından eklendi"
           }
         }
       }
@@ -13955,7 +13955,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Genisletilmis soruyu kapatmak icin çift dokun."
+            "value" : "Genişletilmiş soruyu kapatmak için çift dokun."
           }
         }
       }
@@ -14006,7 +14006,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cevaplari kaydet"
+            "value" : "Cevapları kaydet"
           }
         }
       }
@@ -14040,7 +14040,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cevaplarini kaydedip bu karti kapatir."
+            "value" : "Cevaplarını kaydedip bu kartı kapatır."
           }
         }
       }
@@ -14210,7 +14210,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tam ekran görseli kapatir."
+            "value" : "Tam ekran görseli kapatır."
           }
         }
       }
@@ -14295,7 +14295,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kapatmak icin Kapat dugmesini kullan. Yakinlastirmak icin VoiceOver zum rotorunu kullan."
+            "value" : "Kapatmak için Kapat düğmesini kullan. Yakınlaştırmak için VoiceOver zum rotorunu kullan."
           }
         }
       }
@@ -14346,7 +14346,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Görseli buyut"
+            "value" : "Görseli büyüt"
           }
         }
       }
@@ -14397,7 +14397,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bu cevap icin galeriden görsel sec."
+            "value" : "Bu cevap için galeriden görsel seç."
           }
         }
       }
