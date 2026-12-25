@@ -44,6 +44,8 @@ enum AIServiceError: LocalizedError {
     case parsingError
     case insufficientResponses(Int)
     case refused(CallableRefusal)
+    /// This user has not allowed their text to go to the AI, so nothing was sent.
+    case consentRequired
     
     var errorDescription: String? {
         switch self {
@@ -85,6 +87,8 @@ enum AIServiceError: LocalizedError {
             )
         case .refused(let refusal):
             return refusal.message
+        case .consentRequired:
+            return String(localized: "ai.error.consentRequired")
         }
     }
 }
@@ -96,15 +100,26 @@ actor AIService: AIServiceProtocol {
     private var lastRequestTime = Date()
     private let rateLimitPerMinute = AppConfig.rateLimitPerMinute
     
+    /// Runs one AI callable and returns its raw `data`. A test replaces it to see what would be sent.
+    typealias Transport = @Sendable (
+        _ functionName: String,
+        _ payload: [String: any Sendable]
+    ) async throws -> sending Any
+
+    private let gate: AIConsentGate
+    private let transport: Transport
+
     // MARK: - Initialization
-    init(apiKey: String = "") {
-        // API keys are owned by Firebase Functions secrets. The argument remains
-        // for compatibility with older tests and call sites.
+    init(
+        gate: AIConsentGate = AIConsentGate(),
+        transport: @escaping Transport = AIService.callFunction
+    ) {
+        self.gate = gate
+        self.transport = transport
     }
     
     // MARK: - Public Methods
     func askQuestion(_ question: String, category: AICategory) async throws -> [String] {
-        try await checkRateLimit()
         return try await callResponseList(
             "askAIQuestion",
             payload: basePayload([
@@ -116,7 +131,6 @@ actor AIService: AIServiceProtocol {
     }
     
     func suggestAnswers(for question: String) async throws -> [String] {
-        try await checkRateLimit()
         return try await callResponseList(
             "suggestAIAnswers",
             payload: basePayload(["question": question]),
@@ -131,7 +145,6 @@ actor AIService: AIServiceProtocol {
         languageName: String? = nil,
         limit: Int = 5
     ) async throws -> [String] {
-        try await checkRateLimit()
         let normalizedLimit = max(1, limit)
         let aiCandidates = try await callResponseList(
             "suggestQuickAnswers",
@@ -158,7 +171,6 @@ actor AIService: AIServiceProtocol {
     }
 
     func generateQuestionPrompt(from idea: String, category: String) async throws -> String {
-        try await checkRateLimit()
         let result = try await callDictionary(
             "generateQuestionPrompt",
             payload: basePayload([
@@ -173,7 +185,6 @@ actor AIService: AIServiceProtocol {
     }
 
     func generateQuestionVariations(from topic: String, count: Int) async throws -> [String] {
-        try await checkRateLimit()
         let variations = try await callStringList(
             "generateQuestionVariations",
             payload: basePayload([
@@ -195,7 +206,6 @@ actor AIService: AIServiceProtocol {
         excluding: [String],
         availableCategoryIDs: [String]
     ) async throws -> TrioQuestionSuggestionResult {
-        try await checkRateLimit()
         let result = try await callDictionary(
             "generateTrioQuestionSuggestions",
             payload: basePayload([
@@ -221,7 +231,7 @@ actor AIService: AIServiceProtocol {
     }
     
     // MARK: - Private Methods
-    private func checkRateLimit() async throws {
+    private func checkRateLimit() throws {
         let now = Date()
         let timeSinceLastRequest = now.timeIntervalSince(lastRequestTime)
         
@@ -239,7 +249,10 @@ actor AIService: AIServiceProtocol {
     }
     
 
-    private func basePayload(_ values: [String: Any], languageName: String? = nil) -> [String: Any] {
+    private func basePayload(
+        _ values: [String: any Sendable],
+        languageName: String? = nil
+    ) -> [String: any Sendable] {
         var payload = values
         payload["languageName"] = languageName ?? AppLocalization.aiPromptLanguageName
         return payload
@@ -247,7 +260,7 @@ actor AIService: AIServiceProtocol {
 
     private func callResponseList(
         _ functionName: String,
-        payload: sending [String: Any],
+        payload: [String: any Sendable],
         exactCount: Int?
     ) async throws -> [String] {
         let responses = try await callStringList(functionName, payload: payload, key: "responses")
@@ -259,7 +272,7 @@ actor AIService: AIServiceProtocol {
 
     private func callStringList(
         _ functionName: String,
-        payload: sending [String: Any],
+        payload: [String: any Sendable],
         key: String
     ) async throws -> [String] {
         let result = try await callDictionary(functionName, payload: payload)
@@ -275,18 +288,26 @@ actor AIService: AIServiceProtocol {
         return values.compactMap { $0 as? String }
     }
 
-    private func callDictionary(_ functionName: String, payload: sending [String: Any]) async throws -> [String: Any] {
+    private func callDictionary(_ functionName: String, payload: [String: any Sendable]) async throws -> [String: Any] {
+        // First, so a refused request sends nothing and does not use up the minute limit.
+        try gate.check()
+        try checkRateLimit()
+
         do {
-            // The AI callables accept each App Check token once (functions/appCheckReplay.js), so
-            // every call must ask for a fresh limited-use token instead of the cached one.
-            let options = HTTPSCallableOptions(requireLimitedUseAppCheckTokens: true)
-            let result = try await Functions.europeWest1.httpsCallable(functionName, options: options).call(payload)
-            return try Self.dictionary(from: result.data)
+            return try Self.dictionary(from: await transport(functionName, payload))
         } catch let error as AIServiceError {
             throw error
         } catch {
             throw Self.mapFunctionsError(error)
         }
+    }
+
+    /// The one line of AI traffic no unit test runs: the Firebase call itself.
+    static let callFunction: Transport = { functionName, payload in
+        // The AI callables accept each App Check token once (functions/appCheckReplay.js), so
+        // every call must ask for a fresh limited-use token instead of the cached one.
+        let options = HTTPSCallableOptions(requireLimitedUseAppCheckTokens: true)
+        return try await Functions.europeWest1.httpsCallable(functionName, options: options).call(payload).data
     }
 
     /// A callable's payload must be a dictionary; anything else is `invalidResponse`.

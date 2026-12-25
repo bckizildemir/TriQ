@@ -2879,6 +2879,23 @@
         }
       }
     },
+    "ai.error.consentRequired" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This needs your permission to send text to AI."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bunun için metnini AI'a göndermemize izin vermen gerekir."
+          }
+        }
+      }
+    },
     "ai.error.emptyResponse" : {
       "extractionState" : "manual",
       "localizations" : {
