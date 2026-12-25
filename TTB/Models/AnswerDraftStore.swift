@@ -378,11 +378,15 @@ final class AnswerDraftStore {
         in host: any AnswerDraftHost
     ) async throws {
         guard let persister else { return }
-        let first = answerKeepingCachedURLs(answer, plan, in: host)
-        try await persister.save(first, for: plan.questionId)
-        let again = answerKeepingCachedURLs(answer, plan, in: host)
-        if again != first {
-            try await persister.save(again, for: plan.questionId)
+        var written = answerKeepingCachedURLs(answer, plan, in: host)
+        try await persister.save(written, for: plan.questionId)
+        // A merge can land during either write. Keep writing until the cache URLs match.
+        for _ in 0 ..< AnswerDraft.slotCount {
+            guard !hasEnded(plan, in: host) else { throw AnswerSaveSkipped.sessionEnded }
+            let latest = answerKeepingCachedURLs(answer, plan, in: host)
+            guard latest != written else { return }
+            written = latest
+            try await persister.save(written, for: plan.questionId)
         }
     }
 
@@ -479,6 +483,12 @@ final class AnswerDraftStore {
             // A still-newer save may have replaced the cache during the wait.
             guard cachedAnswer(for: plan, in: host) == answer else { return }
             try await persister.save(answer, for: plan.questionId)
+        }
+
+        // A still-newer save may have replaced the cache while this merge was writing.
+        guard !hasEnded(plan, in: host) else { return }
+        if let current = cachedAnswer(for: plan, in: host), current != answer {
+            try await persister.save(current, for: plan.questionId)
         }
     }
 
