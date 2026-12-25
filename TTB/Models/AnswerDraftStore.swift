@@ -192,7 +192,12 @@ final class AnswerDraftStore {
         _ plan: AnswerSavePlan,
         in host: any AnswerDraftHost
     ) -> NormalizedAnswer {
-        guard let cached = cachedAnswer(for: plan, in: host) else { return plan.optimistic }
+        optimistic(of: plan, keepingURLsFrom: cachedAnswer(for: plan, in: host))
+    }
+
+    /// What ``applyOptimistically(_:in:)`` writes when the cache holds `cached`.
+    private func optimistic(of plan: AnswerSavePlan, keepingURLsFrom cached: NormalizedAnswer?) -> NormalizedAnswer {
+        guard let cached else { return plan.optimistic }
 
         var urls = plan.optimistic.urls
         var attributions = plan.optimistic.attributions
@@ -254,7 +259,6 @@ final class AnswerDraftStore {
         }
 
         let outcomes = await upload(plan)
-        let settled = plan.optimistic.applying(outcomes)
 
         // A newer save of this question may own the cache by now, in which case these URLs describe an
         // answer the user has already replaced and writing them would resurrect it. A changed cache
@@ -274,6 +278,10 @@ final class AnswerDraftStore {
             await mergeUploadsIntoEmptySlots(outcomes, plan, in: host)
             return
         }
+
+        // Another save's photo may have landed in a slot this draft shows empty: start from it.
+        let stored = answerKeepingCachedURLs(plan.optimistic, plan, in: host)
+        let settled = stored.applying(outcomes)
 
         // A slot that failed has no Storage copy coming: stop showing its image, so the card reads as
         // the error says.
@@ -301,7 +309,7 @@ final class AnswerDraftStore {
             // The text is stored; only the URLs failed. Undo the cache — and the uploads
             // themselves: nothing will reference those files once the cache reads as it did
             // before this attempt, so leaving them in Storage would orphan them permanently.
-            host.cache(plan.optimistic, for: plan.questionId)
+            host.cache(stored, for: plan.questionId)
             host.setPendingImages([:], for: plan.questionId)
             await deleteUploaded(outcomes, plan, in: host)
             host.report(.imageURLSaveFailed)
@@ -599,7 +607,9 @@ final class AnswerDraftStore {
     /// images this save held still need to go.
     private func rollBack(_ plan: AnswerSavePlan, in host: any AnswerDraftHost) {
         guard !isSuperseded(plan) else { return }
-        if cachedAnswer(for: plan, in: host) == plan.optimistic {
+        // The optimistic write also carries a photo that landed since the editor opened.
+        let written = optimistic(of: plan, keepingURLsFrom: plan.previous.map(NormalizedAnswer.init))
+        if cachedAnswer(for: plan, in: host) == written {
             host.restore(plan.previous, for: plan.questionId)
         }
         host.setPendingImages([:], for: plan.questionId)
