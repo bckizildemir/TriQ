@@ -8844,6 +8844,168 @@
     "Categories" : {
 
     },
+    "blockedPeople.date" : {
+      "comment" : "%@ is a long date, such as 25 December 2026.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blocked on %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ tarihinde engelledin"
+          }
+        }
+      }
+    },
+    "blockedPeople.empty.body" : {
+      "comment" : "Empty list text.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To block someone, tap the three dots on their question."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Birini engellemek için sorusundaki üç noktaya dokun."
+          }
+        }
+      }
+    },
+    "blockedPeople.empty.title" : {
+      "comment" : "Empty list title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No one is blocked"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kimseyi engellemedin"
+          }
+        }
+      }
+    },
+    "blockedPeople.failed.title" : {
+      "comment" : "Error state title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The list could not be loaded"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liste yüklenemedi"
+          }
+        }
+      }
+    },
+    "blockedPeople.footer" : {
+      "comment" : "Under the list.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When you unblock someone, their questions show up again."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engeli kaldırınca o kişinin soruları yeniden görünür."
+          }
+        }
+      }
+    },
+    "blockedPeople.title" : {
+      "comment" : "Profile row and screen title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blocked people"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engellenen kişiler"
+          }
+        }
+      }
+    },
+    "blockedPeople.unblock" : {
+      "comment" : "Button on a row.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unblock"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engeli kaldır"
+          }
+        }
+      }
+    },
+    "blockedPeople.unblock.accessibility" : {
+      "comment" : "VoiceOver name of the button. %@ is the handle or the unnamed text.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unblock %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ için engeli kaldır"
+          }
+        }
+      }
+    },
+    "blockedPeople.unnamed" : {
+      "comment" : "Shown for a block that kept no name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Person without a name"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adı görünmeyen kişi"
+          }
+        }
+      }
+    },
     "callable.error.appVerification" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9557,6 +9719,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Çıkış yapıp verilerini kaybet?"
+          }
+        }
+      }
+    },
+    "profile.section.safety" : {
+      "comment" : "Profile section title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Safety"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Güvenlik"
           }
         }
       }

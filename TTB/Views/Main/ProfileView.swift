@@ -582,6 +582,7 @@ struct ProfileView: View {
   @ObservedObject private var model: ProfileModel
   @EnvironmentObject private var badgeModel: BadgeModel
   @Environment(AIConsentModel.self) private var aiConsent: AIConsentModel?
+  @Environment(ContentSafetyStore.self) private var contentSafety: ContentSafetyStore?
   @State private var activeSheet: ProfileSheet?
   @State private var shouldShowDeletePasswordAfterEditDismiss = false
   @State private var isShowingErrorAlert = false
@@ -617,6 +618,14 @@ struct ProfileView: View {
 
   private var navigationConfiguredProfileView: some View {
     applyingAdminNavigation(to: profileScrollView)
+      .navigationDestination(for: SafetyRoute.self) { route in
+        switch route {
+        case .blockedPeople:
+          if let contentSafety {
+            BlockedPeopleView(contentSafety: contentSafety)
+          }
+        }
+      }
   }
 
   private var profileScrollView: some View {
@@ -670,6 +679,7 @@ struct ProfileView: View {
     if let aiConsent {
       AIConsentSettingsSectionView(consent: aiConsent)
     }
+    SafetySettingsSectionView()
 
     if model.isAdmin {
       AdminToolsView()
