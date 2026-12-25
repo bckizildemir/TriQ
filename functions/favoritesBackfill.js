@@ -1,5 +1,6 @@
 // One-off copy of questions/{id}.favoriteUserIds onto users/{uid}/favorites/{questionId}.
-// Dry-run is the default. Reports hold counts only: never user ids.
+// Dry-run is the default. Reports hold counts only: never user ids. The list on the question is the
+// truth here, so this must not write any more once that list is removed.
 const { FieldPath } = require("firebase-admin/firestore");
 const { favoriteRef, favoriteUserIdsOf, favoriteValue } = require("./favorites");
 const { isDocId } = require("./firestoreIds");
@@ -48,8 +49,39 @@ async function copyFavorites(db, questionRef, uids) {
   });
 }
 
+// Copies are read page by page on their own, so a copy whose question was deleted is found too.
+async function forEachCopyWithoutFavorite(db, visit) {
+  await forEachDocument(db.collectionGroup("favorites"), async (copy) => {
+    const questionRef = db.collection("questions").doc(copy.id);
+    if (!isFavorite(await questionRef.get(), copy)) {
+      await visit(copy, questionRef);
+    }
+  });
+}
+
+function isFavorite(questionSnapshot, copy) {
+  return favoriteUserIdsOf(questionSnapshot.data()).includes(copy.ref.parent.parent.id);
+}
+
+async function removeCopy(db, copy, questionRef) {
+  return db.runTransaction(async (transaction) => {
+    if (isFavorite(await transaction.get(questionRef), copy)) {
+      return 0;
+    }
+    transaction.delete(copy.ref);
+    return 1;
+  });
+}
+
 async function backfillFavorites({ db, write = false }) {
-  const report = { wrote: write === true, questionsScanned: 0, copiesMissing: 0, copiesWritten: 0 };
+  const report = {
+    wrote: write === true,
+    questionsScanned: 0,
+    copiesMissing: 0,
+    copiesWithoutFavorite: 0,
+    copiesWritten: 0,
+    copiesRemoved: 0,
+  };
 
   await forEachDocument(db.collection("questions"), async (question) => {
     report.questionsScanned += 1;
@@ -66,27 +98,25 @@ async function backfillFavorites({ db, write = false }) {
       );
     }
   });
+  await forEachCopyWithoutFavorite(db, async (copy, questionRef) => {
+    report.copiesWithoutFavorite += 1;
+    if (write === true) {
+      report.copiesRemoved += await removeCopy(db, copy, questionRef);
+    }
+  });
 
   return report;
 }
 
 /** Compares both directions, so the app may switch to the private copies only when they agree. */
 async function checkFavorites({ db }) {
-  const report = { ok: true, questionsScanned: 0, copiesMissing: 0, copiesWithoutFavorite: 0 };
-
-  await forEachDocument(db.collection("questions"), async (question) => {
-    report.questionsScanned += 1;
-    report.copiesMissing += (await missingCopies(db, question)).length;
-
-    const favoriteUserIds = new Set(favoriteUserIdsOf(question.data()));
-    const copies = await db.collectionGroup("favorites").where("questionId", "==", question.id).get();
-    report.copiesWithoutFavorite += copies.docs
-      .filter((copy) => !favoriteUserIds.has(copy.ref.parent.parent.id))
-      .length;
-  });
-
-  report.ok = report.copiesMissing === 0 && report.copiesWithoutFavorite === 0;
-  return report;
+  const { questionsScanned, copiesMissing, copiesWithoutFavorite } = await backfillFavorites({ db });
+  return {
+    ok: copiesMissing === 0 && copiesWithoutFavorite === 0,
+    questionsScanned,
+    copiesMissing,
+    copiesWithoutFavorite,
+  };
 }
 
 module.exports = { backfillFavorites, checkFavorites };

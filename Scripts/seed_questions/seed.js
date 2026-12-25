@@ -232,7 +232,9 @@ async function seedQuestions(db, questions, existingDocs) {
       const data = managedQuestionData(operation.question);
 
       if (operation.type === 'create') {
-        batch.set(docRef, {
+        // create, not set: a changed contentId can make an existing question look new, and set
+        // would replace it together with its users' favorites.
+        batch.create(docRef, {
           ...data,
           isAnnounced: false,
           createdAt: now,

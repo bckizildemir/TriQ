@@ -155,6 +155,12 @@ async function deleteOwnQuestions({ db, bucket, uid }) {
 
     // Deleting a document does not delete its subcollections; recursiveDelete does.
     await db.recursiveDelete(questionRef);
+    // After the question, so nobody can save it again. If this step fails, a retry no longer finds
+    // the question; favoritesBackfill removes the copies.
+    await deleteQueryResults(
+      db,
+      db.collectionGroup("favorites").where("questionId", "==", questionRef.id)
+    );
   }
 
   return snapshot.size;

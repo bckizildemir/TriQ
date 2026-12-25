@@ -46,7 +46,9 @@ test("a dry run counts and writes nothing", async () => {
 
   const report = await backfillFavorites({ db });
 
-  assert.deepEqual(report, { wrote: false, questionsScanned: 1, copiesMissing: 2, copiesWritten: 0 });
+  assert.deepEqual(report, {
+    wrote: false, questionsScanned: 1, copiesMissing: 2, copiesWithoutFavorite: 0, copiesWritten: 0, copiesRemoved: 0,
+  });
   assert.deepEqual(await favoritesOf("alice"), []);
 });
 
@@ -72,17 +74,26 @@ test("more questions than a page and more users than a transaction holds are all
 
   const report = await backfillFavorites({ db, write: true });
 
-  assert.deepEqual(report, { wrote: true, questionsScanned: 206, copiesMissing: 655, copiesWritten: 655 });
+  assert.deepEqual(report, {
+    wrote: true, questionsScanned: 206, copiesMissing: 655, copiesWithoutFavorite: 0, copiesWritten: 655, copiesRemoved: 0,
+  });
   assert.equal((await favoritesOf("alice")).length, 205);
 });
 
-test("the check fails for a missing copy and for a copy whose favorite is gone", async () => {
+test("copies without a favorite fail the check, and a write removes them", async () => {
   await seedQuestion("q1", ["alice"]);
   await db.doc("users/bob/favorites/q1").set({ questionId: "q1" });
+  await db.doc("users/bob/favorites/deleted").set({ questionId: "deleted" });
 
   assert.deepEqual(await checkFavorites({ db }), {
-    ok: false, questionsScanned: 1, copiesMissing: 1, copiesWithoutFavorite: 1,
+    ok: false, questionsScanned: 1, copiesMissing: 1, copiesWithoutFavorite: 2,
   });
+  assert.equal((await backfillFavorites({ db })).copiesWithoutFavorite, 2);
+  assert.deepEqual(await favoritesOf("bob"), ["deleted", "q1"]);
+
+  assert.equal((await backfillFavorites({ db, write: true })).copiesRemoved, 2);
+  assert.deepEqual(await favoritesOf("bob"), []);
+  assert.equal((await checkFavorites({ db })).ok, true);
 });
 
 test("the callables keep both places in agreement, also for a favorite older than the copies", async () => {
