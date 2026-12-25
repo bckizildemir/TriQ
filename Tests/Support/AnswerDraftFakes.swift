@@ -77,6 +77,35 @@ actor FakeAnswerImageStore: AnswerImageStoring {
     }
 }
 
+/// Holds an upload or a write until the test releases it, so a second save can start while the first
+/// is still in flight — the reopen-during-upload window from issue #251.
+actor UploadHoldGate {
+    private(set) var wasEntered = false
+    private var isReleased = false
+    private var enteredWaiters: [CheckedContinuation<Void, Never>] = []
+    private var releaseWaiters: [CheckedContinuation<Void, Never>] = []
+
+    func pause() async {
+        wasEntered = true
+        for waiter in enteredWaiters { waiter.resume() }
+        enteredWaiters = []
+
+        if isReleased { return }
+        await withCheckedContinuation { releaseWaiters.append($0) }
+    }
+
+    func waitUntilPaused() async {
+        if wasEntered { return }
+        await withCheckedContinuation { enteredWaiters.append($0) }
+    }
+
+    func release() {
+        isReleased = true
+        for waiter in releaseWaiters { waiter.resume() }
+        releaseWaiters = []
+    }
+}
+
 /// Records which download URLs the store refreshed in the image cache, and with what.
 final class FakeAnswerImageCacheSeeder: AnswerImageCacheSeeding {
     struct Refresh {
