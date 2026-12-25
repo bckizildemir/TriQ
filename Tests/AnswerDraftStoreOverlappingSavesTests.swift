@@ -440,6 +440,30 @@ struct AnswerDraftStoreOverlappingSavesTests {
         #expect(race.card?.urls[0] == "A")
     }
 
+    /// Adding only a photo first stores the same text again. That write has a new date, and its delivery
+    /// comes after the photo is stored.
+    @Test func aTextEditAfterALateRepeatOfTheSameAnswerKeepsTheAddedPhoto() async throws {
+        let race = Race(hold: [2])
+        let first = UserAnswer.fixture(questionId: race.questionId, answers: ["Coffee", "", ""])
+        race.host.deliver(first, for: race.questionId)
+        let opened = try #require(race.card)
+        var draft = AnswerDraft(opened)
+        draft[0].image = .pendingLocal(UIImage())
+        let savePhoto = try race.save(draft, over: opened)
+        try await race.gate(2).waitUntilPaused()
+        let repeated = try #require(await race.backend.snapshot)
+        #expect(repeated.answeredAt != first.answeredAt)
+        try await race.gate(2).release()
+        await savePhoto.finish()
+
+        race.host.deliver(repeated, for: race.questionId)
+        #expect(race.card?.urls[0] == "B")
+        try await race.saveB().finish()
+
+        #expect(await race.backend.stored?.texts[0] == "Beans")
+        #expect(await race.backend.stored?.urls[0] == "B")
+    }
+
     @Test func aTextEditDoesNotPutTheRemovedPhotoOverItsReplacement() async throws {
         let race = Race(hold: [3], startsWithPhoto: true)
         try await race.saveARemovingThePhoto().finish()

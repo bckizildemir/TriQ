@@ -25,9 +25,9 @@ struct AnswerSnapshotFilter {
 
     /// This device's writes to one question since the last delivery that was taken for it.
     private struct Writes {
-        var earlier: Set<Content> = []
-        var last: Content
-        var lastStoredAt: Date
+        let earlier: Set<Content>
+        let last: Content
+        let lastStoredAt: Date
     }
 
     /// How much later than the last write an answer can be dated and still be an earlier write: the
@@ -61,16 +61,11 @@ struct AnswerSnapshotFilter {
     }
 
     mutating func didStore(_ answer: NormalizedAnswer, for questionId: String) {
-        let content = Content(answer)
-        if var known = writes[questionId] {
-            known.earlier.insert(known.last)
-            known.last = content
-            known.lastStoredAt = Date()
-            writes[questionId] = known
-        } else if taken?[questionId].map(Content.init) != content {
-            // Otherwise the delivery of this write came before its reply: nothing older can follow.
-            writes[questionId] = Writes(last: content, lastStoredAt: Date())
-        }
+        // Also a write that repeats what was taken: its delivery can still come, with a new date. When it
+        // came before the reply, this entry has no earlier writes and holds nothing back.
+        var earlier: Set<Content> = []
+        if let known = writes[questionId] { earlier = known.earlier.union([known.last]) }
+        writes[questionId] = Writes(earlier: earlier, last: Content(answer), lastStoredAt: Date())
     }
 
     mutating func didFailToStore(for questionId: String) {
