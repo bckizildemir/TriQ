@@ -42,7 +42,7 @@ protocol AnswerImageStoring: Sendable {
 /// feeds it already are. The store reaches it through this port instead of owning it, because
 /// rollback and compare-and-swap need *access* to that state, not ownership of it.
 @MainActor
-protocol AnswerCaching: AnyObject {
+protocol AnswerCaching: AnyObject, Sendable {
     /// Changes whenever the cache stops belonging to the user a save started for: on sign-out, and on
     /// a switch to another account. A save that finds it changed writes nothing more — no persist,
     /// no cache write, no report — because those would land in the next user's answers.
@@ -68,6 +68,13 @@ protocol AnswerCaching: AnyObject {
     /// nothing there before.
     func restore(_ previous: UserAnswer?, for questionId: String)
 
+    /// The server confirmed that it holds `answer` now. What the listener still delivers from before
+    /// it is old and must not replace the cached answer.
+    func didStore(_ answer: NormalizedAnswer, for questionId: String)
+
+    /// A write failed, so the cached answer may differ from the server's.
+    func didFailToStore(for questionId: String)
+
     /// Replaces the images the device holds for a question's slots while their uploads run, so the
     /// Home card can show them at once. An empty dictionary clears them all.
     func setPendingImages(_ images: [Int: UIImage], for questionId: String)
@@ -78,6 +85,9 @@ protocol AnswerCaching: AnyObject {
     /// Keeps a draft the backend never stored, so the next editor of this question opens with what
     /// the user typed. `nil` forgets it.
     func keepUnsavedDraft(_ draft: AnswerDraft?, for questionId: String)
+
+    /// What ``keepUnsavedDraft(_:for:)`` holds for a question, if anything.
+    func unsavedDraft(for questionId: String) -> AnswerDraft?
 
     /// The image the device still holds for one slot while its upload runs, if any.
     func pendingImage(slotIndex: Int, for questionId: String) -> UIImage?

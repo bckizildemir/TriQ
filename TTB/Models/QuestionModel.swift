@@ -63,6 +63,8 @@ class QuestionModel: ObservableObject {
     /// switch to another account), so an answer save that started for the earlier user can tell and
     /// write nothing more (see `AnswerCaching.answerSessionEpoch`). Not published: nothing renders it.
     private(set) var answerSessionEpoch = 0
+    /// Holds back answers the listener delivers from before this device's last save.
+    private var answerSnapshotFilter = AnswerSnapshotFilter()
     /// Drafts whose save failed, by question id. In memory only. Published for the editor that is
     /// already open again when the save fails.
     @Published private var unsavedAnswerDrafts: [String: AnswerDraft] = [:]
@@ -203,6 +205,7 @@ class QuestionModel: ObservableObject {
         todaysQuestions = []
         trioQuestions = []
         currentUserAnswers = [:]
+        answerSnapshotFilter = AnswerSnapshotFilter()
         pendingAnswerImages = [:]
         unsavedAnswerDrafts = [:]
         isLoading = false
@@ -219,7 +222,7 @@ class QuestionModel: ObservableObject {
         userAnswersListener = nil
         let handle = await listenerService.setupUserAnswersListener { [weak self] answers in
             guard let self, userAnswersListenerGeneration == generation else { return }
-            currentUserAnswers = answers
+            currentUserAnswers = answerSnapshotFilter.merge(answers, into: currentUserAnswers)
         }
         guard userAnswersListenerGeneration == generation else {
             handle?.cancel()
@@ -564,6 +567,14 @@ extension QuestionModel: AnswerCaching {
         } else {
             currentUserAnswers.removeValue(forKey: questionId)
         }
+    }
+
+    func didStore(_ answer: NormalizedAnswer, for questionId: String) {
+        answerSnapshotFilter.didStore(answer, for: questionId)
+    }
+
+    func didFailToStore(for questionId: String) {
+        answerSnapshotFilter.didFailToStore(for: questionId)
     }
 
     func setPendingImages(_ images: [Int: UIImage], for questionId: String) {

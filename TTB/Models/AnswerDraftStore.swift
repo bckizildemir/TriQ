@@ -30,8 +30,7 @@ struct AnswerSavePlan {
     let previews: [Int: UIImage]
 
     /// Which save this is, among all the saves the store has planned: later saves get higher numbers.
-    /// ``AnswerDraftStore`` compares it with the newest save applied for the same question to tell
-    /// whether a newer save has started since.
+    /// ``AnswerSaveQueue`` orders the saves of a question by it.
     let sequence: Int
 
     /// The host's session when the save was planned. When the host's session has changed by the time
@@ -48,11 +47,20 @@ private enum AnswerSaveSkipped: Error {
     case sessionEnded
 }
 
+/// A write that ended in an error, with what that says about the server.
+private struct AnswerWriteFailure: Error {
+    let underlying: any Error
+
+    /// Whether the server can hold the answer all the same, because only its reply got lost.
+    let mayBeStored: Bool
+}
+
 /// Saves an answer draft: one entry point, one order, one place the choreography lives.
 ///
 /// Replaces ~250 lines of persistence orchestration that sat in `QuestionCardExpandedView` and three
 /// entry points on `QuestionModel` that could only be called in one sequence. The store owns the
-/// choreography and nothing else — the cached answer stays on `QuestionModel`, where its readers and
+/// choreography, with one ``AnswerSaveQueue`` per question for saves that overlap, and nothing else —
+/// the cached answer stays on `QuestionModel`, where its readers and
 /// the Firestore listener that feeds it already are.
 ///
 /// A save outlives the editor that starts it: ``save(_:baseline:for:in:)`` returns as soon as the
@@ -69,9 +77,8 @@ final class AnswerDraftStore {
     /// Numbers the plans, so the newest save of a question can be told from an older one.
     private var plannedSaves = 0
 
-    /// The sequence of the newest save applied for each question. A save whose own number is lower
-    /// has been superseded: its answer is no longer the one the user wants stored.
-    private var newestSave: [String: Int] = [:]
+    /// What keeps overlapping saves of one question from undoing each other.
+    private var queues: [AnswerSaveQueue.Key: AnswerSaveQueue] = [:]
 
     /// `persister` is optional to preserve the existing local mode: with no backend configured,
     /// saving updates the cache and nothing else, exactly as `persistAnswers` did when
@@ -110,6 +117,8 @@ final class AnswerDraftStore {
         }
 
         applyOptimistically(plan, in: host)
+        // Here and not in the task: the order of the saves must not depend on when their tasks start.
+        queue(for: plan).start(plan)
         Task { await finish(plan, in: host) }
         return true
     }
@@ -179,36 +188,20 @@ final class AnswerDraftStore {
     /// The pending images are replaced as a set: a slot this save does not upload to must not keep
     /// the image an earlier save left there.
     func applyOptimistically(_ plan: AnswerSavePlan, in host: any AnswerDraftHost) {
-        newestSave[plan.questionId] = plan.sequence
-        host.cache(optimisticKeepingURLsLandedSinceOpen(plan, in: host), for: plan.questionId)
+        let queue = queue(for: plan)
+        let answer = queue.add(
+            plan,
+            cached: cachedAnswer(for: plan, in: host),
+            kept: host.unsavedDraft(for: plan.questionId)
+        )
+        host.cache(answer, for: plan.questionId)
         host.setPendingImages(plan.previews, for: plan.questionId)
         host.keepUnsavedDraft(nil, for: plan.questionId)
+        keepLostImages(of: queue, for: plan.questionId, in: host)
     }
 
-    /// The reopened editor froze empty slots while an earlier upload was still running. If that
-    /// upload finished before this save, the cache already holds the URL the draft never saw.
-    /// Keep it: the user did not open with a photo they could remove.
-    private func optimisticKeepingURLsLandedSinceOpen(
-        _ plan: AnswerSavePlan,
-        in host: any AnswerDraftHost
-    ) -> NormalizedAnswer {
-        guard let cached = cachedAnswer(for: plan, in: host) else { return plan.optimistic }
-
-        var urls = plan.optimistic.urls
-        var attributions = plan.optimistic.attributions
-        let uploading = Set(plan.uploads.map(\.slotIndex))
-        for index in 0 ..< AnswerDraft.slotCount
-            where plan.optimistic.urls[index] == nil
-                && plan.baseline.urls[index] == nil
-                && cached.urls[index] != nil
-                && !uploading.contains(index) {
-            urls[index] = cached.urls[index]
-            attributions[index] = cached.attributions[index]
-        }
-        return NormalizedAnswer(texts: plan.optimistic.texts, urls: urls, attributions: attributions)
-    }
-
-    /// Persists the answer, uploads any images, then reconciles the URLs that arrived.
+    /// Persists the answer, uploads any images, then stores the URLs that arrived. ``AnswerSaveQueue``
+    /// keeps these steps from undoing those of another save of the same question.
     ///
     /// A save outlives its session: the store lives as long as the app, and the user can sign out or
     /// switch account while an upload runs. Every step after an `await` first checks
@@ -219,110 +212,134 @@ final class AnswerDraftStore {
     /// switch it would remove that user's file at the same path. A leftover file of the ended
     /// session is the lesser harm.
     func finish(_ plan: AnswerSavePlan, in host: any AnswerDraftHost) async {
+        let queue = queue(for: plan)
+        queue.start(plan)
+        defer { queue.end(plan) }
+
+        guard let emptied = await storeAnswer(plan, queue, in: host) else { return }
+        let unreferenced = await storeImages(plan, queue, emptied: emptied, in: host)
+        await deleteImages(at: unreferenced, plan, queue, in: host)
+    }
+
+    // MARK: - Phases
+
+    /// Stores the text and the images that need no upload.
+    ///
+    /// Returns the slots whose old file may have to go, or `nil` when the save ends here.
+    private func storeAnswer(
+        _ plan: AnswerSavePlan,
+        _ queue: AnswerSaveQueue,
+        in host: any AnswerDraftHost
+    ) async -> Set<Int>? {
+        await queue.takeFirstTurn(plan)
+        defer { queue.endFirstTurn(plan) }
+
+        let answer = queue.firstWrite(of: plan)
         do {
-            try await persist(plan.optimistic, plan, in: host)
+            // A newer save carries this one's text, so resending it is pointless, except for a photo
+            // that only this save holds.
+            try await persist(answer, plan, in: host) {
+                !queue.isSuperseded(plan) || plan.uploads.contains { queue.owns($0.slotIndex, plan) }
+            }
         } catch {
             // The cache and the error line are the next session's by now: touch neither.
-            guard !hasEnded(plan, in: host) else { return }
+            guard !hasEnded(plan, in: host) else { return nil }
 
-            // Both paths roll back here. Before AD-2 only the no-image path did, so a failed save
-            // with a pending image left the answer looking stored locally while the backend never
-            // received it.
-            rollBack(plan, in: host)
-            // A newer save of this question reports its own outcome; an error for this older one
-            // would be about an answer the user has already replaced.
-            if !isSuperseded(plan) {
-                // The editor closed when the save started, so this is the only copy of the answer.
-                host.keepUnsavedDraft(plan.draft, for: plan.questionId)
-                host.report(.textSaveFailed)
+            host.didFailToStore(for: plan.questionId)
+            if queue.isSuperseded(plan) {
+                leaveToNewerSave(
+                    plan,
+                    queue,
+                    after: (error as? AnswerWriteFailure)?.underlying ?? error,
+                    in: host
+                )
+            } else {
+                rollBack(plan, queue, unsaved: answer, in: host)
             }
-            return
+            return nil
         }
 
-        // The text save can outlast the session; the upload and the delete would act for the next user.
-        guard !hasEnded(plan, in: host) else { return }
-
-        guard !plan.uploads.isEmpty else {
-            await deleteRemovedImages(plan, finalURLs: plan.optimistic.urls, in: host)
-            return
+        let before = queue.confirmed ?? queue.base.map(NormalizedAnswer.init)
+        let carriedSlots = queue.unwritten.keys
+        let emptied = (0 ..< AnswerDraft.slotCount).filter { slot in
+            answer.urls[slot] == nil && (plan.baseline.urls[slot] != nil || carriedSlots.contains(slot))
         }
-
-        let outcomes = await upload(plan)
-        let settled = plan.optimistic.applying(outcomes)
-
-        // A newer save of this question may own the cache by now, in which case these URLs describe an
-        // answer the user has already replaced and writing them would resurrect it. A changed cache
-        // alone does not say that: the user-answers listener replaces it with what the server holds,
-        // which may be older than this save (another question's commit cut the snapshot before this
-        // text save landed), and bailing out then would drop the URLs for good.
-        //
-        // Trade-off: the URL save now also proceeds when another device edited this question during
-        // the upload. The last writer wins and this save's photo is kept, rather than the photo being
-        // lost whenever any snapshot arrived.
-        guard !hasEnded(plan, in: host) else { return }
-
-        // A newer save owns the cache. If that save left a slot empty while this upload was still
-        // running, the editor had rebuilt from the optimistic answer, which has no URL yet. Write
-        // this upload's URL into those empty slots so a text-only second save does not drop the photo.
-        if isSuperseded(plan) {
-            await mergeUploadsIntoEmptySlots(outcomes, plan, in: host)
-            return
+        queue.confirmed = answer
+        queue.unwritten = [:]
+        if !hasEnded(plan, in: host) {
+            host.didStore(answer, for: plan.questionId)
+            // A snapshot during the write put the answer from before it back on the card.
+            if cachedAnswer(for: plan, in: host) == before {
+                host.cache(queue.shown, for: plan.questionId)
+            }
         }
+        return Set(emptied)
+    }
 
-        // A slot that failed has no Storage copy coming: stop showing its image, so the card reads as
-        // the error says.
-        for failure in outcomes.compactMap(\.failure) {
+    /// Uploads the picked images and stores their URLs. Returns the slots whose file nothing refers to:
+    /// those the first write `emptied`, and uploads whose URL was refused.
+    ///
+    /// When the reply to the URL write got lost, the server may refer to the files, so they stay. A
+    /// leftover file is the lesser harm.
+    ///
+    /// A slot that a newer save changed meanwhile is left alone: that save decides what it shows.
+    private func storeImages(
+        _ plan: AnswerSavePlan,
+        _ queue: AnswerSaveQueue,
+        emptied: Set<Int>,
+        in host: any AnswerDraftHost
+    ) async -> Set<Int> {
+        guard !plan.uploads.isEmpty, !hasEnded(plan, in: host) else { return emptied }
+        let outcomes = await upload(plan, queue, in: host)
+
+        await queue.take(.answer)
+        defer { queue.give(.answer) }
+        guard !hasEnded(plan, in: host) else { return [] }
+
+        let settled = outcomes.filter { queue.owns($0.slotIndex, plan) }
+        let failures = settled.compactMap(\.failure)
+        let uploaded = settled.filter { $0.failure == nil }
+
+        // No Storage copy is coming for a failed slot: stop showing its image, so the card reads as
+        // the error says. The picked image goes back to the editor.
+        for failure in failures {
             host.releasePendingImage(slotIndex: failure.slotIndex, for: plan.questionId)
+            queue.lost[failure.slotIndex] = plan.draft[failure.slotIndex].image
         }
+        // Now and not after the write below: a save the user makes meanwhile keeps what the draft holds.
+        if !failures.isEmpty { keepLostImages(of: queue, for: plan.questionId, in: host) }
 
-        // A replaced photo keeps its download URL (fixed Storage path), and the image cache is keyed
-        // by URL. Refresh it before the URL reaches the cache, so a card that loads the URL gets the
-        // new photo, not the old one. The picked image itself is the new photo when we hold it.
-        for case let .uploaded(slotIndex, url, _) in outcomes {
-            cacheSeeder.refresh(downloadURL: url, with: plan.previews[slotIndex])
-        }
-
-        host.cache(settled, for: plan.questionId)
-
-        do {
-            try await persist(settled, plan, in: host)
-        } catch {
-            // A newer save of this question owns the cache, the held images and the Storage paths by
-            // now (an answer image lives at a fixed path per slot, so deleting this save's upload
-            // would delete the newer save's file). It reports its own outcome.
-            guard !isSuperseded(plan), !hasEnded(plan, in: host) else { return }
-
-            // The text is stored; only the URLs failed. Undo the cache — and the uploads
-            // themselves: nothing will reference those files once the cache reads as it did
-            // before this attempt, so leaving them in Storage would orphan them permanently.
-            host.cache(plan.optimistic, for: plan.questionId)
-            host.setPendingImages([:], for: plan.questionId)
-            await deleteUploaded(outcomes, plan, in: host)
-            host.report(.imageURLSaveFailed)
-            return
-        }
-
-        // The session may have ended during the URL save: the cache and the error line are the next
-        // session's.
-        guard !hasEnded(plan, in: host) else { return }
-
-        // The URL is stored and the cache is primed, so the card no longer needs the held images.
-        // Only while no newer save has started: it replaced the held set already.
-        if !isSuperseded(plan) {
-            // A snapshot may have landed during the URL save and replaced the settled answer with an
-            // older one. The server holds the URLs now, so the next snapshot carries them; until then
-            // put the settled answer back, so releasing the held image does not blank the photo. A
-            // snapshot that already holds this save's URLs is the server's result (trimmed text, or
-            // another device's edit) and stays: Firestore delivers snapshots in order.
-            if !cachedAnswerHoldsUploadedURLs(outcomes, for: plan, in: host) {
-                host.cache(settled, for: plan.questionId)
-            }
-            for case let .uploaded(slotIndex, _, _) in outcomes {
-                host.releasePendingImage(slotIndex: slotIndex, for: plan.questionId)
+        var unreferenced = emptied
+        var takenBack: Set<Int> = []
+        if !uploaded.isEmpty {
+            showUploaded(uploaded, plan, queue, in: host)
+            // A snapshot replaces the cache during the upload, but it is no base for this write: it may
+            // be older than this save. The last writer wins over another device's edit, rather than the
+            // photo being lost whenever any snapshot arrived.
+            let answer = (queue.confirmed ?? queue.shown).applying(uploaded)
+            do {
+                try await persist(answer, plan, in: host) {
+                    uploaded.contains { queue.owns($0.slotIndex, plan) }
+                }
+                queue.confirmed = answer
+                guard !hasEnded(plan, in: host) else { return [] }
+                host.didStore(answer, for: plan.questionId)
+                settle(uploaded, plan, queue, in: host)
+            } catch {
+                guard !hasEnded(plan, in: host) else { return [] }
+                host.didFailToStore(for: plan.questionId)
+                let mayBeStored = (error as? AnswerWriteFailure)?.mayBeStored ?? false
+                takenBack = takeBack(uploaded, plan, queue, mayBeStored: mayBeStored, in: host)
+                if mayBeStored {
+                    unreferenced.subtract(uploaded.map(\.slotIndex))
+                } else {
+                    unreferenced.formUnion(takenBack)
+                }
             }
         }
 
-        if let failure = outcomes.compactMap(\.failure).first {
+        // One error line is enough: `takeBack` has reported when it took an image back.
+        if takenBack.isEmpty, let failure = failures.first {
             host.report(
                 .imageUploadFailed(
                     slotIndex: failure.slotIndex,
@@ -330,19 +347,16 @@ final class AnswerDraftStore {
                 )
             )
         }
-
-        await deleteRemovedImages(plan, finalURLs: settled.urls, in: host)
+        return unreferenced
     }
-
-    // MARK: - Phases
 
     /// Sends `answer` to the backend, once more after a short wait if the first attempt failed in a
     /// way ``AnswerSaveRetryPolicy`` calls transient. The cache keeps showing the optimistic answer
     /// meanwhile; the caller rolls back only when this throws.
     ///
-    /// No second attempt when the task is cancelled, or when a newer save of the same question has
-    /// started during the wait: it has its own save in flight, which a late resend of this older
-    /// answer could overwrite. The first error is thrown in both cases.
+    /// No second attempt when the task is cancelled, or when a newer save made this write
+    /// unnecessary during the wait (`isStillNeeded`). The first error is thrown in both cases. A
+    /// failed write throws ``AnswerWriteFailure``.
     ///
     /// A newer *save* is what stops the retry, not a changed cache. The user-answers listener also
     /// replaces the cache, with what the server holds, and the server does not hold this answer yet:
@@ -350,7 +364,8 @@ final class AnswerDraftStore {
     private func persist(
         _ answer: NormalizedAnswer,
         _ plan: AnswerSavePlan,
-        in host: any AnswerDraftHost
+        in host: any AnswerDraftHost,
+        isStillNeeded: () -> Bool
     ) async throws {
         guard let persister else { return }
 
@@ -359,150 +374,251 @@ final class AnswerDraftStore {
         guard !hasEnded(plan, in: host) else { throw AnswerSaveSkipped.sessionEnded }
 
         do {
-            try await saveKeepingCachedURLs(answer, plan, in: host)
+            try await persister.save(answer, for: plan.questionId)
         } catch let firstError {
-            guard retryPolicy.isRetryable(firstError), !Task.isCancelled else { throw firstError }
+            let firstFailure = AnswerWriteFailure(
+                underlying: firstError,
+                mayBeStored: !retryPolicy.isRefusal(firstError)
+            )
+            guard retryPolicy.isRetryable(firstError), !Task.isCancelled else { throw firstFailure }
 
             do {
                 try await retryPolicy.wait()
             } catch {
-                throw firstError
+                throw firstFailure
             }
 
-            guard !Task.isCancelled, !isSuperseded(plan), !hasEnded(plan, in: host) else {
-                throw firstError
+            guard !Task.isCancelled, !hasEnded(plan, in: host), isStillNeeded() else { throw firstFailure }
+            do {
+                try await persister.save(answer, for: plan.questionId)
+            } catch {
+                // A refused second attempt does not undo a first one whose reply got lost.
+                throw AnswerWriteFailure(
+                    underlying: error,
+                    mayBeStored: firstFailure.mayBeStored || !retryPolicy.isRefusal(error)
+                )
             }
-            try await saveKeepingCachedURLs(answer, plan, in: host)
         }
     }
 
-    /// Writes `answer`, then writes again if a URL landed in the cache during that await. A
-    /// text-only save can start with a nil slot, lose the race to the upload merge, and otherwise
-    /// land last with the photo gone.
-    private func saveKeepingCachedURLs(
-        _ answer: NormalizedAnswer,
-        _ plan: AnswerSavePlan,
-        in host: any AnswerDraftHost
-    ) async throws {
-        guard let persister else { return }
-        var written = answerKeepingCachedURLs(answer, plan, in: host)
-        try await persister.save(written, for: plan.questionId)
-        // A merge can land during either write. Keep writing until the cache URLs match.
-        for _ in 0 ..< AnswerDraft.slotCount {
-            guard !hasEnded(plan, in: host) else { throw AnswerSaveSkipped.sessionEnded }
-            let latest = answerKeepingCachedURLs(answer, plan, in: host)
-            guard latest != written else { return }
-            written = latest
-            try await persister.save(written, for: plan.questionId)
-        }
-    }
-
-    /// A text save planned while a photo URL was still missing must not wipe a URL that landed
-    /// after the plan was made. Slots the user cleared stay empty: the optimistic cache already
-    /// dropped those URLs.
-    private func answerKeepingCachedURLs(
-        _ answer: NormalizedAnswer,
-        _ plan: AnswerSavePlan,
-        in host: any AnswerDraftHost
-    ) -> NormalizedAnswer {
-        guard answer == plan.optimistic, let cached = cachedAnswer(for: plan, in: host) else {
-            return answer
-        }
-
-        var urls = answer.urls
-        var attributions = answer.attributions
-        let uploading = Set(plan.uploads.map(\.slotIndex))
-        for index in 0 ..< AnswerDraft.slotCount
-            where urls[index] == nil
-                && plan.baseline.urls[index] == nil
-                && !uploading.contains(index) {
-            urls[index] = cached.urls[index]
-            attributions[index] = cached.attributions[index]
-        }
-        return NormalizedAnswer(texts: answer.texts, urls: urls, attributions: attributions)
-    }
-
-    /// Writes this save's uploaded URLs into slots the newer answer still left empty.
+    /// Uploads every pending slot concurrently.
     ///
-    /// A slot the newer save is uploading is left alone: that upload owns the slot. A slot that
-    /// already has a URL is left alone too, so a replacement photo is not overwritten.
-    private func mergeUploadsIntoEmptySlots(
-        _ outcomes: [AnswerImageUploadOutcome],
+    /// Outcomes never throw, so one slot failing neither cancels the others nor discards the URLs
+    /// that did arrive.
+    private func upload(
         _ plan: AnswerSavePlan,
+        _ queue: AnswerSaveQueue,
+        in host: any AnswerDraftHost
+    ) async -> [AnswerImageUploadOutcome] {
+        await withTaskGroup(of: AnswerImageUploadOutcome?.self) { group in
+            for upload in plan.uploads {
+                group.addTask { await self.upload(upload, plan, queue, in: host) }
+            }
+
+            var outcomes: [AnswerImageUploadOutcome] = []
+            for await outcome in group {
+                if let outcome { outcomes.append(outcome) }
+            }
+            return outcomes
+        }
+    }
+
+    /// Uploads one image, after any earlier upload or delete of the same file. Returns `nil` when a
+    /// newer save took over the slot, or the session ended, before its turn came.
+    private func upload(
+        _ upload: AnswerImageUpload,
+        _ plan: AnswerSavePlan,
+        _ queue: AnswerSaveQueue,
+        in host: any AnswerDraftHost
+    ) async -> AnswerImageUploadOutcome? {
+        let file = AnswerSaveQueue.Resource.file(slot: upload.slotIndex)
+        await queue.take(file)
+        defer { queue.give(file) }
+        guard queue.owns(upload.slotIndex, plan), !hasEnded(plan, in: host) else { return nil }
+        return await images.upload(upload, questionId: plan.questionId)
+    }
+
+    /// Removes the files of slots that the stored answer leaves empty. Best effort — a leftover file
+    /// is not worth failing a save that otherwise succeeded.
+    ///
+    /// Checks before each delete, not once: the loop awaits, a delete acts for whoever is signed in
+    /// when it runs, and a newer save may have put its own photo at the same path.
+    private func deleteImages(
+        at slots: Set<Int>,
+        _ plan: AnswerSavePlan,
+        _ queue: AnswerSaveQueue,
         in host: any AnswerDraftHost
     ) async {
-        guard let current = cachedAnswer(for: plan, in: host) else { return }
-
-        var urls = current.urls
-        var attributions = current.attributions
-        var mergedSlots: [Int] = []
-        for case let .uploaded(slotIndex, url, attribution) in outcomes {
-            guard urls[slotIndex] == nil,
-                  host.pendingImage(slotIndex: slotIndex, for: plan.questionId) == nil
-            else {
-                continue
-            }
-            urls[slotIndex] = url
-            attributions[slotIndex] = attribution
-            mergedSlots.append(slotIndex)
-            cacheSeeder.refresh(downloadURL: url, with: plan.previews[slotIndex])
-        }
-        guard !mergedSlots.isEmpty else { return }
-
-        let merged = NormalizedAnswer(
-            texts: current.texts,
-            urls: urls,
-            attributions: attributions
-        )
-        host.cache(merged, for: plan.questionId)
-
-        do {
-            try await persistMergedUpload(merged, plan, in: host)
-        } catch {
+        for slot in slots.sorted() {
+            let file = AnswerSaveQueue.Resource.file(slot: slot)
+            await queue.take(file)
+            defer { queue.give(file) }
             guard !hasEnded(plan, in: host) else { return }
-            // A newer save may own the cache by now. Putting `current` back would wipe it.
-            guard cachedAnswer(for: plan, in: host) == merged else { return }
-            host.cache(current, for: plan.questionId)
-            host.report(.imageURLSaveFailed)
+            guard queue.confirmed?.urls[slot] == nil, !queue.isTakenOver(slot, after: plan) else { continue }
+            try? await images.deleteAnswerImage(questionId: plan.questionId, slotIndex: slot)
         }
     }
 
-    /// Persists a merge even though this save is superseded: the newer answer left the slot empty,
-    /// so this URL is the photo that belongs there. Retry still stops if the session ended.
-    private func persistMergedUpload(
-        _ answer: NormalizedAnswer,
+    // MARK: - What the user sees
+
+    /// Puts the uploaded images on the card, and into a draft that waits to be tried again: without
+    /// them, trying it again would delete them.
+    private func showUploaded(
+        _ uploaded: [AnswerImageUploadOutcome],
         _ plan: AnswerSavePlan,
+        _ queue: AnswerSaveQueue,
         in host: any AnswerDraftHost
-    ) async throws {
-        guard let persister else { return }
-        guard !hasEnded(plan, in: host) else { throw AnswerSaveSkipped.sessionEnded }
-
-        do {
-            try await persister.save(answer, for: plan.questionId)
-        } catch let firstError {
-            guard retryPolicy.isRetryable(firstError), !Task.isCancelled else { throw firstError }
-            do {
-                try await retryPolicy.wait()
-            } catch {
-                throw firstError
-            }
-            guard !Task.isCancelled, !hasEnded(plan, in: host) else { throw firstError }
-            // A still-newer save may have replaced the cache during the wait.
-            guard cachedAnswer(for: plan, in: host) == answer else { return }
-            try await persister.save(answer, for: plan.questionId)
+    ) {
+        // A replaced photo keeps its download URL (fixed Storage path), and the image cache is keyed
+        // by URL. Refresh it before the URL reaches the cache, so a card that loads the URL gets the
+        // new photo, not the old one. The picked image itself is the new photo when we hold it.
+        for case let .uploaded(slotIndex, url, _) in uploaded {
+            cacheSeeder.refresh(downloadURL: url, with: plan.previews[slotIndex])
+            queue.revive(slotIndex)
         }
 
-        // A still-newer save may have replaced the cache while this merge was writing.
-        guard !hasEnded(plan, in: host) else { return }
-        if let current = cachedAnswer(for: plan, in: host), current != answer {
-            try await persister.save(current, for: plan.questionId)
+        queue.shown = queue.shown.applying(uploaded)
+        host.cache(queue.shown, for: plan.questionId)
+        if let kept = host.unsavedDraft(for: plan.questionId) {
+            host.keepUnsavedDraft(
+                kept.fillingEmptyImages(at: uploaded.map(\.slotIndex), from: queue.shown),
+                for: plan.questionId
+            )
         }
     }
 
-    /// Whether a save of the same question started after `plan`'s.
-    private func isSuperseded(_ plan: AnswerSavePlan) -> Bool {
-        guard let newest = newestSave[plan.questionId] else { return false }
-        return newest > plan.sequence
+    /// The URLs are stored and the image cache is primed, so the card no longer needs the held images.
+    private func settle(
+        _ uploaded: [AnswerImageUploadOutcome],
+        _ plan: AnswerSavePlan,
+        _ queue: AnswerSaveQueue,
+        in host: any AnswerDraftHost
+    ) {
+        let owned = uploaded.filter { queue.owns($0.slotIndex, plan) }
+        // A snapshot may have landed during the URL save and replaced the answer with an older one.
+        // The server holds the URLs now, so the next snapshot carries them; until then put the answer
+        // back, so releasing the held image does not blank the photo. A snapshot that already holds
+        // this save's URLs is the server's result (trimmed text, or another device's edit) and stays:
+        // Firestore delivers snapshots in order.
+        if !cachedAnswerHoldsUploadedURLs(owned, for: plan, in: host) {
+            host.cache(queue.shown, for: plan.questionId)
+        }
+        for outcome in owned {
+            host.releasePendingImage(slotIndex: outcome.slotIndex, for: plan.questionId)
+        }
+    }
+
+    /// The text is stored; only the URLs failed. Takes the images off the card and gives them back to
+    /// the editor. Returns their slots.
+    ///
+    /// When the server `mayBeStored` them, the next snapshot says so and shows them again.
+    private func takeBack(
+        _ uploaded: [AnswerImageUploadOutcome],
+        _ plan: AnswerSavePlan,
+        _ queue: AnswerSaveQueue,
+        mayBeStored: Bool,
+        in host: any AnswerDraftHost
+    ) -> Set<Int> {
+        let owned = Set(uploaded.map(\.slotIndex).filter { queue.owns($0, plan) })
+        for case let .uploaded(slotIndex, url, _) in uploaded where owned.contains(slotIndex) {
+            if !mayBeStored { queue.bury(url, in: slotIndex) }
+            queue.lost[slotIndex] = plan.draft[slotIndex].image
+            host.releasePendingImage(slotIndex: slotIndex, for: plan.questionId)
+        }
+        keepLostImages(of: queue, for: plan.questionId, in: host)
+        guard !owned.isEmpty else { return [] }
+
+        queue.shown = queue.shown.replacingImages { slot in
+            owned.contains(slot) ? AnswerSaveQueue.StoredImage(url: nil, attribution: nil) : nil
+        }
+        host.cache(queue.shown, for: plan.questionId)
+        host.report(.imageURLSaveFailed)
+        return owned
+    }
+
+    /// Undoes the optimistic write of the newest save and keeps its draft: the editor closed when the
+    /// save started, so this is the only copy of the answer.
+    ///
+    /// When the listener replaced the cache in the meantime, the cache already shows what the server
+    /// holds, and putting the old answer back would overwrite that with an older state; only the
+    /// images this save held still need to go.
+    private func rollBack(
+        _ plan: AnswerSavePlan,
+        _ queue: AnswerSaveQueue,
+        unsaved answer: NormalizedAnswer,
+        in host: any AnswerDraftHost
+    ) {
+        if cachedAnswer(for: plan, in: host) == queue.shown {
+            if let confirmed = queue.confirmed {
+                host.cache(confirmed, for: plan.questionId)
+            } else {
+                host.restore(queue.base, for: plan.questionId)
+            }
+        }
+        let stored = queue.confirmed ?? queue.base.map(NormalizedAnswer.init)
+        queue.shown = stored ?? .empty
+        queue.forgetRemovals(stillIn: stored)
+        host.setPendingImages([:], for: plan.questionId)
+
+        // The editor never saw a photo that landed after it opened: trying again must not remove it.
+        let untouched = (0 ..< AnswerDraft.slotCount).filter { !plan.changesImage(at: $0) }
+        host.keepUnsavedDraft(plan.draft.fillingEmptyImages(at: untouched, from: answer), for: plan.questionId)
+        keepLostImages(of: queue, for: plan.questionId, in: host)
+        host.report(.textSaveFailed)
+    }
+
+    /// A newer save of the question holds this one's text, because its editor opened with it, and
+    /// reports its own outcome. Only a photo picked here and not uploaded yet would be lost.
+    private func leaveToNewerSave(
+        _ plan: AnswerSavePlan,
+        _ queue: AnswerSaveQueue,
+        after error: any Error,
+        in host: any AnswerDraftHost
+    ) {
+        queue.handOver(plan)
+
+        let slots = plan.uploads.map(\.slotIndex).filter { queue.owns($0, plan) }
+        guard let first = slots.first else { return }
+        for slot in slots {
+            queue.lost[slot] = plan.draft[slot].image
+        }
+        keepLostImages(of: queue, for: plan.questionId, in: host)
+        host.report(
+            .imageUploadFailed(slotIndex: first, underlyingDescription: error.localizedDescription)
+        )
+    }
+
+    /// Gives picked images that were not stored back to the editor, on top of the newest answer.
+    private func keepLostImages(
+        of queue: AnswerSaveQueue,
+        for questionId: String,
+        in host: any AnswerDraftHost
+    ) {
+        guard !queue.lost.isEmpty else { return }
+        var draft = host.unsavedDraft(for: questionId) ?? AnswerDraft(queue.shown)
+        for (slot, image) in queue.lost {
+            draft[slot].image = image
+        }
+        host.keepUnsavedDraft(draft, for: questionId)
+    }
+
+    // MARK: - Checks
+
+    /// How many steps of all saves wait for their turn. For tests, which have to know that a save
+    /// reached the queue before they let the one ahead of it go on.
+    var waitingSteps: Int {
+        queues.values.reduce(0) { $0 + $1.waitingSteps }
+    }
+
+    /// The queue of `plan`'s question, for the session the save belongs to.
+    private func queue(for plan: AnswerSavePlan) -> AnswerSaveQueue {
+        let key = AnswerSaveQueue.Key(plan)
+        if let queue = queues[key] { return queue }
+
+        queues = queues.filter { $0.key.session == plan.session || !$0.value.isIdle }
+        let queue = AnswerSaveQueue()
+        queues[key] = queue
+        return queue
     }
 
     /// Whether the session `plan` started in has ended since: a sign-out, or a switch of account.
@@ -522,77 +638,6 @@ final class AnswerDraftStore {
             guard case let .uploaded(slotIndex, url, _) = outcome else { return true }
             return cached?.urls[slotIndex] == url
         }
-    }
-
-    /// Uploads every pending slot concurrently.
-    ///
-    /// Outcomes never throw, so one slot failing neither cancels the others nor discards the URLs
-    /// that did arrive.
-    private func upload(_ plan: AnswerSavePlan) async -> [AnswerImageUploadOutcome] {
-        let images = images
-        let questionId = plan.questionId
-
-        return await withTaskGroup(of: AnswerImageUploadOutcome.self) { group in
-            for upload in plan.uploads {
-                group.addTask { await images.upload(upload, questionId: questionId) }
-            }
-
-            var outcomes: [AnswerImageUploadOutcome] = []
-            for await outcome in group {
-                outcomes.append(outcome)
-            }
-            return outcomes
-        }
-    }
-
-    /// Removes images the answer no longer refers to. Best effort — a leftover file is not worth
-    /// failing a save that otherwise succeeded.
-    ///
-    /// Checks the session before each delete, not once: the loop awaits, and a delete acts for
-    /// whoever is signed in when it runs.
-    private func deleteRemovedImages(
-        _ plan: AnswerSavePlan,
-        finalURLs: [String?],
-        in host: any AnswerDraftHost
-    ) async {
-        let images = images
-
-        for index in 0 ..< AnswerDraft.slotCount
-            where plan.baseline.urls[index] != nil && finalURLs[index] == nil {
-            guard !hasEnded(plan, in: host) else { return }
-            try? await images.deleteAnswerImage(questionId: plan.questionId, slotIndex: index)
-        }
-    }
-
-    /// Deletes every slot this attempt uploaded. Called only when the follow-up URL save fails:
-    /// the cache has already rolled back to a state with no URL for these slots, so nothing will
-    /// ever reference the file again. Best effort, for the same reason as `deleteRemovedImages`.
-    /// Checks the session before each delete, for the reason `deleteRemovedImages` does.
-    private func deleteUploaded(
-        _ outcomes: [AnswerImageUploadOutcome],
-        _ plan: AnswerSavePlan,
-        in host: any AnswerDraftHost
-    ) async {
-        let images = images
-
-        for case let .uploaded(slotIndex, _, _) in outcomes {
-            guard !hasEnded(plan, in: host) else { return }
-            try? await images.deleteAnswerImage(questionId: plan.questionId, slotIndex: slotIndex)
-        }
-    }
-
-    /// Undoes the optimistic write.
-    ///
-    /// A newer save of the question owns the cache and the held images, so it leaves both alone. When
-    /// the listener replaced the cache in the meantime, the cache already shows what the server
-    /// holds, and putting `plan.previous` back would overwrite that with an older state; only the
-    /// images this save held still need to go.
-    private func rollBack(_ plan: AnswerSavePlan, in host: any AnswerDraftHost) {
-        guard !isSuperseded(plan) else { return }
-        if cachedAnswer(for: plan, in: host) == plan.optimistic {
-            host.restore(plan.previous, for: plan.questionId)
-        }
-        host.setPendingImages([:], for: plan.questionId)
     }
 
     private func cachedAnswer(

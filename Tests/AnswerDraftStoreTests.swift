@@ -1,3 +1,4 @@
+import FirebaseFunctions
 import UIKit
 import XCTest
 @testable import TTB
@@ -304,7 +305,9 @@ final class AnswerDraftStoreTests: XCTestCase {
     func testImageURLPersistFailureKeepsTheTextAndReportsIt() async throws {
         let host = FakeAnswerHost()
         let images = FakeAnswerImageStore()
-        let subject = store(persister: FakeAnswerPersister(failingCalls: [2]), images: images)
+        // A clear refusal: after any other error the server may hold the URL, and the file stays.
+        let refusal = NSError(domain: FunctionsErrorDomain, code: FunctionsErrorCode.permissionDenied.rawValue)
+        let subject = store(persister: FakeAnswerPersister(failingCalls: [2], failure: refusal), images: images)
         let plan = try XCTUnwrap(
             subject.plan(
                 for: .fixture(["One", "", ""], images: [0: .pendingLocal(UIImage())]),

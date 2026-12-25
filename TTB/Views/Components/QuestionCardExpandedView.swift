@@ -73,14 +73,12 @@ struct QuestionCardExpandedView: View {
     @State private var isShowingQuestionLists = false
     @State private var dismissedGuestWarningQuestionID: String?
 
-    /// The stored answer when the editor opened. `baseline` follows the model when the parent
-    /// renders again; this does not.
+    /// The stored answer when the editor opened, for deciding whether anything changed and which
+    /// images went away. State, so a photo that lands while the editor is open does not read as one
+    /// the user removed. A recovered draft moves it to what is stored after the failed save.
     @State private var openedAnswer: NormalizedAnswer
     /// A save started or the user closed. A draft whose save fails now is for the next editor.
     @State private var isClosing = false
-
-    /// What the editor opened with, for deciding whether anything changed and which images went away.
-    private let baseline: NormalizedAnswer
 
     private var question: Question { expandedState.question }
     private var currentQuestion: Question {
@@ -164,12 +162,12 @@ struct QuestionCardExpandedView: View {
 
     /// Whether closing now would drop an edit. The same rule the store uses to skip a no-op save.
     private var hasUnsavedChanges: Bool {
-        draft.hasChanges(against: baseline)
+        draft.hasChanges(against: openedAnswer)
     }
 
     /// A Complete Answer that saving would change. Its false-to-true edge replays the save tick.
     private var isReadyToSave: Bool {
-        draft.isReadyToSave(against: baseline)
+        draft.isReadyToSave(against: openedAnswer)
     }
 
     private var visibleQuickAnswerSuggestions: [String] {
@@ -198,16 +196,19 @@ struct QuestionCardExpandedView: View {
 
         // One normalizer, not three local copies of the same padding and trimming.
         let questionId = expandedState.question.id
-        let opened = NormalizedAnswer(
+        let opened = Self.storedAnswer(for: questionId, in: model)
+
+        _openedAnswer = State(initialValue: opened)
+        // Over the stored answer, so a draft whose save failed counts as unsaved changes.
+        _draft = State(initialValue: model.unsavedDraft(for: questionId) ?? AnswerDraft(opened))
+    }
+
+    private static func storedAnswer(for questionId: String, in model: QuestionModel) -> NormalizedAnswer {
+        NormalizedAnswer(
             texts: model.myAnswers(for: questionId),
             urls: model.myImageURLs(for: questionId),
             attributions: model.myImageAttributions(for: questionId)
         )
-
-        baseline = opened
-        _openedAnswer = State(initialValue: opened)
-        // Over the stored baseline, so a draft whose save failed counts as unsaved changes.
-        _draft = State(initialValue: model.unsavedDraft(for: questionId) ?? AnswerDraft(opened))
     }
 
     var body: some View {
@@ -311,7 +312,10 @@ struct QuestionCardExpandedView: View {
             model: model,
             questionId: question.id,
             isEditing: !isClosing,
-            onRecover: { draft = draft.recovering($0, openedWith: openedAnswer) }
+            onRecover: {
+                draft = draft.recovering($0, openedWith: openedAnswer)
+                openedAnswer = Self.storedAnswer(for: question.id, in: model)
+            }
         ))
         .task(id: question.id) {
             analytics.capture(.questionCardOpened)
@@ -541,7 +545,7 @@ struct QuestionCardExpandedView: View {
             case .none:
                 // The card was reopened while this slot's upload still runs: show the held image,
                 // read-only. It is not a draft image, so saving never uploads it a second time.
-                if baseline.urls[index] == nil,
+                if openedAnswer.urls[index] == nil,
                    let held = model.myPendingImages(for: question.id)[index] {
                     heldImagePreview(held)
                 }
@@ -1165,7 +1169,7 @@ struct QuestionCardExpandedView: View {
 
         let started = answerDraftStore.save(
             draft,
-            baseline: baseline,
+            baseline: openedAnswer,
             for: question.id,
             previewImages: loadedPreviewImages(),
             in: model

@@ -32,6 +32,26 @@ thing AD-4 changed here is smaller than the decision above: `removeLocalQuestion
 cached answer for a deleted question and no longer does, which ADR 0007 records. Do not wait for another
 candidate; nothing on the current board forces this cache to move.
 
+**Update, 2026-12-25: the store holds one `AnswerSaveQueue` per question, and this decision stands.** Two
+saves of one question that overlap could lose a photo or a text, because each write replaces the whole
+answer and each photo has one fixed file per slot. The queue orders them: one answer write at a time, one
+file operation at a time per slot, and every write starts from the last one that succeeded.
+
+The queue is not a second answer cache. What it remembers is about the running saves: which one goes next,
+which one changed a slot last, what their last successful write left on the server, and which picked photos
+did not make it. It starts fresh when a question has no save running. Only the URLs of removed photos stay
+longer, because an old listener snapshot can bring one back after the save has ended. No view reads the
+queue and it publishes nothing. What a card shows is still `QuestionModel`'s cached answer, written
+through the same port.
+
+`AnswerSnapshotFilter` does live on `QuestionModel`, next to the cache and the listener that feeds it. The
+listener delivers all answers whenever one changes, so a delivery can hold an answer from before this
+device's last save. The store only tells its host which writes the server confirmed; the model decides which
+deliveries are old. All others are taken.
+
+The cache cannot do this job. Optimistic writes and listener snapshots both land in it, so it does not say
+what the server holds, and a write built on it is how a photo got lost.
+
 ## `AnswerPersisting` is one method, not a `QuestionServicing` protocol
 
 `QuestionService` is 792 lines and roughly thirty methods. The collapsed save path calls exactly one of

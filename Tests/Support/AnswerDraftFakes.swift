@@ -77,6 +77,35 @@ actor FakeAnswerImageStore: AnswerImageStoring {
     }
 }
 
+/// Holds an upload or a write until the test releases it, so a second save can start while the first
+/// is still in flight — the reopen-during-upload window from issue #251.
+actor UploadHoldGate {
+    private(set) var wasEntered = false
+    private var isReleased = false
+    private var enteredWaiters: [CheckedContinuation<Void, Never>] = []
+    private var releaseWaiters: [CheckedContinuation<Void, Never>] = []
+
+    func pause() async {
+        wasEntered = true
+        for waiter in enteredWaiters { waiter.resume() }
+        enteredWaiters = []
+
+        if isReleased { return }
+        await withCheckedContinuation { releaseWaiters.append($0) }
+    }
+
+    func waitUntilPaused() async {
+        if wasEntered { return }
+        await withCheckedContinuation { enteredWaiters.append($0) }
+    }
+
+    func release() {
+        isReleased = true
+        for waiter in releaseWaiters { waiter.resume() }
+        releaseWaiters = []
+    }
+}
+
 /// Records which download URLs the store refreshed in the image cache, and with what.
 final class FakeAnswerImageCacheSeeder: AnswerImageCacheSeeding {
     struct Refresh {
@@ -111,6 +140,7 @@ final class FakeAnswerHost: AnswerCaching, AnswerSaveErrorReporting {
     /// and a cache and held images that show nothing of the old user.
     func endSession() {
         answerSessionEpoch += 1
+        snapshotFilter = AnswerSnapshotFilter()
         stored = [:]
         pendingImages = [:]
         unsavedDrafts = [:]
@@ -144,6 +174,21 @@ final class FakeAnswerHost: AnswerCaching, AnswerSaveErrorReporting {
         }
     }
 
+    /// What `QuestionModel` does when the user-answers listener delivers this question's answer.
+    func deliver(_ snapshot: UserAnswer?, for questionId: String) {
+        stored = snapshotFilter.merge(snapshot.map { [questionId: $0] } ?? [:], into: stored)
+    }
+
+    private var snapshotFilter = AnswerSnapshotFilter()
+
+    func didStore(_ answer: NormalizedAnswer, for questionId: String) {
+        snapshotFilter.didStore(answer, for: questionId)
+    }
+
+    func didFailToStore(for questionId: String) {
+        snapshotFilter.didFailToStore(for: questionId)
+    }
+
     func report(_ error: AnswerSaveError) {
         reported.append(error)
     }
@@ -163,6 +208,10 @@ final class FakeAnswerHost: AnswerCaching, AnswerSaveErrorReporting {
 
     func keepUnsavedDraft(_ draft: AnswerDraft?, for questionId: String) {
         unsavedDrafts[questionId] = draft
+    }
+
+    func unsavedDraft(for questionId: String) -> AnswerDraft? {
+        unsavedDrafts[questionId]
     }
 
     func pendingImage(slotIndex: Int, for questionId: String) -> UIImage? {
