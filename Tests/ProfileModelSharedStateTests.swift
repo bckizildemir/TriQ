@@ -153,6 +153,26 @@ struct ProfileModelSharedStateTests {
         #expect(!model.isLoading)
     }
 
+    /// An older name the server now refuses must not stop a save that keeps it, such as a new photo.
+    @Test func aSaveThatKeepsTheUsernameDoesNotClaimItAgain() async {
+        let claimer = FakeProfileUsernameClaimer(error: URLError(.badServerResponse))
+        let saver = FakeProfileEditSaver()
+        let model = ProfileModel(
+            uiTestUsername: "saved-name",
+            email: "saved@example.com",
+            statistics: .init(),
+            emailChanger: FakeProfileEmailChanger(),
+            usernameClaimer: claimer,
+            editSaver: saver
+        )
+
+        let didSave = await model.updateProfile()
+
+        #expect(didSave)
+        #expect(claimer.claims.isEmpty)
+        #expect(!model.showingAlert)
+    }
+
     /// An alert flag that no screen showed (a failed load at launch) must not stay `true`: the
     /// profile screen only shows an alert when the flag changes, and Edit Profile would replay it.
     @Test func presentingTheProfileClearsAStaleAlertFlag() async {

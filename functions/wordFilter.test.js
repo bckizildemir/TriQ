@@ -13,6 +13,24 @@ test("hasBlockedWord finds Turkish and English words in any case", () => {
   }
 });
 
+test("hasBlockedWord finds the common forms", () => {
+  for (const text of [
+    "götüm", "GÖTÜM", "amcığım", "AMCIĞIM", "siktiler", "SİKTİLER", "sikecem", "SİKECEM", "amınakoyim",
+    "AMINAKOYIM", "aminakoyim", "yavşak", "YAVŞAK", "orospuluk", "fuckyou", "FuckYou", "motherfucking",
+  ]) {
+    assert.equal(hasBlockedWord(text), true, text);
+  }
+});
+
+test("hasBlockedWord leaves words that only look like those alone", () => {
+  for (const text of [
+    "götürüm", "amcam", "amcacığım", "sıktılar", "SIKTILAR", "sıkacam", "sikke", "aminoasit",
+    "yavaş", "yavşan otu", "oruç", "fug", "mother",
+  ]) {
+    assert.equal(hasBlockedWord(text), false, text);
+  }
+});
+
 test("hasBlockedWord finds a word next to digits, signs and decomposed letters", () => {
   for (const text of ["siktir31", "fuck_you", "(piç)", "pic\u0327"]) {
     assert.equal(hasBlockedWord(text), true, text);

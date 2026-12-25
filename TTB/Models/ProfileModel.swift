@@ -388,10 +388,14 @@ class ProfileModel: ObservableObject {
 
       // The email is not edited here (#262): it changes through `emailChange`, and only the email
       // Auth has may reach the profile. The stored one is sent back unchanged.
-      try await usernameClaimer.claimUsername(
-        normalizedUsername,
-        email: loadedEmail.isEmpty ? nil : loadedEmail
-      )
+      // A kept name is not claimed again: the server can refuse today what it accepted before,
+      // and a new photo must still save.
+      if normalizedUsername.isEmpty || normalizedUsername != loadedUsername {
+        try await usernameClaimer.claimUsername(
+          normalizedUsername,
+          email: loadedEmail.isEmpty ? nil : loadedEmail
+        )
+      }
 
       // A sign-out during the claim: the rest would run for the next user.
       guard userId == savedUserId else { return false }

@@ -15,16 +15,19 @@ const BLOCKED_WORDS = new Set([
   "amcık", "amcıklar", "amcik", "amk", "amq", "yarrak", "yarrağı", "yarrağım", "yarak",
   "taşşak", "taşak", "ibne", "ibneler", "pezevenk", "pezevenkler", "gavat", "kaltak", "kahpe",
   "puşt", "puştlar",
+  "götüm", "amcığım", "amınakoyim", "aminakoyim", "yavşak", "orospuluk",
   // English
   "fuck", "fucks", "fucked", "fucker", "fuckers", "fuckin", "fucking", "motherfucker", "motherfuckers",
   "shit", "shits", "shitty", "bullshit", "bitch", "bitches", "asshole", "assholes", "dickhead",
   "cocksucker", "cunt", "cunts", "pussy", "whore", "whores", "slut", "sluts", "wanker", "twat",
   "nigger", "niggers", "nigga", "niggas", "faggot", "faggots",
+  "fuckyou", "motherfucking",
 ]);
 
 // With a plain capital I these are everyday words: "SIK" often, "SIKTI" bored, "SIKICI" boring.
 const BLOCKED_WORDS_WITH_TURKISH_CASE = new Set([
   "sik", "siki", "sikim", "sikik", "sikiş", "sikti", "siktim", "siktiğim", "siktiğimin", "sikici",
+  "siktiler", "sikecem",
 ]);
 
 const BLOCKED_PHRASES = [
