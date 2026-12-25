@@ -104,6 +104,46 @@ struct ContentSafetyStoreTests {
         #expect(store.listState == .loaded)
     }
 
+    /// At app start nobody knows yet who is blocked, so other people's questions wait.
+    @Test func otherPeoplesQuestionsWaitForTheFirstBlockList() async {
+        let questions = [
+            question("blocked", source: .userCreated, createdBy: "author"),
+            question("other", source: .userCreated, createdBy: "friend"),
+            question("own", source: .userCreated, createdBy: "reader"),
+            question("app", source: .seeded, createdBy: "admin"),
+        ]
+        await store.setUser("reader")
+
+        #expect(store.isBlockListPending)
+        #expect(store.visible(questions).map(\.id) == ["own", "app"])
+
+        service.emit([BlockedPerson(id: "author", blockedAt: nil)])
+
+        #expect(store.isBlockListPending == false)
+        #expect(store.visible(questions).map(\.id) == ["other", "own", "app"])
+    }
+
+    /// A list that cannot load must not empty the app, and a retry must not blink.
+    @Test func aFailedBlockListEndsTheWaitAlsoDuringARetry() async {
+        let others = [question("other", source: .userCreated, createdBy: "friend")]
+        await store.setUser("reader")
+
+        service.emitFailure()
+        #expect(store.visible(others).map(\.id) == ["other"])
+
+        await store.retry()
+        #expect(store.visible(others).map(\.id) == ["other"])
+    }
+
+    @Test func anotherUserWaitsForTheirOwnBlockList() async {
+        await store.setUser("reader")
+        service.emit([])
+
+        await store.setUser("second")
+
+        #expect(store.isBlockListPending)
+    }
+
     /// A lost connection must not bring a blocked person's questions back.
     @Test func aListenerFailureKeepsTheKnownBlocks() async {
         await store.setUser("reader")

@@ -1,6 +1,7 @@
 import Foundation
 
-/// What a user may report about one question on screen, and whether they may block its author. Empty means the "more" menu stays hidden.
+/// What a user may report about one question on screen, and whether they may block its author.
+/// Empty means the "more" menu stays hidden.
 struct ContentSafetyOptions: Equatable {
     let canReportQuestion: Bool
     /// An answer has no single author, so only the author of the question can be blocked.

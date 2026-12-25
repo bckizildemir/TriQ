@@ -19,6 +19,8 @@ final class ContentSafetyStore {
     /// Newest block first.
     private(set) var blockedPeople: [BlockedPerson] = []
     private(set) var listState: ListState = .signedOut
+    /// True from the start of a user until their list first arrives or fails.
+    private(set) var isBlockListPending = false
 
     @ObservationIgnored private let service: any ContentSafetyServicing
     @ObservationIgnored private var userID: String?
@@ -44,6 +46,7 @@ final class ContentSafetyStore {
 
         userID = newUserID
         blockedPeople = []
+        isBlockListPending = newUserID != nil
         await restartListener()
     }
 
@@ -78,6 +81,7 @@ final class ContentSafetyStore {
     private func apply(_ result: Result<[BlockedPerson], Error>, generation: Int) {
         guard generation == listenerGeneration else { return }
 
+        isBlockListPending = false
         switch result {
         case .success(let people):
             blockedPeople = people.sorted {
@@ -92,12 +96,14 @@ final class ContentSafetyStore {
     // MARK: - Reads
 
     /// Drops the questions a blocked person wrote. A seeded question always stays: it belongs to the
-    /// app, also when `createdBy` holds the admin who added it.
+    /// app, also when `createdBy` holds the admin who added it. While the block list is pending, every
+    /// question of another person waits, so a blocked person's never shows for a moment.
     func visible(_ questions: [Question]) -> [Question] {
-        guard !blockedPeople.isEmpty else { return questions }
+        guard isBlockListPending || !blockedPeople.isEmpty else { return questions }
         let blockedIDs = Set(blockedPeople.map(\.id))
         return questions.filter { question in
             guard question.isUserCreated, let authorID = question.createdBy else { return true }
+            if isBlockListPending { return authorID == userID }
             return !blockedIDs.contains(authorID)
         }
     }

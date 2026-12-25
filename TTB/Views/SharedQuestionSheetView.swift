@@ -25,7 +25,7 @@ struct SharedQuestionSheetView: View {
             } else {
                 NavigationStack {
                     Group {
-                        if isLoading {
+                        if isLoading || contentSafety?.isBlockListPending == true {
                             ProgressView(String(localized: "common.loading"))
                         } else {
                             ContentUnavailableView(
