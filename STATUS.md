@@ -41,6 +41,8 @@ evidence package in CI), #362 (crash symbols to PostHog) and every Dependabot PR
 - The new legal version `2026-12` shows the whole intro once more to an existing user; read in the code, not tried.
 - A shared question's web page and link preview are always Turkish. About 98 app texts have no Turkish version, most on
   admin or list sharing screens.
+- Word filter (`functions/wordFilter.js`, usernames and public answers): letter tricks ("s1k") and unlisted endings pass;
+  not tried with a signed-in account.
 - PostHog: `error_shown` and the daily-limit event of the Trio and AI screens are not sent; nobody has seen events
   arrive from a Release build. Events queued before a withdrawal may still be sent.
 - #223 (answer image paths not proven), #213 and #211 (image viewer limits), #240 (slowest server starts miss the save
@@ -49,9 +51,10 @@ evidence package in CI), #362 (crash symbols to PostHog) and every Dependabot PR
 
 ## Waits for the owner
 
-- Support, privacy and terms pages: minimum age, reply time, law, effective date, support mailbox, name of the person or
-  company. None is decided. They are yellow marks in `Website/`; the pages must not go live with them, and
-  Profile > Feedback and the home page's beta button now open the support page.
+- Support, privacy and terms pages: support mailbox, name of the person or company, effective date (release
+  day). They are yellow marks in `Website/`; the pages must not go live with them, and
+  Profile > Feedback and the home page's beta button now open the support page. Age (13, in the EU 16), reply time (usually 2 working days) and
+  law (Türkiye) are filled in as a draft: the owner sees them again before the pages go live.
 - #139 (server copies before launch): decide the copy cap once there is a release date; it needs a deploy.
 - #219 and #221 (firebase-admin 14), #21 and #22 (Swift 6 stages 5a and 5b), #44 (keyboard under the image menu).
 - #68 (UI tests in CI): one run on GitHub gave 51 of 53 passed; keeping them on is a later decision.
