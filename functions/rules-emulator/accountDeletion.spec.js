@@ -463,6 +463,69 @@ describe("a token that outlives its account", () => {
   });
 });
 
+describe("a share write that overlaps the deletion of a question's author", () => {
+  const answers = { answers: ["b"], answeredAt };
+
+  // Runs alice's whole deletion after the callable read its data and before it writes.
+  function dbWithDeletionBeforeTransaction() {
+    return {
+      collection: (...args) => db.collection(...args),
+      getAll: (...args) => db.getAll(...args),
+      runTransaction: async (callback) => {
+        await deleteAccount("alice");
+        return db.runTransaction(callback);
+      },
+    };
+  }
+
+  test("a new share does not bring the deleted question back", async () => {
+    const { createQuestionListShare } = require("../questionListShares");
+    await db.doc("questions/bobQ/userAnswers/bob").set({ userId: "bob", ...answers });
+
+    const { shareId } = await createQuestionListShare({
+      db: dbWithDeletionBeforeTransaction(),
+      user: { uid: "bob", isAnonymous: false },
+      data: { listId: "bobList", includeOwnerAnswers: true },
+      createServerTimestamp: () => answeredAt,
+    });
+
+    const share = await data(`questionListShares/${shareId}`);
+    assert.deepEqual(share.questionIds, ["seeded1", "bobQ"]);
+    assert.deepEqual(Object.keys(share.ownerAnswerSnapshots).sort(), ["bobQ", "seeded1"]);
+  });
+
+  test("a reply does not bring answers to the deleted question back", async () => {
+    const { sendQuestionListShareReply } = require("../questionListShares");
+    await db.doc("questions/aliceQ/userAnswers/carol").set({ userId: "carol", ...answers });
+    await db.doc("questions/seeded1/userAnswers/carol").set({ userId: "carol", ...answers });
+
+    await sendQuestionListShareReply({
+      db: dbWithDeletionBeforeTransaction(),
+      user: { uid: "carol", isAnonymous: false },
+      data: { shareId: "bobShare" },
+      createServerTimestamp: () => answeredAt,
+    });
+
+    const reply = await data("questionListShares/bobShare/recipients/carol");
+    assert.deepEqual(Object.keys(reply.latestReplyAnswerSnapshots), ["seeded1"]);
+  });
+});
+
+test("a new reply replaces the old one, so an answer the recipient erased is gone", async () => {
+  const { sendQuestionListShareReply } = require("../questionListShares");
+  await db.doc("questions/seeded1/userAnswers/carol").set({ userId: "carol", answers: ["new"], answeredAt });
+
+  await sendQuestionListShareReply({
+    db,
+    user: { uid: "carol", isAnonymous: false },
+    data: { shareId: "bobShare" },
+    createServerTimestamp: () => answeredAt,
+  });
+
+  const reply = await data("questionListShares/bobShare/recipients/carol");
+  assert.deepEqual(reply.latestReplyAnswerSnapshots, { seeded1: ["new", "", ""] });
+});
+
 test("the suite ran against the emulators", () => {
   assert.ok(process.env.FIRESTORE_EMULATOR_HOST);
 });

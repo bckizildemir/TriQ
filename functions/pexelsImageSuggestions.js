@@ -152,10 +152,13 @@ async function saveSuggestedAnswerImage({
     },
   });
 
-  // The download can outlive the marker check above. If deletion started meanwhile, drop the file.
-  if (await isAccountDeleted({ db, uid: user.uid })) {
+  // The download can outlive the marker check above. If deletion started meanwhile, or nobody can
+  // tell, drop the file: the caller gets an error and can choose the image again.
+  try {
+    await refuseDeletedAccount(db, user.uid);
+  } catch (error) {
     await file.delete({ ignoreNotFound: true });
-    throw new HttpsError("unauthenticated", "This account was deleted.");
+    throw error;
   }
 
   return {

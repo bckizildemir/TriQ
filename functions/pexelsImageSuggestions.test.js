@@ -291,6 +291,30 @@ test("an image save that finishes after deletion starts does not leave the file 
   assert.equal(files.size, 0);
 });
 
+test("an image save that cannot tell whether the account was deleted does not leave the file behind", async () => {
+  const files = new Set();
+  const db = questionDb();
+  const collection = db.collection;
+  db.collection = (name) => (name === "deletedAccounts" && files.size > 0
+    ? { doc: () => ({ get: async () => { throw new Error("offline"); } }) }
+    : collection(name));
+
+  await assert.rejects(
+    () => saveSuggestedAnswerImage(saveRequest({
+      db,
+      bucket: {
+        name: "bucket",
+        file: (path) => ({
+          async save() { files.add(path); },
+          async delete() { files.delete(path); },
+        }),
+      },
+    })),
+    /offline/
+  );
+  assert.equal(files.size, 0);
+});
+
 test("saveSuggestedAnswerImage refuses a question that does not exist", async () => {
   await assert.rejects(
     () => saveSuggestedAnswerImage(saveRequest({ db: questionDb([]) })),

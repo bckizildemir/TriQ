@@ -186,25 +186,23 @@ async function removeQuestionFromShares(db, questionId, ownerId) {
     if (shareSnapshot.data()?.ownerId === ownerId) {
       continue;
     }
-    // Recipients before the share: a retry finds the share again only while it still lists the
-    // question.
-    const recipients = await shareSnapshot.ref.collection("recipients").get();
-    const repliedRecipients = recipients.docs.filter((recipient) =>
-      Object.hasOwn(recipient.data()?.latestReplyAnswerSnapshots || {}, questionId)
-    );
-    await commitInBatches(db, repliedRecipients, (batch, recipient) => {
-      batch.update(
-        recipient.ref,
-        new FieldPath("latestReplyAnswerSnapshots", questionId),
-        FieldValue.delete()
+    // One transaction, because a reply reads the share before it writes a recipient: a reply that
+    // overlaps this either loses the question or is cleaned here.
+    await db.runTransaction(async (transaction) => {
+      const recipients = await transaction.get(shareSnapshot.ref.collection("recipients"));
+      const replySnapshot = new FieldPath("latestReplyAnswerSnapshots", questionId);
+      for (const recipient of recipients.docs) {
+        if (Object.hasOwn(recipient.data()?.latestReplyAnswerSnapshots || {}, questionId)) {
+          transaction.update(recipient.ref, replySnapshot, FieldValue.delete());
+        }
+      }
+      transaction.update(
+        shareSnapshot.ref,
+        "questionIds", FieldValue.arrayRemove(questionId),
+        new FieldPath("ownerAnswerSnapshots", questionId), FieldValue.delete(),
+        "updatedAt", FieldValue.serverTimestamp()
       );
     });
-
-    await shareSnapshot.ref.update(
-      "questionIds", FieldValue.arrayRemove(questionId),
-      new FieldPath("ownerAnswerSnapshots", questionId), FieldValue.delete(),
-      "updatedAt", FieldValue.serverTimestamp()
-    );
   }
 }
 

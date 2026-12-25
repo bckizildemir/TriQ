@@ -25,16 +25,21 @@ async function createQuestionListShare({
 
   const listSnapshot = await listRef.get();
   const list = assertOwnedQuestionList(listSnapshot, uid);
-  const questionIds = normalizedQuestionIds(list.questionIds);
+  const readQuestionIds = normalizedQuestionIds(list.questionIds);
 
   const ownerDisplayName = await displayNameForUser(db, uid);
   const ownerAnswerSnapshots = includeOwnerAnswers
-    ? await answerSnapshotsForUser(db, uid, questionIds)
+    ? await answerSnapshotsForUser(db, uid, readQuestionIds)
     : {};
   const shareCode = createShareCode();
 
   await db.runTransaction(async (transaction) => {
     await assertLiveAccountInTransaction(transaction, db, uid);
+    // Deleting an account takes its questions out of the list first, then out of the shares it
+    // finds. Reading the list here keeps a question that is already gone out of a new share.
+    const currentList = assertOwnedQuestionList(await transaction.get(listRef), uid);
+    const currentQuestionIds = normalizedQuestionIds(currentList.questionIds);
+    const questionIds = readQuestionIds.filter((id) => currentQuestionIds.includes(id));
     transaction.set(shareRef, {
       ownerId: uid,
       ownerDisplayName,
@@ -42,7 +47,7 @@ async function createQuestionListShare({
       listName: normalizedListName(list.name),
       questionIds,
       includeOwnerAnswers,
-      ownerAnswerSnapshots,
+      ownerAnswerSnapshots: snapshotsOf(questionIds, ownerAnswerSnapshots),
       shareCode,
       shareCodePrefix: shareCode.slice(0, 6),
       recipientCap: DEFAULT_RECIPIENT_CAP,
@@ -331,7 +336,8 @@ async function sendQuestionListShareReply({
   }
 
   const questionIds = normalizedQuestionIds(share.questionIds);
-  const latestReplyAnswerSnapshots = await answerSnapshotsForUser(db, uid, questionIds);
+  const answerSnapshots = await answerSnapshotsForUser(db, uid, questionIds);
+  let latestReplyAnswerSnapshots;
   const recipientDisplayName = await displayNameForUser(db, uid);
   // Re-check the share and the membership inside the transaction: the recipient may have
   // left, or the owner revoked, since the plain reads above.
@@ -347,13 +353,17 @@ async function sendQuestionListShareReply({
     if (!currentRecipientSnapshot.exists || currentRecipientSnapshot.data()?.status !== "accepted") {
       throw new HttpsError("permission-denied", "Shared question list is not accepted.");
     }
-    transaction.set(recipientRef, {
+    latestReplyAnswerSnapshots = snapshotsOf(
+      normalizedQuestionIds(currentShareSnapshot.data()?.questionIds),
+      answerSnapshots
+    );
+    transaction.update(recipientRef, {
       recipientDisplayName,
       latestReplyAnswerSnapshots,
       repliedAt: now,
       unreadByOwner: true,
       updatedAt: now,
-    }, { merge: true });
+    });
     transaction.update(shareRef, { updatedAt: now });
   });
 
@@ -457,6 +467,10 @@ async function shareSnapshotForCode(db, shareCode) {
     throw new HttpsError("not-found", "Share link not found.");
   }
   return shareSnapshot;
+}
+
+function snapshotsOf(questionIds, snapshots) {
+  return Object.fromEntries(Object.entries(snapshots).filter(([id]) => questionIds.includes(id)));
 }
 
 async function answerSnapshotsForUser(db, userId, questionIds) {
