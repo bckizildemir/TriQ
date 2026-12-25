@@ -5,10 +5,14 @@ import Testing
 @MainActor
 struct ContentSafetyStoreTests {
     private let service = FakeContentSafetyService()
+    private let storage: BlockedPeopleStorage
+    private let serverWait = ServerWait()
     private let store: ContentSafetyStore
 
-    init() {
-        store = ContentSafetyStore(service: service)
+    init() throws {
+        let defaults = try #require(UserDefaults(suiteName: "ContentSafetyStoreTests.\(UUID().uuidString)"))
+        storage = BlockedPeopleStorage(defaults: defaults)
+        store = ContentSafetyStore(service: service, storage: storage, waitForServer: serverWait.wait)
     }
 
     // MARK: - Report
@@ -123,16 +127,81 @@ struct ContentSafetyStoreTests {
         #expect(store.visible(questions).map(\.id) == ["other", "own", "app"])
     }
 
-    /// A list that cannot load must not empty the app, and a retry must not blink.
-    @Test func aFailedBlockListEndsTheWaitAlsoDuringARetry() async {
-        let others = [question("other", source: .userCreated, createdBy: "friend")]
+    /// Without a list nobody can say who is blocked. The app's and the reader's own questions stay.
+    @Test func aFailedFirstListKeepsOtherPeopleHiddenUntilARetryWorks() async {
+        let questions = [
+            question("other", source: .userCreated, createdBy: "friend"),
+            question("own", source: .userCreated, createdBy: "reader"),
+            question("app", source: .seeded, createdBy: "admin"),
+        ]
         await store.setUser("reader")
 
         service.emitFailure()
-        #expect(store.visible(others).map(\.id) == ["other"])
+        #expect(store.visible(questions).map(\.id) == ["own", "app"])
+        #expect(store.needsRetry)
 
         await store.retry()
-        #expect(store.visible(others).map(\.id) == ["other"])
+        #expect(store.visible(questions).map(\.id) == ["own", "app"])
+        #expect(store.needsRetry == false)
+
+        service.emit([])
+        #expect(store.visible(questions).map(\.id) == ["other", "own", "app"])
+    }
+
+    /// The device's cache can miss a block made on another phone.
+    @Test func aCachedListDoesNotEndTheWait() async {
+        await store.setUser("reader")
+
+        service.emit([], isConfirmed: false)
+
+        #expect(store.isBlockListPending)
+    }
+
+    /// Firestore drops the person at once and puts them back when the server refuses.
+    @Test func anUnblockTheServerHasNotTakenKeepsThePersonHidden() async {
+        await store.setUser("reader")
+        service.emit([BlockedPerson(id: "author", blockedAt: nil)])
+
+        service.emit([], isConfirmed: false)
+
+        #expect(store.blockedPeople.map(\.id) == ["author"])
+    }
+
+    // MARK: - Without a connection
+
+    @Test func offlineTheLastConfirmedListOfThisUserCounts() async {
+        storage.save([BlockedPerson(id: "author", blockedAt: nil)], for: "reader")
+        let questions = [
+            question("blocked", source: .userCreated, createdBy: "author"),
+            question("other", source: .userCreated, createdBy: "friend"),
+        ]
+        await store.setUser("reader")
+        #expect(store.visible(questions).isEmpty)
+
+        await serverWait.end()
+
+        #expect(store.visible(questions).map(\.id) == ["other"])
+        #expect(store.needsRetry == false)
+    }
+
+    @Test func offlineWithoutAConfirmedListTheAppOffersARetry() async {
+        storage.save([], for: "someone-else")
+        await store.setUser("reader")
+
+        await serverWait.end()
+
+        #expect(store.isBlockListPending)
+        #expect(store.needsRetry)
+    }
+
+    @Test func aConfirmedListIsKeptForTheNextStartAndForgottenOnSignOut() async {
+        await store.setUser("reader")
+        service.emit([BlockedPerson(id: "author", blockedAt: nil)])
+        #expect(storage.people(for: "reader")?.map(\.id) == ["author"])
+
+        await store.setUser(nil)
+
+        #expect(storage.people(for: "reader") == nil)
     }
 
     @Test func anotherUserWaitsForTheirOwnBlockList() async {
@@ -177,7 +246,9 @@ struct ContentSafetyStoreTests {
         let firstListener = service.listeners[0]
 
         await store.setUser("second")
-        firstListener(.success([BlockedPerson(id: "late", blockedAt: nil)]))
+        firstListener(.success(BlockedPeopleSnapshot(
+            people: [BlockedPerson(id: "late", blockedAt: nil)], isConfirmed: true
+        )))
 
         #expect(store.blockedPeople.isEmpty)
         #expect(service.handles[0].isCancelled)

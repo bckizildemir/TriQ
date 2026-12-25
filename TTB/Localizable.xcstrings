@@ -9993,6 +9993,23 @@
         }
       }
     },
+    "safety.blockList.failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other people’s questions are hidden, because the list of people you blocked could not be loaded."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engellediğin kişilerin listesi yüklenemedi. Bu yüzden başkalarının soruları şimdilik gizli."
+          }
+        }
+      }
+    },
     "safety.error.contentUnavailable" : {
       "comment" : "Report or block failed: the content is gone.",
       "extractionState" : "manual",

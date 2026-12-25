@@ -94,26 +94,26 @@ struct ContentSafetyServiceMappingTests {
             error: nil
         )
 
-        #expect(try result.get() == [BlockedPerson(id: "author", blockedAt: blockedAt)])
+        #expect(try result.get().people == [BlockedPerson(id: "author", blockedAt: blockedAt)])
     }
 
     @Test func aBlockCarriesTheNameTheServerKept() async throws {
         let result = await deliver(documents: [(id: "author", data: ["displayName": "Deniz"])], error: nil)
 
-        #expect(try result.get() == [BlockedPerson(id: "author", displayName: "Deniz", blockedAt: nil)])
+        #expect(try result.get().people == [BlockedPerson(id: "author", displayName: "Deniz", blockedAt: nil)])
     }
 
     /// Dropping it would show the blocked person's questions again.
     @Test func aBlockWithoutADateStillCounts() async throws {
         let result = await deliver(documents: [(id: "author", data: [:])], error: nil)
 
-        #expect(try result.get() == [BlockedPerson(id: "author", blockedAt: nil)])
+        #expect(try result.get().people == [BlockedPerson(id: "author", blockedAt: nil)])
     }
 
     @Test func aMissingSnapshotReachesTheCallbackAsNobody() async throws {
         let result = await deliver(documents: nil, error: nil)
 
-        #expect(try result.get().isEmpty)
+        #expect(try result.get().people.isEmpty)
     }
 
     @Test func aListenerErrorReachesTheCallbackAsAFailure() async {
@@ -122,12 +122,20 @@ struct ContentSafetyServiceMappingTests {
         #expect(throws: ContentSafetyError.failed) { try result.get() }
     }
 
+    @Test(arguments: [true, false])
+    func theCallbackLearnsWhetherTheServerConfirmedTheList(isConfirmed: Bool) async throws {
+        let result = await deliver(documents: [], isConfirmed: isConfirmed, error: nil)
+
+        #expect(try result.get().isConfirmed == isConfirmed)
+    }
+
     private func deliver(
         documents: [(id: String, data: [String: Any])]?,
+        isConfirmed: Bool = true,
         error: Error?
-    ) async -> Result<[BlockedPerson], Error> {
+    ) async -> Result<BlockedPeopleSnapshot, Error> {
         await withCheckedContinuation { continuation in
-            ContentSafetyService.deliverBlockedPeople(documents: documents, error: error) { result in
+            ContentSafetyService.deliverBlockedPeople(documents: documents, isConfirmed: isConfirmed, error: error) { result in
                 MainActor.assertIsolated()
                 continuation.resume(returning: result)
             }

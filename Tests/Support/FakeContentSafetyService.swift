@@ -23,11 +23,14 @@ final class FakeContentSafetyService: ContentSafetyServicing {
         case unblock(personID: String, userId: String)
     }
 
-    typealias Listener = @MainActor @Sendable (Result<[BlockedPerson], Error>) -> Void
+    typealias Listener = @MainActor @Sendable (Result<BlockedPeopleSnapshot, Error>) -> Void
 
     var writeError: ContentSafetyError?
     /// Runs while the listener registration is in flight, before the handle is returned.
     var duringRegistration: (@MainActor () async -> Void)?
+
+    /// Runs after the server took the block, before the store hears of it.
+    var duringBlock: (@MainActor () async -> Void)?
 
     private(set) var writes: [Write] = []
     private(set) var listenerUserIDs: [String] = []
@@ -55,6 +58,10 @@ final class FakeContentSafetyService: ContentSafetyServicing {
 
     func block(_ target: BlockTarget) async throws {
         try record(.block(target))
+        if let hook = duringBlock {
+            duringBlock = nil
+            await hook()
+        }
     }
 
     func unblock(personID: String, userId: String) async throws {
@@ -62,8 +69,8 @@ final class FakeContentSafetyService: ContentSafetyServicing {
     }
 
     /// Pushes a snapshot to the newest listener. The store has applied it when this returns.
-    func emit(_ people: [BlockedPerson]) {
-        listeners.last?(.success(people))
+    func emit(_ people: [BlockedPerson], isConfirmed: Bool = true) {
+        listeners.last?(.success(BlockedPeopleSnapshot(people: people, isConfirmed: isConfirmed)))
     }
 
     func emitFailure() {

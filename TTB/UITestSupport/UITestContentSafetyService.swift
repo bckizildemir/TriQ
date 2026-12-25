@@ -10,9 +10,9 @@ struct UITestContentSafetyService: ContentSafetyServicing {
 
     func blockedPeopleListener(
         userId: String,
-        onChange: @escaping @MainActor @Sendable (Result<[BlockedPerson], Error>) -> Void
+        onChange: @escaping @MainActor @Sendable (Result<BlockedPeopleSnapshot, Error>) -> Void
     ) async -> any BlockedPeopleListenerHandle {
-        await onChange(.success([]))
+        await onChange(.success(BlockedPeopleSnapshot(people: [], isConfirmed: true)))
         return ListenerHandle()
     }
 
