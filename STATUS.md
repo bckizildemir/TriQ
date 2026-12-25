@@ -25,7 +25,8 @@ What was tried, and what stayed BLOCKED, is in the release PR.
 
 1. Try the final commit of `release/1.0` in the app (the release PR says what is untried).
 2. Owner's yes for the merge.
-3. Production deploy, each step with the owner's yes. Before `storage.rules`: the Storage service account needs the role
+3. Production deploy, each step with the owner's yes. The functions go before the app: with the old
+   `toggleQuestionFavorite` the star cleanup after a block can put a star back. Before `storage.rules`: the Storage service account needs the role
    `roles/firebaserules.firestoreServiceAgent`, or every photo upload is refused.
 4. Round on a real iPhone, then App Store Connect (privacy answers, support address).
 
@@ -41,6 +42,9 @@ evidence package in CI), #362 (crash symbols to PostHog) and every Dependabot PR
 - The new legal version `2026-12` shows the whole intro once more to an existing user; read in the code, not tried.
 - A shared question's web page and link preview are always Turkish. About 98 app texts have no Turkish version, most on
   admin or list sharing screens.
+- The fixes for the five Codex blockers (AI and block code, review at `f36430b`) are proven by unit tests only. The retry
+  notice, the hidden-question notice and the block alert were not seen on a screen, and Codex has not read the fixes.
+- "Save my answer and block": if that save fails, the answer is lost when the app closes.
 - Word filter (`functions/wordFilter.js`, usernames and public answers): letter tricks ("s1k") and unlisted endings pass;
   not tried with a signed-in account.
 - PostHog: `error_shown` and the daily-limit event of the Trio and AI screens are not sent; nobody has seen events
