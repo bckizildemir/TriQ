@@ -88,21 +88,22 @@ Previous focus, done 3/3: #151 (guest upgrade username) fixed in #161; #152 (old
 
 ## Last updated
 
-2026-12-23
+2026-12-25
 
 Last session:
-<<<<<<< HEAD
-- 2026-12-23 (cloud session): four account and profile fixes, all draft PRs, none merged or deployed. CI is green on
-  each except the evidence check, which stays red on purpose: none was run in a simulator, because verify-triq waits
-  for the staging setup in #336, so each PR says `Result: BLOCKED`. Every fix has tests that failed first for the
-  right reason. A separate agent reviewed each PR; the fixes made after that review were not reviewed again.
-  - #363 (a deleted account's record comes back through a session that has not expired). Needs a deploy of functions,
-    rules and indexes, with the owner's yes. #352 also moves the quota sync commit.
+- 2026-12-23 to 2026-12-25 (cloud session): four account and profile fixes, all draft PRs, none merged or deployed.
+  Builds, tests and models are green in CI on each. Every fix has tests that failed first for the right reason. A
+  separate agent reviewed each PR; the fixes made after that review were not reviewed again. The simulator results
+  come from another session's trial build with all pending PRs together, before `main` was merged into the branches.
   - #364 (profile empty or with the old name after a sign-up) and #366 (a cancelled profile photo is uploaded by a
-    later save) both change `ProfileModel.swift`: they merge without a conflict, but were not built together.
-  - #365 (the previous account's pushes after an account switch). Needs a check on a real phone: nothing proves yet
-    that FCM rejects the old token.
-=======
+    later save): simulator PASS, every check green, waiting for the owner. Both change `ProfileModel.swift`: they
+    merge without a conflict, but CI did not build them together.
+  - #363 (a deleted account's record comes back through a session that has not expired): simulator BLOCKED, the main
+    case needs a second signed-in device. Needs a deploy of functions, rules and indexes, with the owner's yes. Its
+    quota sync commit exists only on its branch, so merge it with a merge commit, or move the sync commit after a
+    squash. #352 also moves it.
+  - #365 (the previous account's pushes after an account switch): simulator BLOCKED, needs a phone that receives
+    pushes. Nothing proves yet that FCM rejects the old token. `main` (#336) is not merged into this branch.
 - 2026-12-23 (review fixes on draft PR #336, Debug builds and every test use a staging Firebase project): the real
   staging plist is tracked and `TTB/Secrets.xcconfig.template` pins its app id and key (without that, CI's test host
   stops at launch). The staging reset allows only `triq-staging-20261217`. The Firebase skills and runbooks default
@@ -116,7 +117,6 @@ Last session:
   Functions tests, staging site tests, guard and verify-triq isolation tests pass. Formal source checks
   and server replays pass; full model checks and deployed staging verification remain unrun under the
   local-only task restrictions.
->>>>>>> origin/main
 - 2026-12-20 (cloud thread): one draft PR closes the three verification gaps. verify-triq refuses any target but
   the staging app (`triq-staging-20261217`, bundle `…ttb.staging`), so it is BLOCKED on main until the staging
   setup in #336 lands; the feature and change maps are rechecked at `8ebb9f8`; the guard job now runs the
