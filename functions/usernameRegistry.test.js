@@ -129,17 +129,6 @@ test("claimUsername lets the same user rename and removes the old registry entry
   assert.equal(db.getDocument("users", "user-1").username, "Cankizildemir");
 });
 
-test("resolveUsername returns the stored email for username login", async () => {
-  const db = createFakeDb({
-    usernames: {
-      berke: { uid: "user-1", username: "Berke", email: "berke@example.com" },
-    },
-  });
-
-  const result = await resolveUsername({ db, username: " BERKE " });
-  assert.deepEqual(result, { email: "berke@example.com" });
-});
-
 test("resolveUsername returns the email Auth has now, not the stale stored one (#262)", async () => {
   const db = createFakeDb({
     usernames: {
@@ -150,7 +139,7 @@ test("resolveUsername returns the email Auth has now, not the stale stored one (
 
   const result = await resolveUsername({
     db,
-    username: "berke",
+    username: " BERKE ",
     getAuthEmail: async (uid) => {
       asked.push(uid);
       return " new@example.com ";
@@ -161,25 +150,7 @@ test("resolveUsername returns the email Auth has now, not the stale stored one (
   assert.deepEqual(asked, ["user-1"]);
 });
 
-test("resolveUsername falls back to the stored email when the Auth lookup fails", async () => {
-  const db = createFakeDb({
-    usernames: {
-      berke: { uid: "user-1", username: "Berke", email: "old@example.com" },
-    },
-  });
-
-  const result = await resolveUsername({
-    db,
-    username: "berke",
-    getAuthEmail: async () => {
-      throw new Error("auth unavailable");
-    },
-  });
-
-  assert.deepEqual(result, { email: "old@example.com" });
-});
-
-test("resolveUsername logs a warning when the Auth lookup fails", async () => {
+test("resolveUsername refuses with a retryable error when the Auth lookup fails", async () => {
   const db = createFakeDb({
     usernames: {
       berke: { uid: "user-1", username: "Berke", email: "old@example.com" },
@@ -187,48 +158,72 @@ test("resolveUsername logs a warning when the Auth lookup fails", async () => {
   });
   const warnings = [];
 
-  await resolveUsername({
-    db,
-    username: "berke",
-    getAuthEmail: async () => {
-      throw Object.assign(new Error("auth unavailable"), { code: "auth/internal-error" });
-    },
-    logger: { warn: (message, fields) => warnings.push({ message, fields }) },
-  });
+  await assert.rejects(
+    resolveUsername({
+      db,
+      username: "berke",
+      getAuthEmail: async () => {
+        throw Object.assign(new Error("auth unavailable"), { code: "auth/internal-error" });
+      },
+      logger: { warn: (message, fields) => warnings.push({ message, fields }) },
+    }),
+    (error) => error.code === "unavailable" && !JSON.stringify(error).includes("old@example.com")
+  );
 
   assert.equal(warnings.length, 1);
   assert.equal(warnings[0].fields.uid, "user-1");
   assert.equal(warnings[0].fields.code, "auth/internal-error");
 });
 
-test("resolveUsername falls back to the stored email when Auth has none for the account", async () => {
+test("resolveUsername reports no user when Auth no longer has the account", async () => {
   const db = createFakeDb({
     usernames: {
       berke: { uid: "user-1", username: "Berke", email: "old@example.com" },
     },
   });
 
-  const result = await resolveUsername({ db, username: "berke", getAuthEmail: async () => undefined });
-
-  assert.deepEqual(result, { email: "old@example.com" });
+  await assert.rejects(
+    resolveUsername({
+      db,
+      username: "berke",
+      getAuthEmail: async () => {
+        throw Object.assign(new Error("no user"), { code: "auth/user-not-found" });
+      },
+    }),
+    { code: "not-found" }
+  );
 });
 
-test("resolveUsername skips the Auth lookup when the registry entry has no uid", async () => {
+test("resolveUsername never returns the stored email when Auth has none for the account", async () => {
+  const db = createFakeDb({
+    usernames: {
+      berke: { uid: "user-1", username: "Berke", email: "old@example.com" },
+    },
+  });
+
+  await assert.rejects(
+    resolveUsername({ db, username: "berke", getAuthEmail: async () => undefined }),
+    { code: "not-found" }
+  );
+});
+
+test("resolveUsername never returns the stored email of an entry without a uid", async () => {
   const db = createFakeDb({
     usernames: {
       berke: { username: "Berke", email: "old@example.com" },
     },
   });
 
-  const result = await resolveUsername({
-    db,
-    username: "berke",
-    getAuthEmail: async () => {
-      throw new Error("must not be called");
-    },
-  });
-
-  assert.deepEqual(result, { email: "old@example.com" });
+  await assert.rejects(
+    resolveUsername({
+      db,
+      username: "berke",
+      getAuthEmail: async () => {
+        throw new Error("must not be called");
+      },
+    }),
+    { code: "not-found" }
+  );
 });
 
 test("resolveUsername still reports an unknown username without asking Auth", async () => {
