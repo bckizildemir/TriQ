@@ -23,22 +23,14 @@ struct DeleteAccountPasswordSheetView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
 
-                    Button(role: .destructive, action: deleteAccount) {
-                        if isDeleting {
-                            ProgressView()
-                                .tint(.white)
-                                .frame(maxWidth: .infinity, minHeight: 52)
-                        } else {
-                            Text(String(localized: "profile.deleteSheet.confirm"))
-                                .frame(maxWidth: .infinity, minHeight: 52)
-                        }
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.red)
-                    .disabled(isDeleting || password.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .padding(.top, 8)
                 }
                 .padding(20)
+            }
+            // In the inset, not in the scroll content: the keyboard pushes it up instead of covering it.
+            .safeAreaInset(edge: .bottom) {
+                deleteButton
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 12)
             }
             .background(Color(.systemGroupedBackground))
             .navigationTitle(String(localized: "profile.deleteSheet.title"))
@@ -55,6 +47,22 @@ struct DeleteAccountPasswordSheetView: View {
         // Like the disabled Cancel: a swipe during the delete would move a failure out of the
         // sheet and into a generic alert (#88).
         .interactiveDismissDisabled(isDeleting)
+    }
+
+    private var deleteButton: some View {
+        Button(role: .destructive, action: deleteAccount) {
+            if isDeleting {
+                ProgressView()
+                    .tint(.white)
+                    .frame(maxWidth: .infinity, minHeight: 52)
+            } else {
+                Text(String(localized: "profile.deleteSheet.confirm"))
+                    .frame(maxWidth: .infinity, minHeight: 52)
+            }
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(.red)
+        .disabled(isDeleting || password.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
 
     private var warningCard: some View {
