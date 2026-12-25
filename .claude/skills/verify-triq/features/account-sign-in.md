@@ -27,8 +27,8 @@ driven in [List share receive](./list-share-receive.md), step 4 (account B); thi
   uid finished onboarding before). An unknown name shows the alert "Error" / "User not found."
   (`auth.error.userNotFound`).
 - `signin-email` a value with "@" skips `resolveUsername` and signs in with Auth only.
-- `signin-wrong-password` the alert "Error" with the Firebase text, "The supplied auth credential is malformed or has
-  expired." (seen 2026-11-12, profile.md) for a wrong password or an unknown email. OK closes it.
+- `signin-wrong-password` the alert "Error" with "Wrong username or password." (`auth.error.wrongCredentials`) for a
+  wrong password or an unknown email. OK closes it.
 - `signin-placeholder-name` a reserved name (`Guest User`, `User`) → `resolveUsername` `invalid-argument` → "Enter a
   valid username." (`UsernameService.swift:20-24,126-127`; `usernameRegistry.js:65-69`): expected, unproved on screen.
 - `password-popup` after a successful sign-in iOS can show "Save Password?"; axe cannot see it
@@ -69,7 +69,7 @@ screen. Password fields: tap the eye ("Show password") **first**, then the field
 - Sign in with the email: sign out again, then the same steps with the email from the file in the first field. Expect
   Home and the same Profile.
 - Wrong password: sign out, type the username and a wrong password (`wrongpass123`), `vt tap --once --label 'Sign
-  In'`. Expect the alert "Error" with "The supplied auth credential is malformed or has expired." `vt shot
+  In'`. Expect the alert "Error" with "Wrong username or password." `vt shot
   signin-wrong`; `vt tap --label OK --element-type Button`.
 - Reserved name (optional): username `User`, any password → alert "Enter a valid username." (expected, unproved);
   unknown name `nobodyxyzq` → "User not found.".

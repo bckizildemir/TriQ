@@ -19,7 +19,7 @@ the finish writes onboarding fields to `users/<uid>`. One disposable guest per r
 - `login-username` the first field takes an email or a username: a username goes through the callable
   `resolveUsername` first. An unknown name shows an alert (a `Sheet` named "Error") with "User not
   found." and an OK button; the server log shows `resolveusername` 404. An unknown email with a
-  password shows "The supplied auth credential is malformed or has expired." instead.
+  password shows "Wrong username or password." instead.
 - `login-register` "Don't have an account?" pushes a Sign Up screen: `Heading` "Sign Up", `BackButton`,
   Username / Email / Password / Confirm password fields, two eye buttons, "Sign Up". The recipe does
   not use it (a run's account comes from the guest upgrade, see [Profile](./profile.md)); `BackButton`
