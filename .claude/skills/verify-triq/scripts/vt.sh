@@ -16,6 +16,10 @@
 #                                         once more unless --once (use --once on writes)
 #   shot NAME                             screenshot -> evidence/NN-NAME.png
 #   tree NAME                             accessibility tree -> evidence/NN-NAME.json
+#   expect NAME --has TEXT [--missing TEXT]
+#                                         record one check read from the app's tree (PASS or FAIL)
+#   mark NAME pass|fail|blocked [NOTE]    record one check that only an eye can judge
+#   finish                                write and sign the evidence package; run it before cleanup
 #   revive                                boot the device if needed, end the app, launch it again
 #   cleanup                               delete the device, drop the locks, keep the evidence
 #   status                                print the run state
@@ -65,6 +69,9 @@ APP_CHECK_TOKEN_FILE="$HOME/.config/verify-triq/appcheck-staging-debug-token"
 
 fail() { printf 'vt: error: %s\n' "$*" >&2; exit 1; }
 say() { printf 'vt: %s\n' "$*"; }
+
+# shellcheck source=/dev/null
+source "$REPO_ROOT/Scripts/evidence-run.sh"
 
 state() { cat "$LOCK_DIR/$1" 2>/dev/null || true; }
 need_run() {
@@ -180,8 +187,8 @@ hold_alive() {
 
 next_evidence_name() {
   local dir="$1" name="$2" n
-  # Every evidence file counts (png, json), run.txt does not, so numbers never repeat.
-  n=$(find "$dir" -maxdepth 1 -type f ! -name run.txt | wc -l | tr -d ' ')
+  # Every evidence file counts (png, json), run.txt and the package files do not, so numbers never repeat.
+  n=$(find "$dir" -maxdepth 1 -type f -name '[0-9]*-*' | wc -l | tr -d ' ')
   printf '%s/%02d-%s' "$dir" $((n + 1)) "$name"
 }
 
@@ -213,6 +220,7 @@ cmd_start() {
   evidence="$EVIDENCE_ROOT/$(date '+%Y-%m-%d')-$run_id"
   name="$DEVICE_PREFIX$run_id"
   mkdir -p "$evidence"
+  evidence_started
   echo "$run_id" > "$LOCK_DIR/run_id"
   printf "%s\n" "$STAGING_PROJECT" > "$LOCK_DIR/backend"
   printf "%s\n" "$REPO_ROOT" > "$LOCK_DIR/repo_root"
@@ -281,6 +289,7 @@ cmd_build() {
   trap 'kill "$beat" 2>/dev/null' EXIT
   trap 'kill "$beat" 2>/dev/null; echo "vt: build interrupted" >&2; exit 130' INT
   trap 'kill "$beat" 2>/dev/null; echo "vt: build terminated" >&2; exit 143' TERM
+  evidence_before_build
   # Build against this run's own device, so the build never names a shared simulator.
   set +e
   # xcb finds XCB_SIMULATOR by name only on the XCB_OS runtime, so pass the run's OS.
@@ -303,6 +312,7 @@ cmd_build() {
   if [[ -n "$(find "$(dirname "$log")" -name '*.log' -newer "$log" 2>/dev/null)" ]]; then
     fail "another TTB build ran after ours; run vt.sh build again"
   fi
+  evidence_after_build
   touch "$LOCK_DIR/heartbeat"
   say "app copied to $LOCK_DIR/app/$APP_NAME"
 }
@@ -368,6 +378,7 @@ cmd_install() {
   boot_if_needed
   xcrun simctl install "$(state udid)" "$app" || fail "simctl install failed"
   require_installed_staging
+  evidence_installed
   say "installed and validated $APP_NAME"
   set_app_check_token
 }
@@ -611,6 +622,7 @@ cmd_cleanup() {
   rm -rf "$LOCK_DIR"
   say "verify lock released"
   if [[ -n "$evidence" && -d "$evidence" ]]; then
+    [[ -f "$evidence/package.json" ]] || say "WARN no evidence package (finish was not run): the gate cannot accept this run"
     say "evidence kept: $evidence ($(find "$evidence" -type f | wc -l | tr -d ' ') files)"
   fi
   [[ -d "$EVIDENCE_ROOT" ]] && du -sh "$EVIDENCE_ROOT"
@@ -641,6 +653,9 @@ case "$sub" in
   tap) cmd_tap "$@" ;;
   shot) cmd_shot "$@" ;;
   tree) cmd_tree "$@" ;;
+  expect) cmd_expect "$@" ;;
+  mark) cmd_mark "$@" ;;
+  finish) cmd_finish ;;
   revive) cmd_revive ;;
   cleanup) cmd_cleanup ;;
   status) cmd_status ;;

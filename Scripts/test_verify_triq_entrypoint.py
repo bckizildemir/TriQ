@@ -32,6 +32,8 @@ class VerifierEntrypointTests(unittest.TestCase):
         self.vt = scripts / "vt.sh"
         for name in ("vt.sh", "check-staging-bundle.py"):
             shutil.copy(SOURCE / SCRIPTS / name, scripts / name)
+        (self.repo / "Scripts").mkdir()
+        shutil.copy(SOURCE / "Scripts" / "evidence-run.sh", self.repo / "Scripts" / "evidence-run.sh")
 
         self.home = self.root / "home"
         config_dir = self.home / ".config" / "verify-triq"
@@ -133,7 +135,7 @@ esac
         (app / "TTBApp.swift").write_text("FirebaseConfigurator.configureDefaultApp(allowsPlaceholder: false)")
         (self.repo / "TTB" / "Secrets.xcconfig").touch()
         scripts = self.repo / "Scripts"
-        scripts.mkdir()
+        scripts.mkdir(exist_ok=True)
         self.make_executable(scripts / "xcb.sh", """#!/bin/bash
 printf 'xcb %s\\n' "$*" >> "$TEST_LOG"
 printf 'xcb: app %s\\nxcb: log %s\\n' "$TEST_PRODUCT" "$TEST_PRODUCT_LOG"
