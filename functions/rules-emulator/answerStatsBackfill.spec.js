@@ -213,6 +213,58 @@ describe("answer stats backfill", () => {
     assert.equal(check.ok, true);
   });
 
+  test("counts it cannot read are reported and never replaced", async () => {
+    const unreadable = [
+      [{ 0: { Tea: 5 } }, { slots: [], other: 7 }],
+      [{ 0: { Tea: 5 } }, { other: 7 }],
+      [{ 0: { Tea: "5" } }, null],
+      [{ 0: ["Tea"] }, null],
+    ];
+    for (const [answerStats, full] of unreadable) {
+      await clearFirestore();
+      await seedOldQuestion("odd1", answerStats);
+      if (full) await db.doc("questions/odd1/serverState/answerStats").set(full);
+
+      const report = await backfillAnswerStats({ db, write: true });
+
+      assert.equal(report.questionsUnreadable, 1);
+      assert.equal(report.questionsMoved, 0);
+      assert.deepEqual((await data("questions/odd1")).answerStats, answerStats);
+      assert.deepEqual(await data("questions/odd1/serverState/answerStats"), full);
+      assert.equal((await checkPublishedAnswerStats({ db })).ok, false);
+    }
+  });
+
+  test("a public map that disagrees with the private counts fails the check until it is moved", async () => {
+    const disagreeing = [
+      [{ 0: { Tea: 0 } }, { slots: {} }, {}],
+      [{ 0: { Tea: 3 } }, { slots: { 0: { Tea: 1 } } }, {}],
+      [{ 0: { Tea: 3 } }, { slots: { 0: { Tea: 4 } }, other: 7 }, { 0: { Tea: 4 } }],
+    ];
+    for (const [answerStats, full, expected] of disagreeing) {
+      await clearFirestore();
+      await seedOldQuestion("old1", answerStats);
+      await db.doc("questions/old1/serverState/answerStats").set(full);
+      assert.equal((await checkPublishedAnswerStats({ db })).ok, false);
+
+      await backfillAnswerStats({ db, write: true });
+
+      assert.deepEqual((await data("questions/old1")).answerStats, expected);
+      assert.deepEqual(await data("questions/old1/serverState/answerStats"), full);
+      assert.equal((await checkPublishedAnswerStats({ db })).ok, true);
+    }
+  });
+
+  test("a question nobody answered needs no move", async () => {
+    await db.doc("questions/new1").set({ source: "seeded" });
+
+    const report = await backfillAnswerStats({ db, write: true });
+
+    assert.equal(report.questionsAlreadyCurrent, 1);
+    assert.equal(await data("questions/new1/serverState/answerStats"), null);
+    assert.equal((await checkPublishedAnswerStats({ db })).ok, true);
+  });
+
   test("check fails while a public count below three is left", async () => {
     await seedOldQuestion("old1", { 0: { Tea: 2, Unique: 1 } });
 

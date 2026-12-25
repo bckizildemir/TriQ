@@ -1,6 +1,7 @@
 // One-off move of leftover public answer counts onto questions/{id}/serverState/answerStats.
 // Dry-run is the default. Writes go through a transaction per question so a save during the
 // run cannot lose the private counts. Reports hold counts only: never answer texts.
+const { isDeepStrictEqual } = require("node:util");
 const { FieldPath } = require("firebase-admin/firestore");
 const {
   MIN_PEOPLE_TO_PUBLISH_ANSWER,
@@ -11,64 +12,35 @@ const {
 
 const PAGE_SIZE = 100;
 
-function normalizedSlots(value) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return {};
+function isMap(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isCountMap(value) {
+  return isMap(value) && Object.values(value).every((slotStats) =>
+    isMap(slotStats) && Object.values(slotStats).every(Number.isFinite)
+  );
+}
+
+// Compares the raw public map, so nothing left there can hide behind a clean-up of the values.
+function stateOf(questionSnapshot, fullStatsSnapshot) {
+  const answerStats = questionSnapshot.data()?.answerStats ?? {};
+  const fullSlots = fullAnswerStatsValue(fullStatsSnapshot, { answerStats });
+  if (!isCountMap(fullSlots)) {
+    return { status: "unreadable" };
   }
-  const slots = {};
-  for (const [slot, slotStats] of Object.entries(value)) {
-    if (!slotStats || typeof slotStats !== "object" || Array.isArray(slotStats)) {
-      continue;
-    }
-    const counts = {};
-    for (const [answer, count] of Object.entries(slotStats)) {
-      const number = typeof count === "number" ? count : Number(count);
-      if (Number.isFinite(number) && number > 0) {
-        counts[answer] = number;
-      }
-    }
-    if (Object.keys(counts).length > 0) {
-      slots[slot] = counts;
-    }
-  }
-  return slots;
+  const published = publishedAnswerStats(fullSlots);
+  const needsPrivateCounts = !fullStatsSnapshot.exists && Object.keys(fullSlots).length > 0;
+  return needsPrivateCounts || !isDeepStrictEqual(answerStats, published)
+    ? { status: "toMove", fullSlots, published }
+    : { status: "current" };
 }
 
 function publicAnswersBelowThreshold(answerStats) {
-  let count = 0;
-  const slots = normalizedSlots(answerStats);
-  for (const slotStats of Object.values(slots)) {
-    for (const value of Object.values(slotStats)) {
-      if (value < MIN_PEOPLE_TO_PUBLISH_ANSWER) {
-        count += 1;
-      }
-    }
-  }
-  return count;
-}
-
-function mapsEqual(left, right) {
-  return JSON.stringify(canonicalSlots(left)) === JSON.stringify(canonicalSlots(right));
-}
-
-function canonicalSlots(value) {
-  const slots = normalizedSlots(value);
-  const canonical = {};
-  for (const slot of Object.keys(slots).sort()) {
-    canonical[slot] = {};
-    for (const answer of Object.keys(slots[slot]).sort()) {
-      canonical[slot][answer] = slots[slot][answer];
-    }
-  }
-  return canonical;
-}
-
-function questionIsCurrent(question, fullStatsSnapshot) {
-  if (!fullStatsSnapshot.exists) {
-    return false;
-  }
-  const fullSlots = normalizedSlots(fullStatsSnapshot.data()?.slots);
-  return mapsEqual(question.answerStats || {}, publishedAnswerStats(fullSlots));
+  return Object.values(answerStats ?? {})
+    .flatMap((slotStats) => Object.values(slotStats ?? {}))
+    .filter((count) => !(count >= MIN_PEOPLE_TO_PUBLISH_ANSWER))
+    .length;
 }
 
 async function forEachQuestion(db, visit) {
@@ -79,60 +51,33 @@ async function forEachQuestion(db, visit) {
       query = query.startAfter(lastId);
     }
     const snapshot = await query.get();
-    if (snapshot.empty) {
-      return;
-    }
     for (const document of snapshot.docs) {
-      await visit(document);
+      await visit(document.ref);
     }
-    lastId = snapshot.docs[snapshot.docs.length - 1].id;
     if (snapshot.size < PAGE_SIZE) {
       return;
     }
+    lastId = snapshot.docs[snapshot.docs.length - 1].id;
   }
-}
-
-async function inspectQuestion(questionRef) {
-  const [questionSnapshot, fullStatsSnapshot] = await Promise.all([
-    questionRef.get(),
-    fullAnswerStatsRef(questionRef).get(),
-  ]);
-  if (!questionSnapshot.exists) {
-    return null;
-  }
-  const question = questionSnapshot.data() || {};
-  return {
-    current: questionIsCurrent(question, fullStatsSnapshot),
-    publicAnswersBelowThreshold: publicAnswersBelowThreshold(question.answerStats),
-    hasPrivateCounts: fullStatsSnapshot.exists,
-  };
 }
 
 async function moveQuestion(db, questionRef) {
   return db.runTransaction(async (transaction) => {
     const fullStatsRef = fullAnswerStatsRef(questionRef);
-    const [questionSnapshot, fullStatsSnapshot] = await Promise.all([
-      transaction.get(questionRef),
-      transaction.get(fullStatsRef),
-    ]);
+    const [questionSnapshot, fullStatsSnapshot] = await transaction.getAll(questionRef, fullStatsRef);
     if (!questionSnapshot.exists) {
-      return { moved: false, alreadyCurrent: false };
+      return false;
     }
-
-    const question = questionSnapshot.data() || {};
-    if (questionIsCurrent(question, fullStatsSnapshot)) {
-      return { moved: false, alreadyCurrent: true };
+    const state = stateOf(questionSnapshot, fullStatsSnapshot);
+    if (state.status !== "toMove") {
+      return false;
     }
-
-    // Keep private counts that a save already wrote. An old question still holds every
-    // count on the public map, which is the fallback fullAnswerStatsValue uses.
-    const rawSlots = fullAnswerStatsValue(fullStatsSnapshot, question);
-    const fullSlots = normalizedSlots(
-      rawSlots && typeof rawSlots === "object" ? rawSlots : question.answerStats
-    );
-    transaction.set(fullStatsRef, { slots: fullSlots });
-    transaction.update(questionRef, { answerStats: publishedAnswerStats(fullSlots) });
-    return { moved: true, alreadyCurrent: false };
+    // Private counts that a save already wrote are the truth: only the public map changes then.
+    if (!fullStatsSnapshot.exists) {
+      transaction.set(fullStatsRef, { slots: state.fullSlots });
+    }
+    transaction.update(questionRef, { answerStats: state.published });
+    return true;
   });
 }
 
@@ -143,65 +88,45 @@ async function backfillAnswerStats({ db, write = false }) {
     questionsToMove: 0,
     questionsMoved: 0,
     questionsAlreadyCurrent: 0,
+    questionsUnreadable: 0,
     questionsWithPrivateCounts: 0,
     publicAnswersBelowThreshold: 0,
   };
 
-  await forEachQuestion(db, async (document) => {
+  await forEachQuestion(db, async (questionRef) => {
     report.questionsScanned += 1;
-    if (write === true) {
-      const result = await moveQuestion(db, document.ref);
-      if (result.alreadyCurrent) {
-        report.questionsAlreadyCurrent += 1;
-      }
-      if (result.moved) {
-        report.questionsMoved += 1;
-        report.questionsToMove += 1;
-      }
+    const moved = write === true && await moveQuestion(db, questionRef);
+    const [questionSnapshot, fullStatsSnapshot] = await db.getAll(questionRef, fullAnswerStatsRef(questionRef));
+    if (moved) {
+      report.questionsToMove += 1;
+      report.questionsMoved += 1;
     }
-
-    const inspection = await inspectQuestion(document.ref);
-    if (!inspection) {
+    if (!questionSnapshot.exists) {
       return;
     }
-    if (inspection.hasPrivateCounts) {
-      report.questionsWithPrivateCounts += 1;
+    const { status } = stateOf(questionSnapshot, fullStatsSnapshot);
+    if (status === "unreadable") {
+      report.questionsUnreadable += 1;
+    } else if (!moved) {
+      report[status === "toMove" ? "questionsToMove" : "questionsAlreadyCurrent"] += 1;
     }
-    if (write !== true) {
-      if (inspection.current) {
-        report.questionsAlreadyCurrent += 1;
-      } else {
-        report.questionsToMove += 1;
-      }
-    }
-    report.publicAnswersBelowThreshold += inspection.publicAnswersBelowThreshold;
+    report.questionsWithPrivateCounts += fullStatsSnapshot.exists ? 1 : 0;
+    report.publicAnswersBelowThreshold += publicAnswersBelowThreshold(questionSnapshot.data()?.answerStats);
   });
 
   return report;
 }
 
 async function checkPublishedAnswerStats({ db }) {
-  const report = {
-    ok: true,
-    questionsScanned: 0,
-    publicAnswersBelowThreshold: 0,
-    questionsMissingPrivateCounts: 0,
+  const report = await backfillAnswerStats({ db });
+  const { questionsScanned, questionsToMove, questionsUnreadable, publicAnswersBelowThreshold: belowThreshold } = report;
+  return {
+    ok: questionsToMove === 0 && questionsUnreadable === 0 && belowThreshold === 0,
+    questionsScanned,
+    questionsToMove,
+    questionsUnreadable,
+    publicAnswersBelowThreshold: belowThreshold,
   };
-
-  await forEachQuestion(db, async (document) => {
-    report.questionsScanned += 1;
-    const inspection = await inspectQuestion(document.ref);
-    if (!inspection) {
-      return;
-    }
-    report.publicAnswersBelowThreshold += inspection.publicAnswersBelowThreshold;
-    if (!inspection.hasPrivateCounts) {
-      report.questionsMissingPrivateCounts += 1;
-    }
-  });
-
-  report.ok = report.publicAnswersBelowThreshold === 0;
-  return report;
 }
 
 function formatCounts(report) {
