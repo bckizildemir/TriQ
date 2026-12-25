@@ -107,6 +107,7 @@ final class MockUsernameService: UsernameServiceProtocol {
     var failingClaimCalls: Set<Int> = []
     var claimError: Error = UsernameServiceError.usernameAlreadyExists
     var resolveEmailResult = "resolved@example.com"
+    var resolveEmailError: Error?
 
     func claimUsername(
         _ username: String,
@@ -122,6 +123,7 @@ final class MockUsernameService: UsernameServiceProtocol {
 
     func resolveEmail(for username: String) async throws -> String {
         resolveEmailCalls.append(username)
+        if let resolveEmailError { throw resolveEmailError }
         return resolveEmailResult
     }
 

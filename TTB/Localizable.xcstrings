@@ -7254,6 +7254,23 @@
         }
       }
     },
+    "auth.error.wrongCredentials" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wrong username or password."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kullanıcı adı veya şifre yanlış."
+          }
+        }
+      }
+    },
     "auth.field.account" : {
       "extractionState" : "manual",
       "localizations" : {
