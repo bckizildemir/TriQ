@@ -60,6 +60,7 @@ struct ContentReleaseDetailView: View {
     let releaseID: String
 
     @EnvironmentObject private var questionModel: QuestionModel
+    @Environment(ContentSafetyStore.self) private var contentSafety: ContentSafetyStore?
     @StateObject private var viewModel: ContentReleaseDetailViewModel
     @State private var presentedQuestion: ExpandedQuestionState?
 
@@ -82,7 +83,7 @@ struct ContentReleaseDetailView: View {
                                 categoriesSection
                             }
 
-                            if !viewModel.questions.isEmpty {
+                            if !visibleQuestions.isEmpty {
                                 questionsSection
                             }
                         }
@@ -115,6 +116,10 @@ struct ContentReleaseDetailView: View {
         }
     }
 
+    private var visibleQuestions: [Question] {
+        contentSafety.visible(viewModel.questions)
+    }
+
     private var categoriesSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Categories")
@@ -133,7 +138,7 @@ struct ContentReleaseDetailView: View {
             Text("Questions")
                 .font(.headline)
 
-            ForEach(viewModel.questions) { question in
+            ForEach(visibleQuestions) { question in
                 Button {
                     presentedQuestion = ExpandedQuestionState(
                         question: question,

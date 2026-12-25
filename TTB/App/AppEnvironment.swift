@@ -228,6 +228,6 @@ final class AppEnvironment: ObservableObject {
     }
 
     var guestFavoritePreviewQuestions: [Question] {
-        questionModel.questions(withIDs: guestFavoriteModel.guestFavorites)
+        contentSafety.visible(questionModel.questions(withIDs: guestFavoriteModel.guestFavorites))
     }
 }

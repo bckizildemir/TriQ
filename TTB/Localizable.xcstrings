@@ -8709,6 +8709,132 @@
         }
       }
     },
+    "block.alert.confirm" : {
+      "comment" : "Alert button that blocks the person.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Block"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engelle"
+          }
+        }
+      }
+    },
+    "block.alert.message" : {
+      "comment" : "Alert text before a block.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You will no longer see their questions. They are not told."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sorularını artık görmezsin. Kendisine haber verilmez."
+          }
+        }
+      }
+    },
+    "block.alert.titleNamed" : {
+      "comment" : "Alert title. %@ is the handle, such as @berk.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Block %@?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ engellensin mi?"
+          }
+        }
+      }
+    },
+    "block.alert.titleUnnamed" : {
+      "comment" : "Alert title when the question shows no name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Block this person?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu kişi engellensin mi?"
+          }
+        }
+      }
+    },
+    "block.done" : {
+      "comment" : "Toast after a block.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You blocked this person"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu kişiyi engelledin"
+          }
+        }
+      }
+    },
+    "block.menu.named" : {
+      "comment" : "Menu item. %@ is the handle, such as @berk.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Block %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kişisini engelle"
+          }
+        }
+      }
+    },
+    "block.menu.unnamed" : {
+      "comment" : "Menu item when the question shows no name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Block this person"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu kişiyi engelle"
+          }
+        }
+      }
+    },
     "blocked" : {
 
     },

@@ -1,8 +1,10 @@
 import Foundation
 
-/// What a user may report about one question on screen. Empty means the "more" menu stays hidden.
+/// What a user may report about one question on screen, and whether they may block its author. Empty means the "more" menu stays hidden.
 struct ContentSafetyOptions: Equatable {
     let canReportQuestion: Bool
+    /// An answer has no single author, so only the author of the question can be blocked.
+    let canBlockAuthor: Bool
     /// The stored texts, because the server finds a reported answer by its exact text.
     let reportableAnswers: [String]
 
@@ -11,11 +13,13 @@ struct ContentSafetyOptions: Equatable {
     init(question: Question, shownAnswers: [String], currentUserID: String?) {
         guard let currentUserID else {
             canReportQuestion = false
+            canBlockAuthor = false
             reportableAnswers = []
             return
         }
 
         canReportQuestion = question.isUserCreated && question.createdBy != currentUserID
+        canBlockAuthor = canReportQuestion && question.createdBy?.isEmpty == false
 
         let storedAnswers = Set(question.answerStats.values.flatMap(\.keys)).sorted()
         var found: [String] = []
@@ -30,7 +34,7 @@ struct ContentSafetyOptions: Equatable {
     }
 
     var isEmpty: Bool {
-        !canReportQuestion && reportableAnswers.isEmpty
+        !canReportQuestion && !canBlockAuthor && reportableAnswers.isEmpty
     }
 
     private static func trimmed(_ text: String) -> String {

@@ -94,6 +94,7 @@ final class ContentSafetyStore {
     /// Drops the questions a blocked person wrote. A seeded question always stays: it belongs to the
     /// app, also when `createdBy` holds the admin who added it.
     func visible(_ questions: [Question]) -> [Question] {
+        guard !blockedPeople.isEmpty else { return questions }
         let blockedIDs = Set(blockedPeople.map(\.id))
         return questions.filter { question in
             guard question.isUserCreated, let authorID = question.createdBy else { return true }

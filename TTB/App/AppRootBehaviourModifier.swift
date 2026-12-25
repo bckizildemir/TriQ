@@ -230,6 +230,10 @@ struct AppRootBehaviourModifier: ViewModifier {
                 Task {
                     await refreshNotificationRegistration()
                 }
+                // Without the block list, blocked people's questions would show again.
+                Task {
+                    await environment.contentSafety.retry()
+                }
             }
     }
 

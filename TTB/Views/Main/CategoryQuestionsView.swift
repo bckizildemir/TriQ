@@ -2,13 +2,14 @@ import SwiftUI
 
 struct CategoryQuestionsView: View {
     @EnvironmentObject private var categoryModel: CategoryModel
+    @Environment(ContentSafetyStore.self) private var contentSafety: ContentSafetyStore?
     let category: String
     @ObservedObject var model: QuestionModel
     var badgeModel: BadgeModel?
     @State private var presentedQuestion: ExpandedQuestionState?
 
     private var questions: [Question] {
-        model.questions(for: category)
+        contentSafety.visible(model.questions(for: category))
     }
 
     private var expansionSourceID: String {

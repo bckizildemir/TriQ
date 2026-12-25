@@ -7,6 +7,7 @@ struct FavoritesContentView: View {
     @EnvironmentObject private var favoriteStore: FavoriteStore
     @EnvironmentObject private var guestFavoriteModel: GuestFavoriteModel
     @EnvironmentObject private var questionModel: QuestionModel
+    @Environment(ContentSafetyStore.self) private var contentSafety: ContentSafetyStore?
 
     @State private var presentedQuestion: ExpandedQuestionState?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -73,7 +74,7 @@ struct FavoritesContentView: View {
     }
 
     private var displayedFavoriteQuestions: [Question] {
-        favoriteStore.favorites
+        contentSafety.visible(favoriteStore.favorites)
     }
 
     private var loadingView: some View {

@@ -403,6 +403,7 @@ struct MostAnsweredView: View {
     /// Kept for the expanded edit card which needs QuestionModel to save answers.
     @EnvironmentObject private var questionModel: QuestionModel
     @EnvironmentObject private var badgeModel: BadgeModel
+    @Environment(ContentSafetyStore.self) private var contentSafety: ContentSafetyStore?
     @StateObject private var viewModel: MostAnsweredViewModel
     @State private var presentedQuestion: ExpandedQuestionState?
     @State private var selectedFilter: TimeFilter = .daily
@@ -428,7 +429,10 @@ struct MostAnsweredView: View {
     }
 
     private var currentItems: [MostAnsweredItem] {
-        currentRankedItems.map { resolveUserData(for: $0) }
+        let visibleIDs = Set(contentSafety.visible(currentRankedItems.map(\.question)).map(\.id))
+        return currentRankedItems
+            .filter { visibleIDs.contains($0.id) }
+            .map { resolveUserData(for: $0) }
     }
 
     private var currentRankedItems: [MostAnsweredItem] {

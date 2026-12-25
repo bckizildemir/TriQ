@@ -1,13 +1,19 @@
 import SwiftUI
 
-/// The "more" menu of a question. It shows nothing when there is nothing of another person to report.
+/// The "more" menu of a question. It shows nothing when there is nothing of another
+/// person to report or block.
 struct ContentSafetyMenu: View {
     let question: Question
     /// The answers of other people the screen shows next to this question.
     var shownAnswers: [String] = []
+    /// Runs after a block the server took. The lists hide the question on their own.
+    var onBlocked: () -> Void = {}
 
     @EnvironmentObject private var authModel: AuthModel
+    @Environment(ContentSafetyStore.self) private var contentSafety: ContentSafetyStore?
+    @Environment(\.toastCenter) private var toastCenter
     @State private var reportRequest: ReportRequest?
+    @State private var isConfirmingBlock = false
 
     private var options: ContentSafetyOptions {
         ContentSafetyOptions(
@@ -15,6 +21,10 @@ struct ContentSafetyMenu: View {
             shownAnswers: shownAnswers,
             currentUserID: authModel.currentUserId
         )
+    }
+
+    private var authorHandle: String? {
+        question.creatorAttributionUsername.map(UserHandleFormatter.handle)
     }
 
     var body: some View {
@@ -37,6 +47,16 @@ struct ContentSafetyMenu: View {
                 if options.canReportQuestion {
                     Button(String(localized: .reportQuestionTitle), systemImage: "flag", action: reportQuestion)
                 }
+
+                if options.canBlockAuthor {
+                    Button(role: .destructive, action: confirmBlock) {
+                        Label {
+                            Text(authorHandle.map { .blockMenuNamed($0) } ?? .blockMenuUnnamed)
+                        } icon: {
+                            Image(systemName: "hand.raised")
+                        }
+                    }
+                }
             } label: {
                 Label(String(localized: .safetyMenuTitle), systemImage: "ellipsis")
                     .labelStyle(.iconOnly)
@@ -48,6 +68,17 @@ struct ContentSafetyMenu: View {
             }
             .accessibilityIdentifier("question-safety-menu-\(question.id)")
             .sheet(item: $reportRequest, content: ContentReportSheet.init)
+            .alert(
+                Text(authorHandle.map { .blockAlertTitleNamed($0) } ?? .blockAlertTitleUnnamed),
+                isPresented: $isConfirmingBlock
+            ) {
+                Button(role: .destructive, action: block) {
+                    Text(.blockAlertConfirm)
+                }
+                Button(String(localized: "common.cancel"), role: .cancel) {}
+            } message: {
+                Text(.blockAlertMessage)
+            }
         }
     }
 
@@ -57,5 +88,25 @@ struct ContentSafetyMenu: View {
 
     private func reportQuestion() {
         reportRequest = ReportRequest(content: .question(id: question.id), shownText: question.text)
+    }
+
+    private func confirmBlock() {
+        isConfirmingBlock = true
+    }
+
+    private func block() {
+        guard let contentSafety else { return }
+        Task {
+            do {
+                try await contentSafety.block(.questionAuthor(questionID: question.id))
+                toastCenter.showSuccess(
+                    title: String(localized: .blockDone),
+                    accessibilityIdentifier: "person-blocked-toast"
+                )
+                onBlocked()
+            } catch {
+                toastCenter.showError((error as? ContentSafetyError ?? .failed).message)
+            }
+        }
     }
 }

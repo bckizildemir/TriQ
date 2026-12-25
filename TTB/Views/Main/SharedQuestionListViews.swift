@@ -1005,6 +1005,7 @@ private struct SharedQuestionListConfirmationPopover: View {
 struct SharedQuestionListComparisonList: View {
     @EnvironmentObject private var sharedQuestionListStore: SharedQuestionListStore
     @EnvironmentObject private var questionModel: QuestionModel
+    @Environment(ContentSafetyStore.self) private var contentSafety: ContentSafetyStore?
 
     let share: QuestionListShare
     let leftTitle: String
@@ -1014,7 +1015,7 @@ struct SharedQuestionListComparisonList: View {
     let onOpenQuestion: ((Question) -> Void)?
 
     private var questions: [Question] {
-        sharedQuestionListStore.questions(in: share, using: questionModel)
+        contentSafety.visible(sharedQuestionListStore.questions(in: share, using: questionModel))
     }
 
     var body: some View {

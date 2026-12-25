@@ -37,6 +37,19 @@ struct ContentSafetyOptionsTests {
         #expect(options(for: stored, shownAnswers: ["Soup", "Soup"]).reportableAnswers == ["Soup"])
     }
 
+    @Test func theAuthorOfAnotherPersonsQuestionCanBeBlocked() {
+        #expect(options(for: question(createdBy: "author")).canBlockAuthor)
+    }
+
+    @Test(arguments: ["reader", nil])
+    func nobodyIsBlockedForAnOwnOrAuthorlessQuestion(createdBy: String?) {
+        #expect(options(for: question(createdBy: createdBy)).canBlockAuthor == false)
+    }
+
+    @Test func theAdminBehindAQuestionOfTheAppCannotBeBlocked() {
+        #expect(options(for: question(source: .seeded, createdBy: "admin")).canBlockAuthor == false)
+    }
+
     @Test func nothingIsOfferedWithoutASignedInUser() {
         let full = question(createdBy: "author", answerStats: ["0": ["Soup": 1]])
 

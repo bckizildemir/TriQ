@@ -402,7 +402,8 @@ struct QuestionCardExpandedView: View {
 
                     ContentSafetyMenu(
                         question: currentQuestion,
-                        shownAnswers: shouldShowQuickSuggestions ? visibleQuickAnswerSuggestions : []
+                        shownAnswers: shouldShowQuickSuggestions ? visibleQuickAnswerSuggestions : [],
+                        onBlocked: requestClose
                     )
                 }
             }

@@ -4,6 +4,7 @@ struct SharedQuestionSheetView: View {
     let questionId: String
 
     @EnvironmentObject private var questionModel: QuestionModel
+    @Environment(ContentSafetyStore.self) private var contentSafety: ContentSafetyStore?
     @Environment(\.dismiss) private var dismiss
 
     @State private var question: Question?
@@ -11,7 +12,8 @@ struct SharedQuestionSheetView: View {
 
     var body: some View {
         Group {
-            if let question {
+            // A question of a blocked person looks like one that is gone.
+            if let question = question.flatMap({ contentSafety.visible([$0]).first }) {
                 QuestionDetailModalShell(
                     expandedState: ExpandedQuestionState(
                         question: question,

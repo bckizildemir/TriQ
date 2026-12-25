@@ -7,6 +7,7 @@ struct HomeView: View {
     @EnvironmentObject private var categoryModel: CategoryModel
     @EnvironmentObject private var model: QuestionModel
     @EnvironmentObject private var badgeModel: BadgeModel
+    @Environment(ContentSafetyStore.self) private var contentSafety: ContentSafetyStore?
     private let isPreviewFixture: Bool
     @State private var presentedQuestion: ExpandedQuestionState?
     @State private var showingProfileSheet = false
@@ -39,12 +40,13 @@ struct HomeView: View {
                             ProgressView()
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                         } else {
-                            if !model.todaysQuestions.isEmpty {
+                            let todaysQuestions = contentSafety.visible(model.todaysQuestions)
+                            if !todaysQuestions.isEmpty {
                                 let todaySourceID = "home.today"
                                 CategorySection(
                                     title: String(localized: "main.home.todayQuestions"),
                                     icon: "calendar",
-                                    questions: model.todaysQuestions,
+                                    questions: todaysQuestions,
                                     model: model,
                                     badgeModel: badgeModel,
                                     categoryColor: categoryModel.color(for: "Daily"),
@@ -65,7 +67,7 @@ struct HomeView: View {
                                 CategorySection(
                                     title: category.displayName,
                                     icon: category.iconSystemName,
-                                    questions: model.questions(for: category.id),
+                                    questions: contentSafety.visible(model.questions(for: category.id)),
                                     model: model,
                                     badgeModel: badgeModel,
                                     categoryKey: category.id,
