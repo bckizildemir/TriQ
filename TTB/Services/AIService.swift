@@ -258,12 +258,22 @@ actor AIService: AIServiceProtocol {
         return payload
     }
 
+    /// Drops the simple Markdown marks a model adds. Answers are shown and saved as plain text.
+    static func plainAnswer(_ answer: String) -> String {
+        answer
+            .replacing(/\*\*(.+?)\*\*/) { $0.output.1 }
+            .replacing(/__(.+?)__/) { $0.output.1 }
+            .replacing(/`([^`]+)`/) { $0.output.1 }
+            .replacing(/^#{1,6}\s+/, with: "")
+    }
+
     private func callResponseList(
         _ functionName: String,
         payload: [String: any Sendable],
         exactCount: Int?
     ) async throws -> [String] {
         let responses = try await callStringList(functionName, payload: payload, key: "responses")
+            .map(Self.plainAnswer)
         if let exactCount, responses.count != exactCount {
             throw AIServiceError.insufficientResponses(responses.count)
         }
