@@ -70,6 +70,7 @@ const {
   appQuestionUrl,
   canonicalQuestionUrl,
   listShareCodeFromPath,
+  publicHost,
   questionIdFromPath,
 } = require("./shareRoutes");
 const { listSharePageForCode } = require("./listSharePage");
@@ -660,7 +661,7 @@ function renderQuestionSharePage({
     <meta property="og:description" content="${escapedDescription}">
     <meta property="og:type" content="article">
     <meta property="og:url" content="${escapedQuestionUrl}">
-    <meta property="og:image" content="https://triq.web.app/assets/launch-logo.png">
+    <meta property="og:image" content="${publicHost()}/assets/launch-logo.png">
     <meta name="twitter:card" content="summary">
     <meta name="theme-color" content="#F7F1E8">
     <link rel="canonical" href="${escapedQuestionUrl}">

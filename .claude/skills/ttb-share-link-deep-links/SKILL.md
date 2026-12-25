@@ -7,7 +7,7 @@ metadata:
 
 # TTB Share Links and Deep Links
 
-Use this for TTB work involving `https://ttbp-9d652.web.app/q/...`, `https://ttbp-9d652.web.app/l/...`, `ttbp://...`, Firebase Hosting rewrites, share previews, accepted list links, or iOS deep-link routing.
+Use this for TTB work involving `/q/...` and `/l/...` web links (Debug builds use `https://triq-staging-20261217.web.app`, Release builds `https://triq.web.app`; `TTB/App/AppWebHost.swift` is the one place that names them; test on staging only), `ttbp://...`, Firebase Hosting rewrites, share previews, accepted list links, or iOS deep-link routing.
 
 ## Core Map
 

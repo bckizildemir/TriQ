@@ -45,7 +45,7 @@ Scripts/xcb.sh build
 ## Checks
 
 - Do not assume a live Firebase index exists just because it is in `firestore.indexes.json`; mention deploy/build state if the fix depends on it.
-- Do not deploy or seed data unless explicitly asked. If needed, first confirm active project should be `ttbp-9d652`.
+- Do not deploy or seed data unless explicitly asked. If asked, name the project on the command: `--project staging` by default, `--project prod` only after the user's explicit yes to that command. Never rely on the active project.
 - Keep user-facing error mapping in Swift and callable error codes aligned.
 - For `INTERNAL`, inspect thrown non-`HttpsError` paths, missing env/secrets, payload shape mismatches, and unhandled parser assumptions.
 - For permission failures, compare the callable admin path and direct client Firestore rules. TTB often routes writes through callables to keep client rules tighter.

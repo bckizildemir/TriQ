@@ -34,14 +34,15 @@ cd my_awesome_app
 
 ## Step 2: Configure Firebase
 > [!IMPORTANT]
-> **For Agents:** This repository uses the Firebase project `ttbp-9d652` and no
-> other project. NEVER create a Firebase project. Always target the existing
-> project explicitly, so the command cannot prompt you to create one. If the
-> project appears to be missing or inaccessible, stop and tell the user.
+> **For Agents:** This repository uses two Firebase projects: staging
+> (`triq-staging-20261217`, the default) and production (`ttbp-9d652`, only after
+> the user's explicit yes; see `firebase-basics`). NEVER create a Firebase
+> project. Always name staging explicitly, so the command cannot prompt you to
+> create one. If it appears to be missing or inaccessible, stop and tell the user.
 
-- Configure against the existing project:
+- Configure against staging:
   ```bash
-  flutterfire configure --project=ttbp-9d652
+  flutterfire configure --project=triq-staging-20261217
   ```
 
 This tool automates:
@@ -76,13 +77,13 @@ void main() async {
 To add specific services (Firestore, Auth, etc.), follow the "Pub Add & Configure" pattern:
 
 1. Add the service: `flutter pub add cloud_firestore`
-2. **Crucial**: Re-run `flutterfire configure --project=ttbp-9d652` to sync platform configurations. Always pass the project explicitly, so the command cannot prompt you to create one.
+2. **Crucial**: Re-run `flutterfire configure --project=triq-staging-20261217` to sync platform configurations. Always pass the project explicitly, so the command cannot prompt you to create one.
 3. Import and use the package in your code.
 
 ## Step 5: Important Gotchas & Platform Specifics
 
 ### 1. Re-running `flutterfire configure` Upon Renaming
-When creating a new project, developers often change the bundle identifier (iOS) or `applicationId` (Android) after the fact. If the package names change, `flutterfire configure --project=ttbp-9d652` **must** be re-run to update the respective Google service files and `firebase_options.dart`.
+When creating a new project, developers often change the bundle identifier (iOS) or `applicationId` (Android) after the fact. If the package names change, `flutterfire configure --project=triq-staging-20261217` **must** be re-run to update the respective Google service files and `firebase_options.dart`.
 
 ### 2. Platform-Specific Build Requirements
 - **Android**: Adding Firebase often requires a higher `minSdkVersion` (commonly `21` or `23`) than the platform default. Be prepared to update `android/app/build.gradle` automatically when installing certain plugins.

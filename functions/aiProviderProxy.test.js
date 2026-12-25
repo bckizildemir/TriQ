@@ -439,3 +439,102 @@ test("trio suggestions tolerate numbered output without category", async () => {
   ]);
   assert.equal(result.suggestedCategoryId, "Daily");
 });
+
+// The fake provider (docs/adr/0014): every AI call parses its text, with no network and no key.
+const fakeOptions = {
+  user: { uid: "user-1" },
+  provider: "fake",
+  projectId: "triq-staging-20261217",
+  fetchImpl: async () => {
+    throw new Error("the fake provider must not call the network");
+  },
+};
+
+test("fake provider answers every AI call through the real parsers", async () => {
+  const asked = await askAIQuestion({ ...fakeOptions, data: { question: "Question?", category: "Life" } });
+  assert.equal(asked.responses.length, 3);
+
+  const suggested = await suggestAIAnswers({ ...fakeOptions, data: { question: "Question?" } });
+  assert.equal(suggested.responses.length, 3);
+
+  const quick = await suggestQuickAnswers({
+    ...fakeOptions,
+    data: { question: "Question?", category: "Life", limit: 5 },
+  });
+  assert.equal(quick.responses.length, 5);
+
+  const drafted = await generateQuestionPrompt({ ...fakeOptions, data: { idea: "travel", category: "Life" } });
+  assert.match(drafted.question, /\?$/);
+
+  const variations = await generateQuestionVariations({ ...fakeOptions, data: { topic: "travel", count: 4 } });
+  assert.equal(variations.variations.length, 4);
+
+  const trio = await generateTrioQuestionSuggestions({
+    ...fakeOptions,
+    data: { topic: "travel", count: 3, availableCategoryIds: ["Daily", "Goals"] },
+  });
+  assert.equal(trio.suggestions.length, 3);
+  assert.equal(trio.suggestedCategoryId, "Daily");
+});
+
+test("fake provider gives the same text for the same input", async () => {
+  const data = { question: "Same?", category: "Life" };
+  const first = await askAIQuestion({ ...fakeOptions, data });
+  const second = await askAIQuestion({ ...fakeOptions, data });
+  assert.deepEqual(first, second);
+});
+
+test("fake provider refuses the production project", async () => {
+  await assert.rejects(
+    () => askAIQuestion({
+      ...fakeOptions,
+      projectId: "ttbp-9d652",
+      data: { question: "Question?", category: "Life" },
+    }),
+    (error) => error.code === "failed-precondition" && error.details?.reason === "configuration"
+  );
+});
+
+test("staging uses the provider configured in AI_PROVIDER", async (t) => {
+  const previousProvider = process.env.AI_PROVIDER;
+  t.after(() => {
+    if (previousProvider === undefined) delete process.env.AI_PROVIDER;
+    else process.env.AI_PROVIDER = previousProvider;
+  });
+  const data = { question: "Question?", category: "Life" };
+  for (const [provider, url, authorization] of [
+    ["groq", "https://api.groq.com/openai/v1/chat/completions", "Bearer groq-key"],
+    ["openrouter", "https://openrouter.ai/api/v1/chat/completions", "Bearer or-key"],
+  ]) {
+    process.env.AI_PROVIDER = provider;
+    let calls = 0;
+    const result = await askAIQuestion({
+      ...baseOptions,
+      provider: undefined,
+      projectId: "triq-staging-20261217",
+      data,
+      fetchImpl: successFetch("1. First\n2. Second\n3. Third", (actualUrl, options) => {
+        calls += 1;
+        assert.equal(actualUrl, url);
+        assert.equal(options.headers.Authorization, authorization);
+      }),
+    });
+    assert.equal(calls, 1);
+    assert.deepEqual(result.responses, ["First", "Second", "Third"]);
+  }
+});
+
+test("a missing provider key has the same configuration error on staging and production", async () => {
+  for (const projectId of ["triq-staging-20261217", "ttbp-9d652"]) {
+    await assert.rejects(
+      () => askAIQuestion({
+        ...baseOptions,
+        projectId,
+        openRouterApiKey: "",
+        data: { question: "Question?", category: "Life" },
+        fetchImpl: async () => assert.fail("missing key must prevent a fetch"),
+      }),
+      { code: "failed-precondition", message: "OPENROUTER_API_KEY is not configured.", details: { reason: "configuration" } }
+    );
+  }
+});

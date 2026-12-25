@@ -6,7 +6,8 @@ Before initializing, check if you are already in a Firebase project directory by
    Navigate to the root directory of the codebase. 
    *(Only if starting a completely new project from scratch without an existing codebase, create a directory first: `mkdir my-project && cd my-project`)*
 
-2. **Initialize Services:**
+2. **Initialize Services** (a new app only; never in TriQ, where `init` would add a `default` alias to `.firebaserc`
+   that `Scripts/guard.sh` refuses):
    Run the initialization command:
    ```bash
    npx -y firebase-tools@latest init
