@@ -3,6 +3,13 @@
 # Script to seed badge definitions to Firestore
 # This script reads BadgeDefinitions.json and uploads them to Firestore
 
+# usage: Scripts/seed_badges.sh staging      (prod only after the owner's explicit yes)
+PROJECT="${1:-}"
+case "$PROJECT" in
+  staging|prod) ;;
+  *) echo "Name the Firebase project: Scripts/seed_badges.sh staging" >&2; exit 2 ;;
+esac
+
 echo "🏅 Badge Seeding Script"
 echo "======================="
 echo ""
@@ -10,7 +17,7 @@ echo "This script will upload badge definitions to Firestore."
 echo "Make sure you have:"
 echo "  1. Firebase CLI installed (npm install -g firebase-tools)"
 echo "  2. Logged in to Firebase (firebase login)"
-echo "  3. Selected the correct project (firebase use <project-id>)"
+echo "Target project: $PROJECT"
 echo ""
 read -p "Press Enter to continue or Ctrl+C to cancel..."
 
@@ -78,7 +85,7 @@ EOF
 # Run the script
 echo "🚀 Starting upload..."
 echo ""
-firebase functions:shell < "$TEMP_SCRIPT" -- "$BADGE_FILE"
+firebase functions:shell --project "$PROJECT" < "$TEMP_SCRIPT" -- "$BADGE_FILE"
 
 # Clean up
 rm "$TEMP_SCRIPT"
