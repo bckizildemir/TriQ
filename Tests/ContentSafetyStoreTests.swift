@@ -232,19 +232,39 @@ struct ContentSafetyStoreTests {
 
     // MARK: - Without a connection
 
-    @Test func offlineTheLastConfirmedListOfThisUserCounts() async {
+    /// A stored list can miss a block made on another phone, so it only hides the people it names.
+    @Test(arguments: [true, false])
+    func aStoredListDoesNotShowOtherPeople(listenerFails: Bool) async {
         storage.save([BlockedPerson(id: "author", blockedAt: nil)], for: "reader")
         let questions = [
             question("blocked", source: .userCreated, createdBy: "author"),
             question("other", source: .userCreated, createdBy: "friend"),
+            question("own", source: .userCreated, createdBy: "reader"),
+            question("app", source: .seeded, createdBy: "admin"),
         ]
         await store.setUser("reader")
-        #expect(store.visible(questions).isEmpty)
 
-        await serverWait.end()
+        if listenerFails {
+            service.emitFailure()
+        } else {
+            await serverWait.end()
+        }
 
-        #expect(store.visible(questions).map(\.id) == ["other"])
-        #expect(store.needsRetry == false)
+        #expect(store.visible(questions).map(\.id) == ["own", "app"])
+        #expect(store.blockedPeople.map(\.id) == ["author"])
+        #expect(store.needsRetry)
+    }
+
+    @Test func anUnblockWithOnlyAStoredListRemovesTheRow() async throws {
+        let author = BlockedPerson(id: "author", blockedAt: nil)
+        storage.save([author], for: "reader")
+        await store.setUser("reader")
+        service.emitFailure()
+
+        try await store.unblock(author)
+
+        #expect(store.blockedPeople.isEmpty)
+        #expect(store.isBlockListPending)
     }
 
     @Test func offlineWithoutAConfirmedListTheAppOffersARetry() async {

@@ -3,8 +3,8 @@ import Observation
 
 /// Owns reports, blocks and the list of blocked people, for guests and accounts alike.
 ///
-/// Only a list the server confirmed counts. A cached one can miss a block made on another phone, and
-/// an unblock the server has not taken yet can still be refused.
+/// Only a list the server confirmed shows other people. A cached one can miss a block made on
+/// another phone, and an unblock the server has not taken yet can still be refused.
 @MainActor
 @Observable
 final class ContentSafetyStore {
@@ -20,7 +20,7 @@ final class ContentSafetyStore {
     private(set) var blockedPeople: [BlockedPerson] = []
     private(set) var listState: ListState = .signedOut
     /// True from the start of a user until the server confirms their list, also after a failure.
-    /// Without a connection, the list confirmed last on this device ends it too.
+    /// A stored list never ends it.
     private(set) var isBlockListPending = false
 
     /// Blocks of this session that no confirmed list has shown yet. A list that left the server before
@@ -108,11 +108,12 @@ final class ContentSafetyStore {
             guard snapshot.isConfirmed else { return }
             freshBlocks.removeAll { fresh in snapshot.people.contains { $0.id == fresh.id } }
             show(snapshot.people + freshBlocks)
+            isBlockListPending = false
             listState = .loaded
             saveConfirmedList()
         case .failure:
             listState = .failed
-            useLastConfirmedList()
+            showStoredList()
         }
     }
 
@@ -128,13 +129,12 @@ final class ContentSafetyStore {
     /// The listener stays: a list that arrives later still counts.
     private func serverWaitEnded(generation: Int) {
         guard generation == listenerGeneration, isBlockListPending else { return }
-        useLastConfirmedList()
-        if isBlockListPending {
-            listState = .failed
-        }
+        showStoredList()
+        listState = .failed
     }
 
-    private func useLastConfirmedList() {
+    /// Names the people known to be blocked. Everyone else stays hidden.
+    private func showStoredList() {
         guard isBlockListPending, let userID, let people = storage.people(for: userID) else { return }
         show(people)
     }
@@ -143,7 +143,6 @@ final class ContentSafetyStore {
         blockedPeople = people.sorted {
             ($0.blockedAt ?? .distantPast) > ($1.blockedAt ?? .distantPast)
         }
-        isBlockListPending = false
     }
 
     private func saveConfirmedList() {
@@ -204,10 +203,8 @@ final class ContentSafetyStore {
         await retry()
     }
 
-    /// Applies a write the server took. Without a known list there is nothing to change: everyone
-    /// else is hidden until one arrives.
+    /// Applies a write the server took.
     private func changeKnownList(_ people: [BlockedPerson]) {
-        guard !isBlockListPending else { return }
         show(people)
         saveConfirmedList()
     }
