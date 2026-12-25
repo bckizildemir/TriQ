@@ -33,22 +33,34 @@ test("a missing Auth user cannot claim or restore names with a cached token", as
   }), { code: "unauthenticated" });
 });
 
-test("an Auth outage is retryable even with a cached token", async () => {
+const outage = async () => { throw new Error("auth unavailable"); };
+
+test("a new account keeps its sign-up when Auth cannot be read, because its signed token names it", async () => {
+  const records = [outage, ...[undefined, {}, { providerData: [] }, { providerData: [{ providerId: "password" }] }]
+    .map((record) => async () => record)];
+  for (const getAuthUser of records) {
+    assert.deepEqual(await usernameIdentityFromAuth({
+      uid: "member",
+      token: { email: "new@example.test", firebase: { sign_in_provider: "password" } },
+      getAuthUser,
+    }), { email: "new@example.test", isAnonymous: false });
+  }
+});
+
+test("a guest token proves nothing while Auth cannot be read: the guest may have upgraded since", async () => {
   await assert.rejects(usernameIdentityFromAuth({
-    uid: "member",
-    token: { email: "token@example.test", firebase: { sign_in_provider: "password" } },
-    getAuthUser: async () => { throw new Error("auth unavailable"); },
+    uid: "guest",
+    token: { firebase: { sign_in_provider: "anonymous" } },
+    getAuthUser: outage,
   }), { code: "unavailable" });
 });
 
-test("incomplete or conflicting Auth data cannot downgrade a linked account", async () => {
-  for (const record of [undefined, {}, { providerData: [] }, { providerData: [{ providerId: "password" }] }]) {
-    await assert.rejects(usernameIdentityFromAuth({
-      uid: "linked",
-      token: { email: "new@example.test", firebase: { sign_in_provider: "password" } },
-      getAuthUser: async () => record,
-    }), { code: "unavailable" });
-  }
+test("Auth wins over an older token when both name an e-mail", async () => {
+  assert.deepEqual(await usernameIdentityFromAuth({
+    uid: "member",
+    token: { email: "old@example.test", firebase: { sign_in_provider: "password" } },
+    getAuthUser: async () => ({ email: "new@example.test", providerData: [{ providerId: "password" }] }),
+  }), { email: "new@example.test", isAnonymous: false });
 });
 
 test("a guest record cannot override a permanent sign-in provider without an email claim", async () => {

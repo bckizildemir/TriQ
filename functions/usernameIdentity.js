@@ -5,7 +5,7 @@ async function usernameIdentityFromAuth({ uid, token, getAuthUser }) {
     throw new HttpsError("unauthenticated", "Authentication is required.");
   }
 
-  const unavailable = () => new HttpsError("unavailable", "Could not verify this account. Try again.");
+  const signedToken = memberIdentity(token?.email);
   let record;
   try {
     record = await getAuthUser(uid);
@@ -13,22 +13,28 @@ async function usernameIdentityFromAuth({ uid, token, getAuthUser }) {
     if (error?.code === "auth/user-not-found") {
       throw new HttpsError("unauthenticated", "This account no longer exists.");
     }
-    throw unavailable();
   }
 
-  const email = typeof record?.email === "string" ? record.email.trim() : "";
-  const providers = record?.providerData;
-  if (!Array.isArray(providers)) {
-    throw unavailable();
+  const member = memberIdentity(record?.email);
+  if (member && Array.isArray(record.providerData) && record.providerData.length > 0) {
+    return member;
   }
-  const isAnonymous = providers.length === 0;
+  // Auth could not be read, or its record is behind a sign-up or upgrade. Firebase signed the
+  // token, so its e-mail is proven; the app deletes a new account when this call fails.
+  if (signedToken) {
+    return signedToken;
+  }
   const provider = token?.firebase?.sign_in_provider;
-  const memberToken = token?.email || (provider && provider !== "anonymous");
-  if (isAnonymous ? email || memberToken : !email) {
-    throw unavailable();
+  const isGuestToken = !provider || provider === "anonymous";
+  if (!member && isGuestToken && Array.isArray(record?.providerData) && record.providerData.length === 0) {
+    return { email: "", isAnonymous: true };
   }
+  throw new HttpsError("unavailable", "Could not verify this account. Try again.");
+}
 
-  return { email, isAnonymous };
+function memberIdentity(value) {
+  const email = typeof value === "string" ? value.trim() : "";
+  return email ? { email, isAnonymous: false } : null;
 }
 
 module.exports = { usernameIdentityFromAuth };
