@@ -1,7 +1,10 @@
 # Guest onboarding
 
+**List sharing is off** (`TTB/App/ListSharing.swift`), so the intro has no sharing page: welcome, example, value,
+usage data, permissions, 20 percent each.
+
 A first launch on a fresh device shows the sign-in screen. "Continue as Guest" signs in
-anonymously, then a six-step intro runs: welcome, example, value, sharing, usage data, permissions. The last
+anonymously, then a five-step intro runs: welcome, example, value, usage data, permissions. The last
 step needs the legal toggle, and "See Today's Questions" lands on Home. Every other feature starts
 here. Proved end to end on 2026-10-15 (run `2026-10-15-005622-39fa`, iPhone 12, iOS 26.5, English)
 and on 2026-10-21 (run `2026-10-21-140704-1396`, iOS 27.0, English, Back included). Re-driven
@@ -26,11 +29,11 @@ the finish writes onboarding fields to `users/<uid>`. One disposable guest per r
   Username / Email / Password / Confirm password fields, two eye buttons, "Sign Up". The recipe does
   not use it (a run's account comes from the guest upgrade, see [Profile](./profile.md)); `BackButton`
   returns to the sign-in screen.
-- `guest` "Continue as Guest" opens the intro at `Onboarding progress` = `16 percent`.
-- `intro` the steps read `16`, `33`, `50`, `66`, `83` and `100 percent`. Four taps on
-  `onboarding-continue-button` (label "Continue") reach `83 percent`, the usage-data step. A "Skip" button shows on all steps but the last (Skip jumps to the last step). From step 2
+- `guest` "Continue as Guest" opens the intro at `Onboarding progress` = `20 percent`.
+- `intro` the steps read `20`, `40`, `60`, `80` and `100 percent`. Three taps on
+  `onboarding-continue-button` (label "Continue") reach `80 percent`, the usage-data step. A "Skip" button shows on all steps but the last (Skip jumps to the last step). From step 2
   a Button with label "Back" and identifier `chevron.left` goes one step back.
-- `usage-data` step five, "Help improve TriQ". **`onboarding-continue-button` reads "Allow" here: a blind
+- `usage-data` step four, "Help improve TriQ". **`onboarding-continue-button` reads "Allow" here: a blind
   tap gives consent.** `onboarding-analytics-not-now-button` ("Not now") is the other answer. Both go to
   the last step. Not now takes back an earlier Allow (#372) and leaves an earlier firm no alone.
 - `usage-data-home` after Not now, Home shows the sheet "Share anonymous usage data?" once
@@ -62,11 +65,11 @@ Preconditions: a fresh run through `vt doctor` (exit 0, `appcheck:` line present
   --label "Don't have an account?"` shows Sign Up, `vt tap --id BackButton` returns.
 - `vt tap --once --label 'Continue as Guest' --element-type Button`
   (`--once`: a second tap could create a second guest user).
-- Expect `GenericElement | Onboarding progress | | 16 percent` and `onboarding-continue-button`.
+- Expect `GenericElement | Onboarding progress | | 20 percent` and `onboarding-continue-button`.
   `vt shot onboarding-welcome`, `vt tree onboarding-welcome`.
-- `vt tap --id onboarding-continue-button`: expect `33 percent` and the Back button. `vt tap --id
-  chevron.left`: expect `16 percent`. This checks Back.
-- Four times: `vt tap --id onboarding-continue-button`. Expect `83 percent`, "Help improve TriQ" and the
+- `vt tap --id onboarding-continue-button`: expect `40 percent` and the Back button. `vt tap --id
+  chevron.left`: expect `20 percent`. This checks Back.
+- Three times: `vt tap --id onboarding-continue-button`. Expect `80 percent`, "Help improve TriQ" and the
   button label "Allow".
 - `vt tap --id onboarding-analytics-not-now-button` (the default answer; see "The usage-data answer" to
   test consent). Expect `100 percent`, two "Allow" buttons

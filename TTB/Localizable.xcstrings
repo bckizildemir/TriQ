@@ -13747,13 +13747,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Add questions to build a list you can share later."
+            "value" : "Add questions to build your list."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Daha sonra paylaşabileceğin bir liste oluşturmak için sorular ekle."
+            "value" : "Listeni oluşturmak için sorular ekle."
           }
         }
       }
@@ -13832,13 +13832,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Create a new list for sharing with your beloved ones."
+            "value" : "Create a list to keep the questions you like together."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sevdiklerinle paylaşmak için yeni bir liste oluştur."
+            "value" : "Sevdiğin soruları bir arada tutmak için bir liste oluştur."
           }
         }
       }
@@ -13883,13 +13883,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Create an account to save question lists and share them later."
+            "value" : "Create an account to save question lists."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Soru listeleri kaydetmek ve daha sonra paylaşmak için hesap oluştur."
+            "value" : "Soru listeleri kaydetmek için hesap oluştur."
           }
         }
       }

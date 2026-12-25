@@ -4,14 +4,26 @@ import Testing
 
 @MainActor
 struct OnboardingViewModelTests {
-    @Test func analyticsStepSitsBetweenSharingAndPermissions() {
-        #expect(OnboardingStep.sharing.next == .analytics)
+    @Test func introShowsFiveStepsWithoutTheSharingPage() {
+        let steps = Array(sequence(first: OnboardingStep.welcome, next: \.next))
+
+        #expect(steps == [.welcome, .example, .value, .analytics, .permissions])
+        #expect(steps.map(\.progressValue) == [0.2, 0.4, 0.6, 0.8, 1.0])
+    }
+
+    @Test func goingBackFromAnalyticsSkipsTheSharingPage() {
+        #expect(OnboardingStep.analytics.previous == .value)
+        #expect(OnboardingStep.welcome.previous == nil)
+    }
+
+    @Test func analyticsStepSitsBetweenValueAndPermissions() {
+        #expect(OnboardingStep.value.next == .analytics)
         #expect(OnboardingStep.analytics.next == .permissions)
         #expect(OnboardingStep.analytics.isFinalStep == false)
         #expect(OnboardingStep.analytics.canSkip)
     }
 
-    @Test(arguments: [OnboardingStep.welcome, .example, .value, .sharing, .analytics])
+    @Test(arguments: [OnboardingStep.welcome, .example, .value, .analytics])
     func continueIsEnabledOnEarlierStepsWithoutLegalAcceptance(step: OnboardingStep) {
         let viewModel = OnboardingViewModel()
         viewModel.currentStep = step
@@ -37,13 +49,13 @@ struct OnboardingViewModelTests {
 
         viewModel.goToNextStep()
 
-        #expect(viewModel.pendingStep == .sharing)
+        #expect(viewModel.pendingStep == .analytics)
         #expect(viewModel.isMovingBack == false)
         #expect(viewModel.currentStep == .value)
 
-        viewModel.commit(.sharing)
+        viewModel.commit(.analytics)
 
-        #expect(viewModel.currentStep == .sharing)
+        #expect(viewModel.currentStep == .analytics)
         #expect(viewModel.pendingStep == nil)
     }
 
@@ -74,11 +86,11 @@ struct OnboardingViewModelTests {
         viewModel.goToNextStep()
         viewModel.goBack()
 
-        #expect(viewModel.pendingStep == .sharing)
+        #expect(viewModel.pendingStep == .analytics)
         #expect(viewModel.isMovingBack == false)
 
         // Still dropped after the commit, until the slide ends.
-        viewModel.commit(.sharing)
+        viewModel.commit(.analytics)
         viewModel.goBack()
         #expect(viewModel.pendingStep == nil)
 

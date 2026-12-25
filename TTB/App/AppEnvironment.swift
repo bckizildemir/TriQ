@@ -104,6 +104,10 @@ final class AppEnvironment: ObservableObject {
     /// which is a production view that knows a harness by name; the harness states the delay now.
     let sheetDismissDelay: Duration
 
+    /// Whether the list screens offer sharing. The app's answer is `ListSharing.isEnabled`; a harness
+    /// states its own, so no view asks whether it runs inside a UI test.
+    let isListSharingEnabled: Bool
+
     /// A link the process was launched with. It belongs here rather than as a second view parameter
     /// because it is launch input like everything else above, and a harness that drives a deep link
     /// sets it the same way the app does.
@@ -127,9 +131,11 @@ final class AppEnvironment: ObservableObject {
         services: AppEnvironmentServices = .none,
         badgeModel: BadgeModel? = nil,
         sheetDismissDelay: Duration = .zero,
+        isListSharingEnabled: Bool = ListSharing.isEnabled,
         initialDeepLinkURL: URL? = nil
     ) {
         self.sheetDismissDelay = sheetDismissDelay
+        self.isListSharingEnabled = isListSharingEnabled
         self.services = services
         self.authModel = authModel
         self.questionModel = questionModel
