@@ -1,0 +1,189 @@
+/* Shared by /support, /privacy.html and /terms.html. */
+:root {
+  color-scheme: light dark;
+  --paper: #f7f1e8;
+  --ink: #202124;
+  --muted: #5c5954;
+  --line: #ddd4c7;
+  --accent: #326a5f;
+  --on-accent: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #050506;
+    --ink: #f5f5f7;
+    --muted: #b4afa6;
+    --line: #303033;
+    --accent: #7cc4b5;
+    --on-accent: #050506;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 1rem;
+  overflow-wrap: break-word;
+}
+
+header,
+main {
+  width: min(760px, calc(100% - 32px));
+  margin: 0 auto;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 24px 0 0;
+}
+
+main {
+  padding-bottom: 48px;
+}
+
+a {
+  color: var(--accent);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.brand img {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+}
+
+.languages {
+  display: flex;
+  gap: 4px;
+}
+
+.languages a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 8px;
+  text-decoration: none;
+}
+
+.languages a[aria-current] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* #tr and #en must not scroll the language links off the screen. */
+article {
+  scroll-margin-top: 160px;
+}
+
+/* Without the script both languages stay on the page, one under the other. */
+article[hidden] {
+  display: none;
+}
+
+h1 {
+  margin: 34px 0 14px;
+  font-size: clamp(2rem, 9vw, 3.2rem);
+  line-height: 1.1;
+}
+
+h2 {
+  margin: 36px 0 10px;
+  font-size: 1.3rem;
+}
+
+h3 {
+  margin: 22px 0 4px;
+  font-size: 1rem;
+}
+
+p,
+li,
+td {
+  color: var(--muted);
+  line-height: 1.65;
+}
+
+h3 + p {
+  margin-top: 0;
+}
+
+strong {
+  color: var(--ink);
+}
+
+ul {
+  padding-left: 1.2rem;
+}
+
+li + li {
+  margin-top: 6px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 10px 12px 10px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+/* On a phone each row becomes a block, so nothing scrolls sideways. */
+@media (max-width: 600px) {
+  thead {
+    display: none;
+  }
+
+  tr,
+  td {
+    display: block;
+  }
+
+  tr {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  td {
+    padding: 2px 0;
+    border: 0;
+  }
+
+  td::before {
+    content: attr(data-label) ": ";
+    color: var(--ink);
+    font-weight: 600;
+  }
+}
+
+/* A value the owner still has to give. No page may go live while one is left. */
+.todo {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: #ffd84d;
+  color: #202124;
+}
