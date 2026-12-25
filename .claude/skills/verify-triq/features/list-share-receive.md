@@ -1,5 +1,9 @@
 # List share and receive (two accounts on one device)
 
+**Not drivable now: list sharing is off in the app** (`TTB/App/ListSharing.swift`, owner 2026-12-25). It will be rebuilt,
+so do not run this recipe; check instead that nothing leads to sharing ([Question lists](./question-lists.md),
+[Deep links](./deep-links.md)).
+
 Account A shares a question list with a link; account B opens the link on the same device, accepts the list, sees it
 under Profile → Question Lists → "Shared", answers and sends its answers back; A sees the reply. A guest opening the
 link sees the preview and cannot accept. This replaces the old "verified-unreachable" receive path: one device holds

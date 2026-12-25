@@ -28,6 +28,9 @@ staging hosting. Do not open or resolve a production web URL.
   `AppDeepLinkRouter.swift:47-96`): the first cover stays; the latest waiting link shows after "Close". The same link
   again is ignored.
 - `link-question-web` **BLOCKED** until isolated staging hosting is verified.
+- `link-list-off` **list sharing is off in the app** (`TTB/App/ListSharing.swift`): any list link (`ttbp://l/…`,
+  `/l/…`, `/share/lists/…`) opens the app and shows nothing, and a question link right after it opens at once. The two
+  list entries below describe the app with sharing on.
 - `link-list-bogus` `ttbp://l/nosuchcode000` shows the
   sheet "Shared List" with a warning icon and the text "This shared list link is no longer accepting recipients."
   (server `not-found` "Share link not found." mapped by `QuestionListShareService.userFacingMessage`,

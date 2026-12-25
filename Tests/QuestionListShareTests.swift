@@ -139,7 +139,7 @@ final class QuestionListShareTests: XCTestCase {
         XCTAssertEqual(AppDeepLinkRouter.questionListShareCode(from: url, environment: .production), "share-code")
         XCTAssertNil(AppDeepLinkRouter.questionId(from: url, environment: .production))
 
-        let router = AppDeepLinkRouter(environment: .production)
+        let router = AppDeepLinkRouter(environment: .production, opensListLinks: true)
         router.handle(url)
 
         XCTAssertEqual(router.sharedQuestionList?.shareCode, "share-code")

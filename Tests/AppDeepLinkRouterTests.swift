@@ -18,7 +18,7 @@ struct AppDeepLinkRouterTests {
 
     @Test(arguments: productionHosts)
     func questionLinkOpensOnEveryAcceptedHost(host: String) throws {
-        let router = AppDeepLinkRouter(environment: .production)
+        let router = AppDeepLinkRouter(environment: .production, opensListLinks: true)
 
         router.handle(try #require(URL(string: "https://\(host)/q/question-1")))
 
@@ -27,7 +27,7 @@ struct AppDeepLinkRouterTests {
 
     @Test(arguments: productionHosts)
     func listLinkOpensOnEveryAcceptedHost(host: String) throws {
-        let router = AppDeepLinkRouter(environment: .production)
+        let router = AppDeepLinkRouter(environment: .production, opensListLinks: true)
 
         router.handle(try #require(URL(string: "https://\(host)/share/lists/list-code")))
 
@@ -35,7 +35,7 @@ struct AppDeepLinkRouterTests {
     }
 
     @Test func linkOnAnotherHostIsIgnored() throws {
-        let router = AppDeepLinkRouter()
+        let router = AppDeepLinkRouter(opensListLinks: true)
 
         router.handle(try #require(URL(string: "https://example.com/q/question-1")))
 
@@ -44,7 +44,7 @@ struct AppDeepLinkRouterTests {
     }
 
     @Test func questionLinkThenListLinkKeepsTheQuestionOpen() {
-        let router = AppDeepLinkRouter()
+        let router = AppDeepLinkRouter(opensListLinks: true)
 
         router.handle(questionURL)
         router.handle(listURL)
@@ -54,7 +54,7 @@ struct AppDeepLinkRouterTests {
     }
 
     @Test func listLinkThenQuestionLinkKeepsTheListOpen() {
-        let router = AppDeepLinkRouter()
+        let router = AppDeepLinkRouter(opensListLinks: true)
 
         router.handle(listURL)
         router.handle(questionURL)
@@ -64,7 +64,7 @@ struct AppDeepLinkRouterTests {
     }
 
     @Test func secondQuestionLinkWaitsWhileOneIsOpen() {
-        let router = AppDeepLinkRouter()
+        let router = AppDeepLinkRouter(opensListLinks: true)
 
         router.handle(questionURL)
         router.handle(otherQuestionURL)
@@ -73,7 +73,7 @@ struct AppDeepLinkRouterTests {
     }
 
     @Test func pendingLinkShowsWhenTheOpenOneCloses() {
-        let router = AppDeepLinkRouter()
+        let router = AppDeepLinkRouter(opensListLinks: true)
         router.handle(questionURL)
         router.handle(listURL)
 
@@ -84,7 +84,7 @@ struct AppDeepLinkRouterTests {
     }
 
     @Test func latestPendingLinkWins() {
-        let router = AppDeepLinkRouter()
+        let router = AppDeepLinkRouter(opensListLinks: true)
         router.handle(questionURL)
         router.handle(listURL)
         router.handle(otherQuestionURL)
@@ -96,7 +96,7 @@ struct AppDeepLinkRouterTests {
     }
 
     @Test func sameQuestionLinkWhileOpenIsIgnoredAndDoesNotHoldTheRouter() {
-        let router = AppDeepLinkRouter()
+        let router = AppDeepLinkRouter(opensListLinks: true)
         let thirdURL = URL(string: "https://\(AppWebHost.current)/q/question-3")!
 
         router.handle(questionURL)
@@ -112,7 +112,7 @@ struct AppDeepLinkRouterTests {
     }
 
     @Test func sameListLinkWhileOpenIsIgnored() {
-        let router = AppDeepLinkRouter()
+        let router = AppDeepLinkRouter(opensListLinks: true)
 
         router.handle(listURL)
         router.handle(listURL)
@@ -123,7 +123,7 @@ struct AppDeepLinkRouterTests {
     }
 
     @Test func linkShowsAtOnceWhenNothingIsOpen() {
-        let router = AppDeepLinkRouter()
+        let router = AppDeepLinkRouter(opensListLinks: true)
 
         router.handle(listURL)
         router.sharedQuestionList = nil
@@ -135,7 +135,7 @@ struct AppDeepLinkRouterTests {
     // MARK: - Onboarding hold (#279)
 
     @Test func listLinkDuringOnboardingIsHeldNotPresented() {
-        let router = AppDeepLinkRouter()
+        let router = AppDeepLinkRouter(opensListLinks: true)
         router.onboardingPhase = .running
 
         router.handle(listURL)
@@ -145,7 +145,7 @@ struct AppDeepLinkRouterTests {
     }
 
     @Test func heldListLinkPresentsWhenOnboardingEnds() {
-        let router = AppDeepLinkRouter()
+        let router = AppDeepLinkRouter(opensListLinks: true)
         router.onboardingPhase = .running
         router.handle(listURL)
 
@@ -156,7 +156,7 @@ struct AppDeepLinkRouterTests {
     }
 
     @Test func listSheetAlreadyOpenWhenOnboardingStartsIsHeldAndComesBack() {
-        let router = AppDeepLinkRouter()
+        let router = AppDeepLinkRouter(opensListLinks: true)
         router.handle(listURL)
 
         router.onboardingPhase = .running
@@ -170,7 +170,7 @@ struct AppDeepLinkRouterTests {
     }
 
     @Test func latestListLinkWinsWhileHeld() throws {
-        let router = AppDeepLinkRouter()
+        let router = AppDeepLinkRouter(opensListLinks: true)
         router.onboardingPhase = .running
 
         router.handle(listURL)
@@ -181,7 +181,7 @@ struct AppDeepLinkRouterTests {
     }
 
     @Test func listLinkAfterOnboardingShowsAtOnce() {
-        let router = AppDeepLinkRouter()
+        let router = AppDeepLinkRouter(opensListLinks: true)
         router.onboardingPhase = .running
         router.onboardingPhase = .idle
 
@@ -192,7 +192,7 @@ struct AppDeepLinkRouterTests {
     }
 
     @Test func questionLinkIsNotHeldDuringOnboarding() {
-        let router = AppDeepLinkRouter()
+        let router = AppDeepLinkRouter(opensListLinks: true)
         router.onboardingPhase = .running
 
         router.handle(questionURL)
@@ -201,7 +201,7 @@ struct AppDeepLinkRouterTests {
     }
 
     @Test func openListSheetStaysWhileOnboardingStateOnlyLoads() {
-        let router = AppDeepLinkRouter()
+        let router = AppDeepLinkRouter(opensListLinks: true)
         router.handle(listURL)
 
         router.onboardingPhase = .loading
@@ -215,7 +215,7 @@ struct AppDeepLinkRouterTests {
     }
 
     @Test func openListSheetIsHeldOnceLoadingTurnsIntoOnboarding() {
-        let router = AppDeepLinkRouter()
+        let router = AppDeepLinkRouter(opensListLinks: true)
         router.handle(listURL)
         router.onboardingPhase = .loading
 
@@ -226,7 +226,7 @@ struct AppDeepLinkRouterTests {
     }
 
     @Test func listLinkWhileLoadingIsHeldThenOpens() {
-        let router = AppDeepLinkRouter()
+        let router = AppDeepLinkRouter(opensListLinks: true)
         router.onboardingPhase = .loading
 
         router.handle(listURL)
@@ -239,7 +239,7 @@ struct AppDeepLinkRouterTests {
     }
 
     @Test func listParkedBehindOpenQuestionIsHeldWhenTheQuestionCloses() {
-        let router = AppDeepLinkRouter()
+        let router = AppDeepLinkRouter(opensListLinks: true)
         router.onboardingPhase = .running
         router.handle(questionURL)
         router.handle(listURL)
@@ -255,7 +255,7 @@ struct AppDeepLinkRouterTests {
     }
 
     @Test func onboardingEndingWhileAQuestionIsOpenParksTheListUntilItCloses() {
-        let router = AppDeepLinkRouter()
+        let router = AppDeepLinkRouter(opensListLinks: true)
         router.onboardingPhase = .running
         router.handle(listURL)
         router.handle(questionURL)
@@ -271,7 +271,7 @@ struct AppDeepLinkRouterTests {
     }
 
     @Test func newerLinkWinsOverTheHeldList() throws {
-        let router = AppDeepLinkRouter()
+        let router = AppDeepLinkRouter(opensListLinks: true)
         router.onboardingPhase = .running
         router.handle(listURL)
         router.handle(questionURL)
@@ -284,7 +284,7 @@ struct AppDeepLinkRouterTests {
     }
 
     @Test func closingAQuestionDuringOnboardingKeepsTheHold() {
-        let router = AppDeepLinkRouter()
+        let router = AppDeepLinkRouter(opensListLinks: true)
         router.onboardingPhase = .running
 
         router.handle(questionURL)
@@ -296,7 +296,7 @@ struct AppDeepLinkRouterTests {
     }
 
     @Test func endingOnboardingWithNothingHeldPresentsNothing() {
-        let router = AppDeepLinkRouter()
+        let router = AppDeepLinkRouter(opensListLinks: true)
         router.onboardingPhase = .running
 
         router.onboardingPhase = .idle
@@ -307,7 +307,7 @@ struct AppDeepLinkRouterTests {
     // MARK: - Consent prompt hand-off (#279)
 
     @Test func heldListLinkStaysHeldWhileTheConsentPromptSettles() {
-        let router = AppDeepLinkRouter()
+        let router = AppDeepLinkRouter(opensListLinks: true)
         router.onboardingPhase = .running
         router.handle(listURL)
 
@@ -324,7 +324,7 @@ struct AppDeepLinkRouterTests {
     }
 
     @Test func listLinkArrivingWhileTheConsentPromptSettlesIsHeldThenOpens() {
-        let router = AppDeepLinkRouter()
+        let router = AppDeepLinkRouter(opensListLinks: true)
         router.onboardingPhase = .settling
 
         router.handle(listURL)
@@ -339,7 +339,7 @@ struct AppDeepLinkRouterTests {
 
     @Test func openListSheetStaysWhileTheConsentPromptSettles() {
         // A guest links an account with the list sheet open: not onboarding, so the sheet stays.
-        let router = AppDeepLinkRouter()
+        let router = AppDeepLinkRouter(opensListLinks: true)
         router.handle(listURL)
         router.onboardingPhase = .loading
 
@@ -354,7 +354,7 @@ struct AppDeepLinkRouterTests {
     }
 
     @Test func questionLinkIsNotHeldWhileTheConsentPromptSettles() {
-        let router = AppDeepLinkRouter()
+        let router = AppDeepLinkRouter(opensListLinks: true)
         router.onboardingPhase = .settling
 
         router.handle(questionURL)
@@ -364,7 +364,7 @@ struct AppDeepLinkRouterTests {
 
     @Test func releasingTheHeldListIsNotConsumedWhileAnotherLinkIsOpen() {
         // The release must not lose the link when something else is on screen at that moment.
-        let router = AppDeepLinkRouter()
+        let router = AppDeepLinkRouter(opensListLinks: true)
         router.onboardingPhase = .settling
         router.handle(listURL)
         router.handle(questionURL)
@@ -382,7 +382,7 @@ struct AppDeepLinkRouterTests {
     @Test func releasedListLinkStaysOnTheRouterUntilTheSheetClearsIt() {
         // Releasing hands the link to the presenter; only the presenter's `clear` (after the sheet
         // really showed) removes it, so a refused presentation can retry.
-        let router = AppDeepLinkRouter()
+        let router = AppDeepLinkRouter(opensListLinks: true)
         router.onboardingPhase = .settling
         router.handle(listURL)
         router.onboardingPhase = .idle
@@ -434,7 +434,7 @@ struct AppDeepLinkRouterTests {
     @Test func heldListOpensOnlyAfterTheAnsweredPromptHasLeft() {
         // The view-level sequence of #279 after Skip: the consent prompt shows, the user answers,
         // UIKit dismisses it, and only then may the held invite present.
-        let router = AppDeepLinkRouter()
+        let router = AppDeepLinkRouter(opensListLinks: true)
         router.onboardingPhase = phase(onboarding: true, needsConsent: true, promptOnScreen: false)
         router.handle(listURL)
 
@@ -458,7 +458,7 @@ struct AppDeepLinkRouterTests {
 
     @Test(arguments: productionHosts)
     func aStagingBuildIgnoresProductionLinks(host: String) throws {
-        let router = AppDeepLinkRouter(environment: .staging)
+        let router = AppDeepLinkRouter(environment: .staging, opensListLinks: true)
 
         router.handle(try #require(URL(string: "https://\(host)/q/question-1")))
         router.handle(try #require(URL(string: "https://\(host)/share/lists/list-code")))
@@ -468,7 +468,7 @@ struct AppDeepLinkRouterTests {
     }
 
     @Test func aStagingBuildOpensStagingLinks() throws {
-        let router = AppDeepLinkRouter(environment: .staging)
+        let router = AppDeepLinkRouter(environment: .staging, opensListLinks: true)
 
         router.handle(try #require(URL(string: "https://\(AppWebHost.stagingHost)/share/lists/list-code")))
 
@@ -476,7 +476,7 @@ struct AppDeepLinkRouterTests {
     }
 
     @Test func aProductionBuildIgnoresStagingLinks() throws {
-        let router = AppDeepLinkRouter(environment: .production)
+        let router = AppDeepLinkRouter(environment: .production, opensListLinks: true)
 
         router.handle(try #require(URL(string: "https://\(AppWebHost.stagingHost)/q/question-1")))
 

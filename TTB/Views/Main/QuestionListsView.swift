@@ -37,7 +37,7 @@ struct QuestionListsContentView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if canManageLists {
+            if canManageLists && ListSharing.isEnabled {
                 Picker("Question list scope", selection: $selectedScope) {
                     ForEach(ListScope.allCases) { scope in
                         Text(scope.title).tag(scope)
@@ -291,14 +291,16 @@ struct QuestionListDetailView: View {
             .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button {
-                        guard let list else { return }
-                        presentSheet(.share(listID: list.id))
-                    } label: {
-                        Label("Share List", systemImage: "square.and.arrow.up")
+                    if ListSharing.isEnabled {
+                        Button {
+                            guard let list else { return }
+                            presentSheet(.share(listID: list.id))
+                        } label: {
+                            Label("Share List", systemImage: "square.and.arrow.up")
+                        }
+                        .accessibilityIdentifier("question-list-detail-share-button")
+                        .disabled(list == nil || questions.isEmpty)
                     }
-                    .accessibilityIdentifier("question-list-detail-share-button")
-                    .disabled(list == nil || questions.isEmpty)
 
                     Button {
                         guard let list else { return }

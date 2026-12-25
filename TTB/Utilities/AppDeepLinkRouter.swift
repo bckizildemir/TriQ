@@ -29,9 +29,11 @@ struct AcceptedQuestionListShareNavigationRequest: Identifiable, Equatable {
 final class AppDeepLinkRouter: ObservableObject {
     /// Which web hosts this router opens links from (`AppWebHost.acceptedHosts(for:)`).
     let environment: FirebaseEnvironment
+    private let opensListLinks: Bool
 
-    init(environment: FirebaseEnvironment = .current) {
+    init(environment: FirebaseEnvironment = .current, opensListLinks: Bool = ListSharing.isEnabled) {
         self.environment = environment
+        self.opensListLinks = opensListLinks
     }
 
     /// The link on screen. Presentation binds to these two; only one is ever set at a time.
@@ -130,6 +132,7 @@ final class AppDeepLinkRouter: ObservableObject {
     /// down under the user (its draft guard needs a normal close). It shows when that one closes.
     func handle(_ url: URL) {
         if let shareCode = Self.questionListShareCode(from: url, environment: environment) {
+            guard opensListLinks else { return }
             present(.questionList(SharedQuestionListDeepLink(shareCode: shareCode)))
             return
         }

@@ -65,6 +65,15 @@ enum UITestLaunchOptions {
     }
 
     static var isQuestionListDetailShareHarnessEnabled: Bool { Harness.questionListDetailShare.isEnabled }
+
+    static var isListSharingHarnessEnabled: Bool {
+        isSharedQuestionListHarnessEnabled
+            || isSharedQuestionListMainTabHarnessEnabled
+            || isQuestionListDetailShareHarnessEnabled
+            || isHomeProfileQuestionListHarnessEnabled
+            || isProfileHarnessEnabled
+    }
+
     static var isProfileHarnessEnabled: Bool { Harness.profile.isEnabled }
     static var isProfileAnonymousHarnessEnabled: Bool { Harness.profileAnonymous.isEnabled }
 
