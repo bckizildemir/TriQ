@@ -1,7 +1,8 @@
 # Provisioning Cloud Firestore
 
 > [!IMPORTANT]
-> **This repository is already provisioned.** The project is `ttbp-9d652`. The
+> **This repository is already provisioned**, on both projects: staging
+> `triq-staging-20261217` and production `ttbp-9d652`. In each, the
 > database is `(default)`, Standard edition, location `eur3`. The files
 > `firebase.json`, `firestore.rules`, and `firestore.indexes.json` exist at the
 > repository root.
@@ -86,10 +87,10 @@ start:
 
 > [!IMPORTANT]
 > In this repository the database, the rules, and the indexes already exist. The
-> database is `(default)`, Standard edition, location `eur3`, in the project
-> `ttbp-9d652`. There is nothing to provision.
+> database is `(default)`, Standard edition, location `eur3`, in both projects
+> (staging and production). There is nothing to provision.
 >
-> A deploy overwrites the LIVE configuration of a production project. NEVER
+> A deploy overwrites the LIVE configuration of the project it names. NEVER
 > deploy the database, the rules, or the indexes unless the user explicitly asks
 > for the deploy in the same turn. Edit `firestore.rules` and
 > `firestore.indexes.json` in the repository, then let the user deploy.
