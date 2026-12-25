@@ -25,16 +25,15 @@ Pick the `TTB` scheme and an iOS simulator, then run.
 
 ### Use your own Firebase project
 
-`TTB/GoogleService-Info.plist` points at the maintainer's Firebase project. Its API key is a client identifier restricted to this app's bundle ID, not a secret. For a fork, create your own Firebase project, replace the plist, and deploy the rules and functions:
+`TTB/GoogleService-Info-Production.plist` points at the maintainer's Firebase project, and Debug builds use `TTB/GoogleService-Info-Staging.plist` (see `docs/adr/0014`). Its API key is a client identifier restricted to this app's bundle ID, not a secret. For a fork, create your own Firebase project, replace the plist, and deploy the rules and functions:
 
 ```bash
-firebase use --add
-firebase deploy --only firestore:rules,firestore:indexes,storage
-firebase functions:secrets:set GROQ_API_KEY
-firebase deploy --only functions
+firebase deploy --only firestore:rules,firestore:indexes,storage --project <your-project-id>
+firebase functions:secrets:set GROQ_API_KEY --project <your-project-id>
+firebase deploy --only functions --project <your-project-id>
 ```
 
-Seed prompts with `cd Scripts/seed_questions && npm install && npm run seed` (needs a service account key, which must never be committed).
+Seed prompts with `cd Scripts/seed_questions && npm install && npm run seed` (needs a service account key for your own project, saved as `serviceAccountKey.json`; never commit it. In this repository seed staging instead: see `AGENTS.md`).
 
 ## Tests
 

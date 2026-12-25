@@ -54,14 +54,17 @@ allow rule matches that path, and a worktree session refuses a command name held
   live-data classes and previous evidence. Those labels are historical, not permission to use
   production. Exercise write journeys only with disposable staging accounts/data. Record what
   changed as `staging=…` in `run.txt`. Do not include test credentials.
-- Do not open production URLs, query production logs or Storage, or test paid/external calls.
+- Do not open production URLs or query production logs or Storage. Real AI calls on staging are approved
+  below. Other paid/external features still need their isolated staging setup.
   Use `vt openurl` for the in-app `ttbp://` question/list route on the checked staging app.
   Mark hosted links, push, or external-provider behavior **BLOCKED** if their isolated staging
   setup cannot be established. A staging result is not evidence that production works.
 
-Opening a card can call `suggestQuickAnswers`. Before opening it or driving any provider feature,
-confirm the staging environment has the approved fake AI provider configured; if this cannot be
-verified, mark the journey blocked rather than falling back or calling an external provider.
+**AI (owner decision, 2026-12-22).** Staging uses the real configured AI provider and model, spending
+the production provider quota. Tap each AI feature once per run. A card opened by a journey may call
+`suggestQuickAnswers` by itself, as it does for a user; do not open extra cards for nothing. Before opening a
+card or driving AI, confirm the staging environment has the approved real provider configured.
+Record the call in `run.txt`; if the setup cannot be verified, mark the journey blocked.
 
 ### A run's own account (a permanent account)
 
