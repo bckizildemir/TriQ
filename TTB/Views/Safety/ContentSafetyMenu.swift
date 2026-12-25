@@ -106,7 +106,7 @@ struct ContentSafetyMenu: View {
                 )
                 onBlocked()
                 if let authorID = question.createdBy {
-                    await favoriteStore.removeFavorites(writtenBy: authorID)
+                    await favoriteStore.removeFavorites(writtenBy: authorID, for: authModel.currentUserId ?? "")
                 }
             } catch {
                 toastCenter.showError((error as? ContentSafetyError ?? .failed).message)

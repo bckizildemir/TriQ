@@ -38,6 +38,10 @@ protocol FavoriteServicing: Sendable {
     /// response payload that omits the new value.
     func toggle(questionId: String, userId: String, currentState: Bool?) async throws -> Bool
 
+    /// Takes the star of `userId` off one question. A question without the star stays without it, and
+    /// the server refuses the call when another account is signed in by then.
+    func remove(questionId: String, userId: String) async throws
+
     /// Adds the signed-in user to each question's favorites, idempotently. Returns the ids the
     /// server could not add — their question was missing or is no longer approved — so the
     /// caller can retain exactly those instead of losing them.

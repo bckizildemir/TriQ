@@ -165,4 +165,14 @@ extension FavoriteService: FavoriteServicing {
             currentFavoriteState: currentState
         )
     }
+
+    /// The same callable as the toggle, told which state and which account it is for.
+    func remove(questionId: String, userId: String) async throws {
+        guard !userId.isEmpty else { throw FavoriteError.invalidUserId }
+        _ = try await Functions.europeWest1.httpsCallable("toggleQuestionFavorite").call([
+            "questionId": questionId,
+            "userId": userId,
+            "isFavorite": false
+        ] as [String: any Sendable])
+    }
 }

@@ -38,6 +38,11 @@ final class UITestFavoriteService: FavoriteServicing {
         return isFavorite
     }
 
+    func remove(questionId: String, userId: String) async throws {
+        favoritesByID.removeValue(forKey: questionId)
+        publish()
+    }
+
     func addFavorites(questionIds: [String]) async throws -> Set<String> {
         for questionId in questionIds where favoritesByID[questionId] == nil {
             favoritesByID[questionId] = Question(id: questionId, text: "", category: "")
