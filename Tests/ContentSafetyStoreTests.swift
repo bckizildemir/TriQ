@@ -141,7 +141,7 @@ struct ContentSafetyStoreTests {
 
         #expect(store.blockedPeople.isEmpty)
         #expect(service.handles[0].isCancelled)
-        #expect(!service.handles[1].isCancelled)
+        #expect(service.handles[1].isCancelled == false)
     }
 
     @Test(arguments: [nil, ""])
