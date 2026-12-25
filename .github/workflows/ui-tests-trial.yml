@@ -1,0 +1,87 @@
+# One measurement, not for main: how many of the TTBUITests pass on GitHub's Macs, and how long they take (#68).
+name: UI tests trial
+
+on:
+  push:
+    branches: [trial/ui-tests]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ui-tests-trial
+  cancel-in-progress: true
+
+jobs:
+  ui:
+    name: UI tests (shard ${{ matrix.shard }} of 2)
+    runs-on: macos-26
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+        with:
+          xcode-version: '26.6'
+
+      - name: Create Secrets.xcconfig from the template
+        run: cp TTB/Secrets.xcconfig.template TTB/Secrets.xcconfig
+
+      - name: Cache Swift packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/Library/Caches/ci-spm
+          key: spm-${{ hashFiles('TTB.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+
+      - name: Pick and boot a simulator
+        run: |
+          UDID=$(Scripts/ci-pick-simulator.sh)
+          echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b | tail -n 1
+
+      - name: Build app and test targets
+        run: |
+          xcodebuild build-for-testing \
+            -project TTB.xcodeproj -scheme TTB \
+            -destination "id=$SIM_UDID" \
+            -clonedSourcePackagesDirPath ~/Library/Caches/ci-spm \
+            -skipPackagePluginValidation -skipMacroValidation \
+            CODE_SIGNING_ALLOWED=NO \
+            > build.log 2>&1 || { grep -E 'error:' build.log | head -50; exit 1; }
+
+      # A test that fails and then passes is flaky, a test that fails twice is broken: both show in the list below.
+      - name: Run the UI tests of this shard
+        run: |
+          only=$(ls TTBUITests/*UITests.swift | xargs -n1 basename | sed 's/\.swift$//' | LC_ALL=C sort \
+            | awk -v s=${{ matrix.shard }} '(NR - 1) % 2 == s - 1 { print "-only-testing:TTBUITests/" $0 }')
+          echo "$only"
+          set +e
+          xcodebuild test-without-building \
+            -project TTB.xcodeproj -scheme TTB $only \
+            -destination "id=$SIM_UDID" \
+            -parallel-testing-enabled NO \
+            -retry-tests-on-failure -test-iterations 2 \
+            -resultBundlePath UITests.xcresult \
+            -clonedSourcePackagesDirPath ~/Library/Caches/ci-spm \
+            -skipPackagePluginValidation -skipMacroValidation \
+            CODE_SIGNING_ALLOWED=NO > test.log 2>&1
+          code=$?
+          grep -E "^Test Case .*(passed|failed)|Executed [0-9]+ test|error: -\[" test.log | cut -c1-260
+          exit $code
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-tests-${{ matrix.shard }}
+          path: |
+            UITests.xcresult
+            build.log
+            test.log
+          if-no-files-found: ignore
