@@ -482,4 +482,33 @@ struct AppDeepLinkRouterTests {
 
         #expect(router.sharedQuestion == nil)
     }
+
+    // MARK: - List sharing is off in the app
+
+    @Test(arguments: ["share/lists/list-code", "l/list-code"])
+    func listLinkOpensNothingInTheApp(path: String) throws {
+        let router = AppDeepLinkRouter()
+
+        router.handle(try #require(URL(string: "https://\(AppWebHost.current)/\(path)")))
+
+        #expect(router.sharedQuestionList == nil)
+    }
+
+    @Test func listLinkDuringOnboardingIsNotKeptForLaterInTheApp() {
+        let router = AppDeepLinkRouter()
+        router.onboardingPhase = .running
+
+        router.handle(listURL)
+
+        #expect(router.heldQuestionList == nil)
+    }
+
+    @Test func listLinkDoesNotHoldBackTheNextQuestionLinkInTheApp() {
+        let router = AppDeepLinkRouter()
+
+        router.handle(listURL)
+        router.handle(questionURL)
+
+        #expect(router.sharedQuestion?.questionId == "question-1")
+    }
 }
