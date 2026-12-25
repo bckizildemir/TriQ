@@ -18,7 +18,7 @@ struct QuestionListShareActionURLTests {
     @Test func ownerCanCopyOrShareActiveLinkAtRecipientCap() throws {
         let share = try makeShare(status: "active", linkEnabled: true, acceptedRecipientCount: 25)
 
-        #expect(share.shareURL?.absoluteString == "https://triq.web.app/share/lists/fixture%20code")
+        #expect(share.shareURL?.absoluteString == "https://\(AppWebHost.current)/share/lists/fixture%20code")
         #expect(share.acceptsNewRecipients == false)
     }
 
