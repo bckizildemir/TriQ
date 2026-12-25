@@ -1,9 +1,12 @@
 # Guest onboarding
 
+**List sharing is off** (`TTB/App/ListSharing.swift`), so the intro has no sharing page: welcome, example, value,
+analytics, permissions, 20 percent each. This overrides the step list below.
+
 A first launch on a fresh device shows the sign-in screen. "Continue as Guest" signs in
-anonymously, then a five-step intro runs: welcome, example, value, analytics, permissions
-(the sharing page is hidden while `TTB/App/ListSharing.swift` is off). The last step needs the legal
-toggle, and "See Today's Questions" lands on Home. Every other feature starts here. Proved end to end on 2026-10-15 (run `2026-10-15-005622-39fa`, iPhone 12, iOS 26.5, English)
+anonymously, then a five-step intro runs: welcome, example, value, sharing, permissions. The last
+step needs the legal toggle, and "See Today's Questions" lands on Home. Every other feature starts
+here. Proved end to end on 2026-10-15 (run `2026-10-15-005622-39fa`, iPhone 12, iOS 26.5, English)
 and on 2026-10-21 (run `2026-10-21-140704-1396`, iOS 27.0, English, Back included). Re-driven
 2026-11-12 (run `2026-11-12-180550-18bb`, iOS 27.0, English), sign-in form and legal links included.
 
