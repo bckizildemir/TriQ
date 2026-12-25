@@ -571,6 +571,10 @@ extension QuestionModel: AnswerCaching {
         }
         setPendingImages(held, for: questionId)
     }
+
+    func pendingImage(slotIndex: Int, for questionId: String) -> UIImage? {
+        pendingAnswerImages[questionId]?[slotIndex]
+    }
 }
 
 /// Turns a typed save failure into the message the app already shows.

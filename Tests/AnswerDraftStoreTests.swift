@@ -218,7 +218,7 @@ final class AnswerDraftStoreTests: XCTestCase {
         XCTAssertTrue(host.reported.isEmpty)
     }
 
-    func testNewerSaveSkipsTheImageURLWrite() async throws {
+    func testNewerTextOnlySaveKeepsTheUploadedPhoto() async throws {
         let persister = FakeAnswerPersister()
         let host = FakeAnswerHost()
         let subject = store(persister: persister)
@@ -241,9 +241,10 @@ final class AnswerDraftStoreTests: XCTestCase {
 
         await subject.finish(plan, in: host)
 
-        let saveCount = await persister.saveCount
-        XCTAssertEqual(saveCount, 1, "the stale image URLs must not be written")
+        let saved = await persister.saved
+        XCTAssertEqual(saved.last?.urls, ["https://example.com/slot-0.jpg", nil, nil])
         XCTAssertEqual(host.stored[questionId]?.answers, ["Newer", "", ""])
+        XCTAssertEqual(host.normalized(questionId)?.urls[0], "https://example.com/slot-0.jpg")
     }
 
     func testPartialUploadFailureKeepsTheSuccessfulSlotAndReportsTheFailedOne() async throws {

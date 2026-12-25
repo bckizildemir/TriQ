@@ -74,6 +74,9 @@ protocol AnswerCaching: AnyObject {
 
     /// Forgets one slot's held image: the storage copy is showing, or the upload failed.
     func releasePendingImage(slotIndex: Int, for questionId: String)
+
+    /// The image the device still holds for one slot while its upload runs, if any.
+    func pendingImage(slotIndex: Int, for questionId: String) -> UIImage?
 }
 
 /// Makes the image cache agree with what an upload just stored.

@@ -158,6 +158,10 @@ final class FakeAnswerHost: AnswerCaching, AnswerSaveErrorReporting {
         pendingImages[questionId]?[slotIndex] = nil
     }
 
+    func pendingImage(slotIndex: Int, for questionId: String) -> UIImage? {
+        pendingImages[questionId]?[slotIndex]
+    }
+
     /// The slots holding an optimistic image for a question.
     func pendingSlots(_ questionId: String) -> Set<Int> {
         Set(pendingImages[questionId]?.keys.map { $0 } ?? [])
