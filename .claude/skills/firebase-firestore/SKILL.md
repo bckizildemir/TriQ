@@ -34,7 +34,7 @@ Obey these rules:
 To inspect the database, you can run this read-only command:
 
 ```bash
-npx -y firebase-tools@latest firestore:databases:get "(default)"
+npx -y firebase-tools@latest firestore:databases:get "(default)" --project staging
 ```
 
 --------------------------------------------------------------------------------

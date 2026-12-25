@@ -18,11 +18,11 @@ cp TTB/Secrets.xcconfig.template TTB/Secrets.xcconfig
 AI_PROVIDER = groq
 AI_MODEL =
 ```
-3. Store provider keys in Firebase Functions secrets:
+3. Store provider keys in Firebase Functions secrets (staging here; `--project prod` needs the owner's explicit yes):
 ```bash
-firebase functions:secrets:set GROQ_API_KEY
-firebase functions:secrets:set OPENROUTER_API_KEY
-firebase deploy --only functions
+firebase functions:secrets:set GROQ_API_KEY --project staging
+firebase functions:secrets:set OPENROUTER_API_KEY --project staging
+firebase deploy --only functions:<name>,functions:<name> --project staging
 ```
 
 ## Provider Selection

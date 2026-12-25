@@ -94,7 +94,7 @@ struct Question: Identifiable {
     }
 
     var shareURL: URL {
-        URL(string: "https://triq.web.app/q/\(id)")!
+        AppWebHost.url(path: "/q/\(id)")!
     }
 
     func resolvedText(preferredLanguageCodes: [String]) -> String {

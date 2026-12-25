@@ -6,7 +6,7 @@ SCHEME="TTB"
 CONFIGURATION="Debug"
 DEVICE_NAME="iPhone 12 slim test (TriQ)"
 RUNTIME_MAJOR="27"
-PRODUCT_BUNDLE_IDENTIFIER="app.berke.can.kizildemir.ttb"
+PRODUCT_BUNDLE_IDENTIFIER="app.berke.can.kizildemir.ttb.staging" # Debug = staging (docs/adr/0014)
 DERIVED_DATA_PATH="${TMPDIR:-/tmp}/ttb-codex-derived-data"
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
