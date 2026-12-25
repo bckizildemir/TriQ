@@ -41,6 +41,39 @@ final class FavoriteStoreTests: XCTestCase {
         XCTAssertTrue(store.favorites.isEmpty)
     }
 
+    // MARK: - Blocking a person
+
+    func testBlockingAPersonFreesTheirPlacesInAGuestsFavorites() async {
+        let theirs = Question(id: "theirs", text: "?", category: "Daily", source: .userCreated, createdBy: "author")
+        let other = Question(id: "other", text: "?", category: "Daily", source: .userCreated, createdBy: "friend")
+        // The app's own question, added by the same person as an admin, is not theirs.
+        let seeded = Question(id: "seeded", text: "?", category: "Daily", source: .seeded, createdBy: "author")
+        let (store, _, guests) = makeStore(corpus: [theirs, other, seeded])
+        await store.setIdentity(.guest(userId: "guest-1"))
+        for question in [theirs, other, seeded] {
+            await store.toggle(question)
+        }
+
+        await store.removeFavorites(writtenBy: "author")
+
+        XCTAssertEqual(guests.guestFavorites, ["other", "seeded"])
+        XCTAssertEqual(store.favorites.map(\.id), ["other", "seeded"])
+    }
+
+    func testBlockingAPersonTakesTheirQuestionsOffAnAccountsFavorites() async {
+        let theirs = Question(id: "theirs", text: "?", category: "Daily", source: .userCreated, createdBy: "author")
+        let other = Question(id: "other", text: "?", category: "Daily", source: .userCreated, createdBy: "friend")
+        let (store, service, _) = makeStore()
+        await store.setIdentity(.account(userId: "user-1"))
+        service.emit([theirs, other])
+
+        await store.removeFavorites(writtenBy: "author")
+
+        XCTAssertEqual(service.toggleCalls.map(\.questionId), ["theirs"])
+        XCTAssertEqual(service.toggleCalls.first?.currentState, true)
+        XCTAssertEqual(store.favorites.map(\.id), ["other"])
+    }
+
     // MARK: - Optimism, reconciliation, rollback
 
     func testToggleAddsOptimisticallyAndPublishesTheQuestion() async {

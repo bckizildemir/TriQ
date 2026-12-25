@@ -8734,13 +8734,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You will no longer see their questions. They are not told."
+            "value" : "You will no longer see their questions, and they leave your favorites. They are not told."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sorularını artık görmezsin. Kendisine haber verilmez."
+            "value" : "Sorularını artık görmezsin, favorilerinden de çıkarlar. Kendisine haber verilmez."
           }
         }
       }

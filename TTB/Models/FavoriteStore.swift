@@ -286,6 +286,15 @@ final class FavoriteStore: ObservableObject {
         }
     }
 
+    /// Takes the star off every question this person wrote, after the user blocked them. Those
+    /// questions are hidden, so a guest could not free the place by hand. An unblock does not bring
+    /// the stars back.
+    func removeFavorites(writtenBy authorID: String) async {
+        for question in favorites where question.isUserCreated && question.createdBy == authorID {
+            await toggle(question)
+        }
+    }
+
     /// Moves guest favorites onto an account.
     ///
     /// Safe to call repeatedly: the write is idempotent and an id is cleared from the device only

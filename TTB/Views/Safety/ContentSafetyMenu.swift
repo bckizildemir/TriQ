@@ -10,6 +10,7 @@ struct ContentSafetyMenu: View {
     var onBlocked: () -> Void = {}
 
     @EnvironmentObject private var authModel: AuthModel
+    @EnvironmentObject private var favoriteStore: FavoriteStore
     @Environment(ContentSafetyStore.self) private var contentSafety: ContentSafetyStore?
     @Environment(\.toastCenter) private var toastCenter
     @State private var reportRequest: ReportRequest?
@@ -104,6 +105,9 @@ struct ContentSafetyMenu: View {
                     accessibilityIdentifier: "person-blocked-toast"
                 )
                 onBlocked()
+                if let authorID = question.createdBy {
+                    await favoriteStore.removeFavorites(writtenBy: authorID)
+                }
             } catch {
                 toastCenter.showError((error as? ContentSafetyError ?? .failed).message)
             }
