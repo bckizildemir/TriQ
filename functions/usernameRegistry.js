@@ -87,12 +87,25 @@ function validateClaimableUsername(displayUsername) {
   }
 }
 
+// Runs inside the transaction that writes, so an e-mail change cannot land between check and write.
+function assertTokenEmailIsCurrent({ emailIsFromToken, email, userData }) {
+  const stored = normalizeEmail(userData.email);
+  if (emailIsFromToken && stored && stored !== normalizeEmail(email)) {
+    throw new HttpsError("unavailable", "Could not verify this account. Try again.");
+  }
+}
+
+function normalizeEmail(email) {
+  return typeof email === "string" ? email.trim().toLowerCase() : "";
+}
+
 async function claimUsername({
   db,
   user,
   username,
   email,
   isAnonymous,
+  emailIsFromToken = false,
   createServerTimestamp,
   isReclaimableHolder,
 }) {
@@ -155,6 +168,7 @@ async function claimUsername({
     }
 
     const userData = userSnapshot.data() || {};
+    assertTokenEmailIsCurrent({ emailIsFromToken, email, userData });
     const previousNormalizedUsername =
       normalizeUsername(userData.usernameNormalized) || normalizeUsername(userData.username);
 
@@ -267,6 +281,7 @@ async function releaseUsername({
   restoreUsername,
   restoreEmail,
   restoreIsAnonymous,
+  emailIsFromToken = false,
   createServerTimestamp,
 }) {
   if (!user?.uid) {
@@ -297,6 +312,8 @@ async function releaseUsername({
     const usernameSnapshot = await transaction.get(usernameRef);
     const restoreSnapshot = restoreRef ? await transaction.get(restoreRef) : null;
     const userSnapshot = await transaction.get(userRef);
+    const userData = userSnapshot.data() || {};
+    assertTokenEmailIsCurrent({ emailIsFromToken, email: restoreEmail, userData });
     const usernameData = usernameSnapshot.data() || {};
     if (usernameSnapshot.exists && usernameData.uid === user.uid) {
       transaction.delete(usernameRef);
@@ -326,7 +343,6 @@ async function releaseUsername({
 
     // No restore name applied: the profile must not keep showing a name the registry no longer holds
     // for it (the client's profile read can fail, or the restore name can be taken).
-    const userData = userSnapshot.data() || {};
     if (restorePatch.username === undefined && profileShows(userData, normalizedUsername)) {
       const wasAnonymous = typeof restoreIsAnonymous === "boolean"
         ? restoreIsAnonymous

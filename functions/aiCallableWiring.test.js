@@ -108,8 +108,8 @@ test("username sign-in reads the current Auth email and claimUsername prefers th
   for (const name of ["claimUsername", "releaseUsername"]) {
     assert.match(
       source,
-      new RegExp(`exports\\.${name} = onCall\\([^;]*usernameIdentityFromAuth\\(\\{[^;]*getAuthUser: \\(uid\\) => admin\\.auth\\(\\)\\.getUser\\(uid\\), getStoredEmail,`),
-      `${name} must take the e-mail from Auth and check the stored one`
+      new RegExp(`exports\\.${name} = onCall\\([^;]*usernameIdentityFromAuth\\(\\{[^;]*getAuthUser: \\(uid\\) => admin\\.auth\\(\\)\\.getUser\\(uid\\), \\}\\);[^;]*emailIsFromToken: identity\\.emailIsFromToken,`),
+      `${name} must take the e-mail from Auth and pass on when only the token named it`
     );
   }
 });

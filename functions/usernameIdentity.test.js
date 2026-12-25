@@ -43,25 +43,46 @@ test("a new account keeps its sign-up when Auth cannot be read, because its sign
       uid: "member",
       token: { email: "new@example.test", firebase: { sign_in_provider: "password" } },
       getAuthUser,
-      getStoredEmail: async () => "",
-    }), { email: "new@example.test", isAnonymous: false });
+    }), { email: "new@example.test", isAnonymous: false, emailIsFromToken: true });
   }
 });
 
 test("an old token cannot put the former e-mail back while Auth cannot be read", async () => {
-  const claimDuringOutage = (getStoredEmail) => usernameIdentityFromAuth({
+  const identity = await usernameIdentityFromAuth({
     uid: "member",
     token: { email: "old@example.test", firebase: { sign_in_provider: "password" } },
     getAuthUser: outage,
-    getStoredEmail,
+  });
+  const profile = (email) => createFakeDb({
+    users: { member: { username: "Ada", usernameNormalized: "ada", email, isAnonymous: false } },
+    usernames: { ada: { uid: "member", username: "Ada", usernameNormalized: "ada", email } },
+  });
+  const claim = (db) => claimUsername({
+    db, user: { uid: "member" }, username: "Bob", ...identity, createServerTimestamp: () => "now",
+  });
+  const release = (db) => releaseUsername({
+    db,
+    user: { uid: "member" },
+    username: "Bob",
+    restoreUsername: "Ada",
+    restoreEmail: identity.email,
+    restoreIsAnonymous: identity.isAnonymous,
+    emailIsFromToken: identity.emailIsFromToken,
+    createServerTimestamp: () => "now",
   });
 
-  await assert.rejects(claimDuringOutage(async () => "new@example.test"), { code: "unavailable" });
-  await assert.rejects(claimDuringOutage(async () => { throw new Error("db unavailable"); }), { code: "unavailable" });
-  assert.deepEqual(await claimDuringOutage(async () => "Old@example.test"), {
-    email: "old@example.test",
-    isAnonymous: false,
-  });
+  for (const write of [claim, release]) {
+    const changed = profile("new@example.test");
+    await assert.rejects(write(changed), { code: "unavailable" });
+    assert.equal(changed.getDocument("users", "member").email, "new@example.test");
+    assert.equal(changed.getDocument("usernames", "ada").email, "new@example.test");
+    assert.equal(changed.getDocument("usernames", "bob"), undefined);
+    for (const email of ["Old@example.test", ""]) {
+      const same = profile(email);
+      await write(same);
+      assert.equal(same.getDocument("users", "member").email, "old@example.test");
+    }
+  }
 });
 
 test("a guest token proves nothing while Auth cannot be read: the guest may have upgraded since", async () => {
