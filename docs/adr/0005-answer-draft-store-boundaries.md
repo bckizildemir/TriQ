@@ -44,6 +44,11 @@ longer, because an old listener snapshot can bring one back after the save has e
 queue and it publishes nothing. What a card shows is still `QuestionModel`'s cached answer, written
 through the same port.
 
+`AnswerSnapshotFilter` does live on `QuestionModel`, next to the cache and the listener that feeds it. The
+listener delivers all answers whenever one changes, so a delivery can hold an answer from before this
+device's last save. The store only tells its host which writes the server confirmed; the model decides which
+deliveries are old. All others are taken.
+
 The cache cannot do this job. Optimistic writes and listener snapshots both land in it, so it does not say
 what the server holds, and a write built on it is how a photo got lost.
 

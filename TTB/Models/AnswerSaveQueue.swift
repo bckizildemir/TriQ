@@ -68,25 +68,34 @@ final class AnswerSaveQueue {
     private var busy: Set<Resource> = []
     private var waiters: [CheckedContinuation<Void, Never>] = []
 
+    var waitingSteps: Int { waiters.count }
+
     var isIdle: Bool { optimistic.isEmpty }
 
     // MARK: - The saves
 
     /// Takes in a save the user just made and returns what to show for it.
-    func add(_ plan: AnswerSavePlan, cached: NormalizedAnswer?) -> NormalizedAnswer {
+    ///
+    /// `kept` is the draft that still waits to be tried again. An editor takes it out of the model, so
+    /// when it is still there, the user has not seen its photos and this save must not drop them.
+    func add(_ plan: AnswerSavePlan, cached: NormalizedAnswer?, kept: AnswerDraft?) -> NormalizedAnswer {
         if isIdle {
             base = plan.previous
             confirmed = nil
-            lost = [:]
             unwritten = [:]
             slotOwner = [:]
         }
 
         for slot in 0 ..< AnswerDraft.slotCount where plan.changesImage(at: slot) {
             slotOwner[slot] = plan.sequence
-            lost[slot] = nil
             let removed = plan.optimistic.urls[slot] == nil && !plan.uploads(to: slot)
             deadURLs[slot] = removed ? plan.baseline.urls[slot] : nil
+        }
+
+        lost = [:]
+        for slot in 0 ..< AnswerDraft.slotCount where !plan.changesImage(at: slot) {
+            guard let image = kept?[slot].image, image.isPending else { continue }
+            lost[slot] = image
         }
 
         // The editor may have opened before an earlier upload landed: it then shows an empty slot,

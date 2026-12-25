@@ -68,6 +68,13 @@ protocol AnswerCaching: AnyObject, Sendable {
     /// nothing there before.
     func restore(_ previous: UserAnswer?, for questionId: String)
 
+    /// The server confirmed that it holds `answer` now. What the listener still delivers from before
+    /// it is old and must not replace the cached answer.
+    func didStore(_ answer: NormalizedAnswer, for questionId: String)
+
+    /// A write failed, so the cached answer may differ from the server's.
+    func didFailToStore(for questionId: String)
+
     /// Replaces the images the device holds for a question's slots while their uploads run, so the
     /// Home card can show them at once. An empty dictionary clears them all.
     func setPendingImages(_ images: [Int: UIImage], for questionId: String)

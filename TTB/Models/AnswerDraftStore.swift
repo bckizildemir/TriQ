@@ -47,6 +47,14 @@ private enum AnswerSaveSkipped: Error {
     case sessionEnded
 }
 
+/// A write that ended in an error, with what that says about the server.
+private struct AnswerWriteFailure: Error {
+    let underlying: any Error
+
+    /// Whether the server can hold the answer all the same, because only its reply got lost.
+    let mayBeStored: Bool
+}
+
 /// Saves an answer draft: one entry point, one order, one place the choreography lives.
 ///
 /// Replaces ~250 lines of persistence orchestration that sat in `QuestionCardExpandedView` and three
@@ -181,7 +189,12 @@ final class AnswerDraftStore {
     /// the image an earlier save left there.
     func applyOptimistically(_ plan: AnswerSavePlan, in host: any AnswerDraftHost) {
         let queue = queue(for: plan)
-        host.cache(queue.add(plan, cached: cachedAnswer(for: plan, in: host)), for: plan.questionId)
+        let answer = queue.add(
+            plan,
+            cached: cachedAnswer(for: plan, in: host),
+            kept: host.unsavedDraft(for: plan.questionId)
+        )
+        host.cache(answer, for: plan.questionId)
         host.setPendingImages(plan.previews, for: plan.questionId)
         host.keepUnsavedDraft(nil, for: plan.questionId)
         keepLostImages(of: queue, for: plan.questionId, in: host)
@@ -204,8 +217,8 @@ final class AnswerDraftStore {
         defer { queue.end(plan) }
 
         guard let emptied = await storeAnswer(plan, queue, in: host) else { return }
-        let unreferenced = await storeImages(plan, queue, in: host)
-        await deleteImages(at: emptied.union(unreferenced), plan, queue, in: host)
+        let unreferenced = await storeImages(plan, queue, emptied: emptied, in: host)
+        await deleteImages(at: unreferenced, plan, queue, in: host)
     }
 
     // MARK: - Phases
@@ -232,32 +245,51 @@ final class AnswerDraftStore {
             // The cache and the error line are the next session's by now: touch neither.
             guard !hasEnded(plan, in: host) else { return nil }
 
+            host.didFailToStore(for: plan.questionId)
             if queue.isSuperseded(plan) {
-                leaveToNewerSave(plan, queue, after: error, in: host)
+                leaveToNewerSave(
+                    plan,
+                    queue,
+                    after: (error as? AnswerWriteFailure)?.underlying ?? error,
+                    in: host
+                )
             } else {
                 rollBack(plan, queue, unsaved: answer, in: host)
             }
             return nil
         }
 
+        let before = queue.confirmed ?? queue.base.map(NormalizedAnswer.init)
         let carriedSlots = queue.unwritten.keys
         let emptied = (0 ..< AnswerDraft.slotCount).filter { slot in
             answer.urls[slot] == nil && (plan.baseline.urls[slot] != nil || carriedSlots.contains(slot))
         }
         queue.confirmed = answer
         queue.unwritten = [:]
+        if !hasEnded(plan, in: host) {
+            host.didStore(answer, for: plan.questionId)
+            // A snapshot during the write put the answer from before it back on the card.
+            if cachedAnswer(for: plan, in: host) == before {
+                host.cache(queue.shown, for: plan.questionId)
+            }
+        }
         return Set(emptied)
     }
 
-    /// Uploads the picked images and stores their URLs. Returns the slots whose upload nothing refers to.
+    /// Uploads the picked images and stores their URLs. Returns the slots whose file nothing refers to:
+    /// those the first write `emptied`, and uploads whose URL was refused.
+    ///
+    /// When the reply to the URL write got lost, the server may refer to the files, so they stay. A
+    /// leftover file is the lesser harm.
     ///
     /// A slot that a newer save changed meanwhile is left alone: that save decides what it shows.
     private func storeImages(
         _ plan: AnswerSavePlan,
         _ queue: AnswerSaveQueue,
+        emptied: Set<Int>,
         in host: any AnswerDraftHost
     ) async -> Set<Int> {
-        guard !plan.uploads.isEmpty, !hasEnded(plan, in: host) else { return [] }
+        guard !plan.uploads.isEmpty, !hasEnded(plan, in: host) else { return emptied }
         let outcomes = await upload(plan, queue, in: host)
 
         await queue.take(.answer)
@@ -274,7 +306,10 @@ final class AnswerDraftStore {
             host.releasePendingImage(slotIndex: failure.slotIndex, for: plan.questionId)
             queue.lost[failure.slotIndex] = plan.draft[failure.slotIndex].image
         }
+        // Now and not after the write below: a save the user makes meanwhile keeps what the draft holds.
+        if !failures.isEmpty { keepLostImages(of: queue, for: plan.questionId, in: host) }
 
+        var unreferenced = emptied
         var takenBack: Set<Int> = []
         if !uploaded.isEmpty {
             showUploaded(uploaded, plan, queue, in: host)
@@ -288,16 +323,23 @@ final class AnswerDraftStore {
                 }
                 queue.confirmed = answer
                 guard !hasEnded(plan, in: host) else { return [] }
+                host.didStore(answer, for: plan.questionId)
                 settle(uploaded, plan, queue, in: host)
             } catch {
                 guard !hasEnded(plan, in: host) else { return [] }
-                takenBack = takeBack(uploaded, plan, queue, in: host)
+                host.didFailToStore(for: plan.questionId)
+                let mayBeStored = (error as? AnswerWriteFailure)?.mayBeStored ?? false
+                takenBack = takeBack(uploaded, plan, queue, mayBeStored: mayBeStored, in: host)
+                if mayBeStored {
+                    unreferenced.subtract(uploaded.map(\.slotIndex))
+                } else {
+                    unreferenced.formUnion(takenBack)
+                }
             }
         }
 
         // One error line is enough: `takeBack` has reported when it took an image back.
         if takenBack.isEmpty, let failure = failures.first {
-            keepLostImages(of: queue, for: plan.questionId, in: host)
             host.report(
                 .imageUploadFailed(
                     slotIndex: failure.slotIndex,
@@ -305,7 +347,7 @@ final class AnswerDraftStore {
                 )
             )
         }
-        return takenBack
+        return unreferenced
     }
 
     /// Sends `answer` to the backend, once more after a short wait if the first attempt failed in a
@@ -313,7 +355,8 @@ final class AnswerDraftStore {
     /// meanwhile; the caller rolls back only when this throws.
     ///
     /// No second attempt when the task is cancelled, or when a newer save made this write
-    /// unnecessary during the wait (`isStillNeeded`). The first error is thrown in both cases.
+    /// unnecessary during the wait (`isStillNeeded`). The first error is thrown in both cases. A
+    /// failed write throws ``AnswerWriteFailure``.
     ///
     /// A newer *save* is what stops the retry, not a changed cache. The user-answers listener also
     /// replaces the cache, with what the server holds, and the server does not hold this answer yet:
@@ -333,16 +376,28 @@ final class AnswerDraftStore {
         do {
             try await persister.save(answer, for: plan.questionId)
         } catch let firstError {
-            guard retryPolicy.isRetryable(firstError), !Task.isCancelled else { throw firstError }
+            let firstFailure = AnswerWriteFailure(
+                underlying: firstError,
+                mayBeStored: !retryPolicy.isRefusal(firstError)
+            )
+            guard retryPolicy.isRetryable(firstError), !Task.isCancelled else { throw firstFailure }
 
             do {
                 try await retryPolicy.wait()
             } catch {
-                throw firstError
+                throw firstFailure
             }
 
-            guard !Task.isCancelled, !hasEnded(plan, in: host), isStillNeeded() else { throw firstError }
-            try await persister.save(answer, for: plan.questionId)
+            guard !Task.isCancelled, !hasEnded(plan, in: host), isStillNeeded() else { throw firstFailure }
+            do {
+                try await persister.save(answer, for: plan.questionId)
+            } catch {
+                // A refused second attempt does not undo a first one whose reply got lost.
+                throw AnswerWriteFailure(
+                    underlying: error,
+                    mayBeStored: firstFailure.mayBeStored || !retryPolicy.isRefusal(error)
+                )
+            }
         }
     }
 
@@ -454,17 +509,19 @@ final class AnswerDraftStore {
     }
 
     /// The text is stored; only the URLs failed. Takes the images off the card and gives them back to
-    /// the editor. Returns their slots: nothing will reference those files, so they must not stay in
-    /// Storage.
+    /// the editor. Returns their slots.
+    ///
+    /// When the server `mayBeStored` them, the next snapshot says so and shows them again.
     private func takeBack(
         _ uploaded: [AnswerImageUploadOutcome],
         _ plan: AnswerSavePlan,
         _ queue: AnswerSaveQueue,
+        mayBeStored: Bool,
         in host: any AnswerDraftHost
     ) -> Set<Int> {
         let owned = Set(uploaded.map(\.slotIndex).filter { queue.owns($0, plan) })
         for case let .uploaded(slotIndex, url, _) in uploaded where owned.contains(slotIndex) {
-            queue.bury(url, in: slotIndex)
+            if !mayBeStored { queue.bury(url, in: slotIndex) }
             queue.lost[slotIndex] = plan.draft[slotIndex].image
             host.releasePendingImage(slotIndex: slotIndex, for: plan.questionId)
         }
@@ -546,6 +603,12 @@ final class AnswerDraftStore {
     }
 
     // MARK: - Checks
+
+    /// How many steps of all saves wait for their turn. For tests, which have to know that a save
+    /// reached the queue before they let the one ahead of it go on.
+    var waitingSteps: Int {
+        queues.values.reduce(0) { $0 + $1.waitingSteps }
+    }
 
     /// The queue of `plan`'s question, for the session the save belongs to.
     private func queue(for plan: AnswerSavePlan) -> AnswerSaveQueue {

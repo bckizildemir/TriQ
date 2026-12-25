@@ -264,6 +264,8 @@ struct AnswerDraftStoreReopenDuringUploadTests {
 
         // The first save's URL write waits for the held one, so release both before waiting for either.
         await uploadGate.release()
+        for _ in 0 ..< 100_000 where store.waitingSteps == 0 { await Task.yield() }
+        #expect(store.waitingSteps == 1, "the first save has its URL and waits for the held write")
         await persistGate.release()
         await firstFinish.value
         await secondFinish.value

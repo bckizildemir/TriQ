@@ -140,6 +140,7 @@ final class FakeAnswerHost: AnswerCaching, AnswerSaveErrorReporting {
     /// and a cache and held images that show nothing of the old user.
     func endSession() {
         answerSessionEpoch += 1
+        snapshotFilter = AnswerSnapshotFilter()
         stored = [:]
         pendingImages = [:]
         unsavedDrafts = [:]
@@ -175,7 +176,17 @@ final class FakeAnswerHost: AnswerCaching, AnswerSaveErrorReporting {
 
     /// What `QuestionModel` does when the user-answers listener delivers this question's answer.
     func deliver(_ snapshot: UserAnswer?, for questionId: String) {
-        stored[questionId] = snapshot
+        stored = snapshotFilter.merge(snapshot.map { [questionId: $0] } ?? [:], into: stored)
+    }
+
+    private var snapshotFilter = AnswerSnapshotFilter()
+
+    func didStore(_ answer: NormalizedAnswer, for questionId: String) {
+        snapshotFilter.didStore(answer, for: questionId)
+    }
+
+    func didFailToStore(for questionId: String) {
+        snapshotFilter.didFailToStore(for: questionId)
     }
 
     func report(_ error: AnswerSaveError) {

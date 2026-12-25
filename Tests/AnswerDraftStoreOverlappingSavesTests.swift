@@ -96,15 +96,6 @@ private final class RunningSave {
     func finish() async {
         await task?.value
     }
-
-    /// Lets this save run to its end while another request is held, when nothing makes it wait for
-    /// that request. Saves that wait for each other cannot do that, so this gives up after a while:
-    /// the test then releases the held request and waits for both.
-    func finishIfNothingBlocksIt() async {
-        for _ in 0 ..< 5_000 where !isFinished {
-            await Task.yield()
-        }
-    }
 }
 
 /// Two saves of one question. A is the first: "Coffee" and photo A in slot 0. B is the card opened
@@ -183,6 +174,26 @@ private struct Race {
         return RunningSave { [store, host] in await store.finish(plan, in: host) }
     }
 
+    /// Lets `save` go as far as it can while another request is held: to its end when nothing makes it
+    /// wait for that request, or to its place in the queue. Only then is the order of the two decided.
+    func letRunOrWait(_ save: RunningSave, sourceLocation: SourceLocation = #_sourceLocation) async {
+        await waitUntil("the save ends or waits", sourceLocation: sourceLocation) {
+            save.isFinished || store.waitingSteps > 0
+        }
+    }
+
+    private func waitUntil(
+        _ what: Comment,
+        sourceLocation: SourceLocation,
+        _ isTrue: () -> Bool
+    ) async {
+        for _ in 0 ..< 100_000 {
+            if isTrue() { return }
+            await Task.yield()
+        }
+        Issue.record("Waited in vain until \(what)", sourceLocation: sourceLocation)
+    }
+
     /// A's photo uploads slowly. B adds a photo in slot 1, and the write of its URL (write 3) is held
     /// while A's photo lands.
     func overlapWithPhotosInTwoSlots() async throws {
@@ -192,7 +203,7 @@ private struct Race {
         try await gate(3).waitUntilPaused()
 
         await backend.uploadGate.release()
-        await saveA.finishIfNothingBlocksIt()
+        await letRunOrWait(saveA)
         try await gate(3).release()
         await saveA.finish()
         await saveB.finish()
@@ -271,7 +282,7 @@ struct AnswerDraftStoreOverlappingSavesTests {
         let saveA = try race.saveA()
         await gate.waitUntilPaused()
         let saveB = try race.saveB()
-        await saveB.finishIfNothingBlocksIt()
+        await race.letRunOrWait(saveB)
         await gate.release()
         await saveA.finish()
         await saveB.finish()
@@ -286,7 +297,7 @@ struct AnswerDraftStoreOverlappingSavesTests {
         let saveA = try race.saveA()
         await race.backend.uploadGate.waitUntilPaused()
         let saveB = try race.saveB(photoIn: 0)
-        await saveB.finishIfNothingBlocksIt()
+        await race.letRunOrWait(saveB)
         await race.backend.uploadGate.release()
         await saveA.finish()
         await saveB.finish()
@@ -300,7 +311,7 @@ struct AnswerDraftStoreOverlappingSavesTests {
         let saveA = try race.saveARemovingThePhoto()
         try await race.gate(1).waitUntilPaused()
         let saveB = try race.saveB(photoIn: 0)
-        await saveB.finishIfNothingBlocksIt()
+        await race.letRunOrWait(saveB)
         try await race.gate(1).release()
         await saveA.finish()
         try await race.gate(3).release()
@@ -332,7 +343,7 @@ struct AnswerDraftStoreOverlappingSavesTests {
         let saveA = try race.saveA()
         try await race.gate(1).waitUntilPaused()
         let saveB = try race.saveB(photoIn: 0)
-        await saveB.finishIfNothingBlocksIt()
+        await race.letRunOrWait(saveB)
         try await race.gate(1).release()
         await saveA.finish()
         await saveB.finish()
@@ -500,5 +511,20 @@ struct AnswerDraftStoreOverlappingSavesTests {
 
         #expect(await race.backend.stored?.urls[0] == "B")
         #expect(await race.backend.files[0] == "B")
+    }
+
+    /// The answer from before a text edit is delivered while the server still works on the edit.
+    @Test func aTextEditStaysOnTheCardWhenTheAnswerBeforeItIsDeliveredLate() async throws {
+        let race = Race(hold: [3])
+        await race.backend.uploadGate.release()
+        try await race.saveA().finish()
+        let saveB = try race.saveB()
+        try await race.gate(3).waitUntilPaused()
+        race.host.deliver(await race.backend.snapshot, for: race.questionId)
+        try await race.gate(3).release()
+        await saveB.finish()
+
+        #expect(race.card?.texts[0] == "Beans")
+        #expect(race.card?.urls[0] == "A")
     }
 }
