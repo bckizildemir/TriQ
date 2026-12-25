@@ -173,6 +173,11 @@ final class FakeAnswerHost: AnswerCaching, AnswerSaveErrorReporting {
         }
     }
 
+    /// What `QuestionModel` does when the user-answers listener delivers this question's answer.
+    func deliver(_ snapshot: UserAnswer?, for questionId: String) {
+        stored[questionId] = snapshot
+    }
+
     func report(_ error: AnswerSaveError) {
         reported.append(error)
     }

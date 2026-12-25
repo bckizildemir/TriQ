@@ -10,11 +10,14 @@ private actor OverlapBackend: AnswerPersisting, AnswerImageStoring {
     struct Refused: Error {}
 
     private(set) var stored: NormalizedAnswer?
+    /// What the user-answers listener delivers for `stored`.
+    private(set) var snapshot: UserAnswer?
     private(set) var files: [Int: String]
 
     nonisolated let uploadGate = UploadHoldGate()
     private let writeGates: [Int: UploadHoldGate]
     private let failingWrites: Set<Int>
+    private let writesWithLostReply: Set<Int>
     private let failure: any Error
     private let firstPhoto: UIImage
     private let failingSlots: Set<Int>
@@ -24,6 +27,7 @@ private actor OverlapBackend: AnswerPersisting, AnswerImageStoring {
         files: [Int: String],
         writeGates: [Int: UploadHoldGate],
         failingWrites: Set<Int>,
+        writesWithLostReply: Set<Int>,
         failure: any Error,
         firstPhoto: UIImage,
         failingSlots: Set<Int>
@@ -31,6 +35,7 @@ private actor OverlapBackend: AnswerPersisting, AnswerImageStoring {
         self.files = files
         self.writeGates = writeGates
         self.failingWrites = failingWrites
+        self.writesWithLostReply = writesWithLostReply
         self.failure = failure
         self.firstPhoto = firstPhoto
         self.failingSlots = failingSlots
@@ -42,6 +47,15 @@ private actor OverlapBackend: AnswerPersisting, AnswerImageStoring {
         await writeGates[write]?.pause()
         if failingWrites.contains(write) { throw failure }
         stored = answer
+        snapshot = UserAnswer(
+            questionId: questionId,
+            userId: "test-user",
+            answers: answer.texts,
+            answeredAt: Date(),
+            imageURLs: answer.urls,
+            imageAttributions: answer.attributions
+        )
+        if writesWithLostReply.contains(write) { throw failure }
     }
 
     func upload(_ upload: AnswerImageUpload, questionId: String) async -> AnswerImageUploadOutcome {
@@ -60,6 +74,10 @@ private actor OverlapBackend: AnswerPersisting, AnswerImageStoring {
     func deleteAnswerImage(questionId: String, slotIndex: Int) async throws {
         files[slotIndex] = nil
     }
+}
+
+private func functionsError(_ code: FunctionsErrorCode) -> NSError {
+    NSError(domain: FunctionsErrorDomain, code: code.rawValue)
 }
 
 /// A save whose end a test can look at without waiting for it.
@@ -105,11 +123,15 @@ private struct Race {
 
     /// What the server held before both saves, when A removes a photo.
     let old = NormalizedAnswer(texts: ["Coffee"], urls: ["X"], attributions: [])
+    var oldSnapshot: UserAnswer {
+        .fixture(questionId: questionId, answers: old.texts, imageURLs: old.urls)
+    }
 
     init(
         hold: Set<Int> = [],
         fail: Set<Int> = [],
-        failure: any Error = OverlapBackend.Refused(),
+        loseReply: Set<Int> = [],
+        failure: any Error = functionsError(.permissionDenied),
         failingSlotsOfA: Set<Int> = [],
         startsWithPhoto: Bool = false
     ) {
@@ -119,6 +141,7 @@ private struct Race {
             files: startsWithPhoto ? [0: "X"] : [:],
             writeGates: writeGates,
             failingWrites: fail,
+            writesWithLostReply: loseReply,
             failure: failure,
             firstPhoto: photoA,
             failingSlots: failingSlotsOfA
@@ -129,7 +152,7 @@ private struct Race {
             cacheSeeder: FakeAnswerImageCacheSeeder(),
             retryPolicy: AnswerSaveRetryPolicy(delay: .zero)
         )
-        if startsWithPhoto { host.cache(old, for: questionId) }
+        if startsWithPhoto { host.deliver(oldSnapshot, for: questionId) }
     }
 
     func gate(_ write: Int) throws -> UploadHoldGate {
@@ -154,7 +177,7 @@ private struct Race {
         return try save(draft, over: opened)
     }
 
-    private func save(_ draft: AnswerDraft, over baseline: NormalizedAnswer) throws -> RunningSave {
+    func save(_ draft: AnswerDraft, over baseline: NormalizedAnswer) throws -> RunningSave {
         let plan = try #require(store.plan(for: draft, baseline: baseline, questionId: questionId, in: host))
         store.applyOptimistically(plan, in: host)
         return RunningSave { [store, host] in await store.finish(plan, in: host) }
@@ -188,7 +211,7 @@ struct AnswerDraftStoreOverlappingSavesTests {
         let race = Race(
             hold: [3],
             fail: failsOnce ? [3] : [],
-            failure: NSError(domain: FunctionsErrorDomain, code: FunctionsErrorCode.unavailable.rawValue)
+            failure: functionsError(.unavailable)
         )
         try await race.overlapWithPhotosInTwoSlots()
 
@@ -219,11 +242,11 @@ struct AnswerDraftStoreOverlappingSavesTests {
         let saveA = try race.saveA()
         await race.backend.uploadGate.waitUntilPaused()
         try await race.saveB().finish()
-        let snapshot = try #require(await race.backend.stored)
+        let snapshot = try #require(await race.backend.snapshot)
 
         await race.backend.uploadGate.release()
         try await race.gate(3).waitUntilPaused()
-        race.host.cache(snapshot, for: race.questionId)
+        race.host.deliver(snapshot, for: race.questionId)
         try await race.gate(3).release()
         await saveA.finish()
 
@@ -292,13 +315,15 @@ struct AnswerDraftStoreOverlappingSavesTests {
         try await race.saveARemovingThePhoto().finish()
         let saveB = try race.saveB()
         try await race.gate(2).waitUntilPaused()
-        race.host.cache(race.old, for: race.questionId)
+        race.host.deliver(race.oldSnapshot, for: race.questionId)
         try await race.gate(2).release()
         await saveB.finish()
 
         let stored = try #require(await race.backend.stored)
         #expect(stored.texts[0] == "Beans")
         #expect(stored.urls[0] == nil)
+        #expect(race.card == stored)
+        #expect(await race.backend.files[0] == nil)
     }
 
     @Test func aLateFirstWriteDoesNotBringTheOldTextBack() async throws {
@@ -367,5 +392,113 @@ struct AnswerDraftStoreOverlappingSavesTests {
         #expect(await race.backend.stored?.texts[0] == "Beans")
         #expect(await race.backend.stored?.urls[0] == nil)
         #expect(race.card?.urls[0] == nil)
+        #expect(race.keptDraft?[0].image.isPending == true, "the photo can still be tried again")
+        #expect(race.keptDraft?[0].text == "Beans")
+    }
+
+    /// The editor takes the kept draft out of the model, so a photo missing there was dropped by the user.
+    @Test func aPhotoTheUserDroppedFromTheKeptDraftDoesNotComeBack() async throws {
+        let race = Race(fail: [2])
+        await race.backend.uploadGate.release()
+        try await race.saveA().finish()
+        #expect(race.keptDraft?[0].image.isPending == true)
+
+        race.host.keepUnsavedDraft(nil, for: race.questionId)
+        try await race.saveB().finish()
+
+        #expect(race.keptDraft == nil)
+        #expect(race.card?.texts[0] == "Beans")
+    }
+
+    // MARK: - Old snapshots
+
+    /// Another question's commit delivers every answer again, this one as it was before the photo.
+    @Test func aTextEditAfterAnOldSnapshotKeepsTheStoredPhoto() async throws {
+        let race = Race()
+        let saveA = try race.saveA()
+        await race.backend.uploadGate.waitUntilPaused()
+        let snapshot = try #require(await race.backend.snapshot)
+        await race.backend.uploadGate.release()
+        await saveA.finish()
+
+        race.host.deliver(snapshot, for: race.questionId)
+        #expect(race.card?.urls[0] == "A")
+        try await race.saveB().finish()
+
+        #expect(await race.backend.stored?.urls[0] == "A")
+        #expect(race.card?.urls[0] == "A")
+    }
+
+    @Test func aTextEditDoesNotPutTheRemovedPhotoOverItsReplacement() async throws {
+        let race = Race(hold: [3], startsWithPhoto: true)
+        try await race.saveARemovingThePhoto().finish()
+        let saveB = try race.saveB(photoIn: 0)
+        try await race.gate(3).waitUntilPaused()
+        race.host.deliver(race.oldSnapshot, for: race.questionId)
+        let opened = try #require(race.card)
+        try await race.gate(3).release()
+        await saveB.finish()
+        #expect(race.card?.urls[0] == "B")
+
+        var edited = AnswerDraft(opened)
+        edited[0].text = "Edited"
+        try await race.save(edited, over: opened).finish()
+
+        #expect(await race.backend.stored?.texts[0] == "Edited")
+        #expect(await race.backend.stored?.urls[0] == "B")
+        #expect(race.host.reported.isEmpty)
+    }
+
+    @Test func aFailedTextEditAfterAnOldSnapshotKeepsTheStoredPhoto() async throws {
+        let race = Race(hold: [3], fail: [3])
+        let saveA = try race.saveA()
+        await race.backend.uploadGate.waitUntilPaused()
+        let snapshot = try #require(await race.backend.snapshot)
+        await race.backend.uploadGate.release()
+        await saveA.finish()
+        let saveB = try race.saveB()
+        try await race.gate(3).waitUntilPaused()
+        race.host.deliver(snapshot, for: race.questionId)
+        try await race.gate(3).release()
+        await saveB.finish()
+        #expect(race.card == (await race.backend.stored))
+
+        let kept = try #require(race.keptDraft)
+        try await race.save(kept, over: #require(race.card)).finish()
+
+        #expect(await race.backend.stored?.texts[0] == "Beans")
+        #expect(await race.backend.stored?.urls[0] == "A")
+    }
+
+    // MARK: - Lost replies
+
+    @Test(arguments: [FunctionsErrorCode.deadlineExceeded.rawValue, FunctionsErrorCode.internal.rawValue])
+    func aLostReplyDoesNotDeleteTheStoredPhoto(rawCode: Int) async throws {
+        // Write 3 is the second attempt after `internal`.
+        let race = Race(loseReply: [2, 3], failure: NSError(domain: FunctionsErrorDomain, code: rawCode))
+        await race.backend.uploadGate.release()
+        try await race.saveA().finish()
+
+        #expect(await race.backend.stored?.urls[0] == "A")
+        #expect(await race.backend.files[0] == "A")
+        #expect(race.host.reported == [.imageURLSaveFailed])
+        #expect(race.keptDraft?[0].image.isPending == true)
+
+        race.host.deliver(await race.backend.snapshot, for: race.questionId)
+        try await race.saveB().finish()
+
+        #expect(await race.backend.stored?.urls[0] == "A")
+        #expect(race.card?.urls[0] == "A")
+    }
+
+    /// The upload wrote over the file of the old photo, so the removal of that one must not delete it.
+    @Test func aLostReplyDoesNotDeleteAStoredReplacement() async throws {
+        let race = Race(loseReply: [2], failure: URLError(.networkConnectionLost), startsWithPhoto: true)
+        var draft = AnswerDraft(race.old)
+        draft[0].image = .pendingLocal(UIImage())
+        try await race.save(draft, over: race.old).finish()
+
+        #expect(await race.backend.stored?.urls[0] == "B")
+        #expect(await race.backend.files[0] == "B")
     }
 }
