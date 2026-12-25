@@ -12,6 +12,7 @@ const {
   PROJECT_MINUTE_LIMIT,
   PROJECT_USAGE_COLLECTION,
   QUICK_ANSWER_GROUP,
+  REPORT_GROUP,
   SHARE_WRITE_GROUP,
   USAGE_COLLECTION,
   consumeDailyQuota,
@@ -40,6 +41,8 @@ test("image suggestions, image saves and share writes each have their own guest 
   assert.equal(limitFor(IMAGE_SAVE_GROUP, false), 60);
   assert.equal(limitFor(SHARE_WRITE_GROUP, true), 5);
   assert.equal(limitFor(SHARE_WRITE_GROUP, false), 50);
+  assert.equal(limitFor(REPORT_GROUP, true), 20);
+  assert.equal(limitFor(REPORT_GROUP, false), 50);
 });
 
 // The group names are keys inside stored counter documents and the collection names are matched
@@ -47,8 +50,8 @@ test("image suggestions, image saves and share writes each have their own guest 
 // outside its server-only rule, so they are pinned to the stored and rule values.
 test("stored group keys and counter collections keep their persisted names", () => {
   assert.deepEqual(
-    [AI_QUERY_GROUP, QUICK_ANSWER_GROUP, IMAGE_SUGGESTION_GROUP, IMAGE_SAVE_GROUP, SHARE_WRITE_GROUP],
-    ["aiQuery", "quickAnswers", "imageSuggestions", "answerImageSaves", "shareWrites"]
+    [AI_QUERY_GROUP, QUICK_ANSWER_GROUP, IMAGE_SUGGESTION_GROUP, IMAGE_SAVE_GROUP, SHARE_WRITE_GROUP, REPORT_GROUP],
+    ["aiQuery", "quickAnswers", "imageSuggestions", "answerImageSaves", "shareWrites", "contentReports"]
   );
   const rules = fs.readFileSync(path.join(__dirname, "..", "firestore.rules"), "utf8");
   for (const collection of [USAGE_COLLECTION, PROJECT_USAGE_COLLECTION]) {

@@ -131,7 +131,6 @@ function normalizeQuestion(question) {
     category,
     localizedTexts,
     answers: Array.isArray(question.answers) ? question.answers : [],
-    favoriteUserIds: Array.isArray(question.favoriteUserIds) ? question.favoriteUserIds : [],
   };
 }
 
@@ -146,7 +145,6 @@ function managedQuestionFields(question) {
     category: toFirestoreValue(question.category),
     localizedTexts: toFirestoreValue(question.localizedTexts),
     answers: toFirestoreValue(question.answers),
-    favoriteUserIds: toFirestoreValue(question.favoriteUserIds),
   };
 }
 
@@ -158,7 +156,6 @@ function firestorePatch(token, docId, fields) {
     'updateMask.fieldPaths=category',
     'updateMask.fieldPaths=localizedTexts',
     'updateMask.fieldPaths=answers',
-    'updateMask.fieldPaths=favoriteUserIds',
   ].join('&');
   return httpsRequest(
     {

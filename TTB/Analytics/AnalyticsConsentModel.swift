@@ -28,6 +28,13 @@ final class AnalyticsConsentModel: ObservableObject {
     func allow() { set(.granted) }
     func decline() { set(.denied) }
 
+    /// "Not now" takes back an earlier Allow and leaves the question open, so Home asks once more.
+    /// An earlier firm no stays a no.
+    func postpone() {
+        guard isGranted else { return }
+        set(.undetermined)
+    }
+
     func set(_ new: AnalyticsConsent) {
         guard new != consent else { return }
         // Nothing is sent on a withdrawal, not even a record of it.

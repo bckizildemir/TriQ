@@ -1,4 +1,5 @@
 const { HttpsError } = require("firebase-functions/v2/https");
+const { assertLiveAccountInTransaction } = require("./deletedAccounts");
 const { requiredDocId } = require("./firestoreIds");
 
 const MAX_QUESTION_LIST_ITEMS = 500;
@@ -17,6 +18,7 @@ async function createQuestionList({
   const now = createServerTimestamp();
 
   await db.runTransaction(async (transaction) => {
+    await assertLiveAccountInTransaction(transaction, db, uid);
     transaction.set(listRef, {
       ownerId: uid,
       name,
@@ -37,6 +39,7 @@ async function updateQuestionList({ db, user, data, createServerTimestamp }) {
   const listRef = db.collection("questionLists").doc(listId);
 
   await db.runTransaction(async (transaction) => {
+    await assertLiveAccountInTransaction(transaction, db, uid);
     const listSnapshot = await transaction.get(listRef);
     assertOwnedQuestionList(listSnapshot, uid);
 
@@ -55,8 +58,11 @@ async function deleteQuestionList({ db, user, data }) {
   const listRef = db.collection("questionLists").doc(listId);
 
   await db.runTransaction(async (transaction) => {
+    await assertLiveAccountInTransaction(transaction, db, uid);
     const listSnapshot = await transaction.get(listRef);
-    assertOwnedQuestionList(listSnapshot, uid);
+    if (listSnapshot.data()?.ownerId !== uid) {
+      return;
+    }
     transaction.delete(listRef);
   });
 
@@ -72,6 +78,7 @@ async function setQuestionInList({ db, user, data, createServerTimestamp }) {
   const questionRef = db.collection("questions").doc(questionId);
 
   await db.runTransaction(async (transaction) => {
+    await assertLiveAccountInTransaction(transaction, db, uid);
     const [listSnapshot, questionSnapshot] = await Promise.all([
       transaction.get(listRef),
       transaction.get(questionRef),

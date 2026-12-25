@@ -1,6 +1,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { readFileSync } = require("node:fs");
+const { createRequire } = require("node:module");
+const { compileFunction } = require("node:vm");
+const { HttpsError } = require("firebase-functions/v2/https");
 
+const { deleteQuestionList } = require("./questionLists");
 const {
   acceptQuestionListShare,
   createQuestionListShare,
@@ -257,6 +262,29 @@ test("owner can mark a recipient reply as seen", async () => {
   assert.equal(db.getDocument("questionListShares/share-1/recipients/r2").unreadByOwner, true);
 });
 
+test("an owner marking a missing recipient reply seen gets a typed not-found without a write", async () => {
+  const sharePath = "questionListShares/share-1";
+  const existingPath = `${sharePath}/recipients/r1`;
+  const missingPath = `${sharePath}/recipients/missing`;
+  const share = { ownerId: "owner", status: "active" };
+  const existing = { recipientId: "r1", unreadByOwner: true };
+  const db = createFakeDb({ [sharePath]: share, [existingPath]: existing });
+
+  await assert.rejects(
+    () => markQuestionListShareReplySeen({
+      db,
+      user: { uid: "owner", isAnonymous: false },
+      data: { shareId: "share-1", recipientId: "missing" },
+      createServerTimestamp: () => "now",
+    }),
+    (error) => error instanceof HttpsError && error.code === "not-found"
+  );
+
+  assert.equal(db.getDocument(missingPath), undefined);
+  assert.deepEqual(db.getDocument(existingPath), existing);
+  assert.deepEqual(db.getDocument(sharePath), share);
+});
+
 test("marking a reply seen is refused for non-owners, guests, missing shares and bad ids", async () => {
   const db = createFakeDb({
     "questionListShares/share-1": { ownerId: "owner", status: "active" },
@@ -269,10 +297,15 @@ test("marking a reply seen is refused for non-owners, guests, missing shares and
     createServerTimestamp: () => "now",
   });
 
-  await assert.rejects(
-    () => call({ uid: "r1", isAnonymous: false }, { shareId: "share-1", recipientId: "r1" }),
-    (error) => error.code === "permission-denied"
-  );
+  for (const recipientId of ["r1", "missing"]) {
+    await assert.rejects(
+      () => call({ uid: "r1", isAnonymous: false }, { shareId: "share-1", recipientId }),
+      (error) => error instanceof HttpsError
+        && error.code === "permission-denied"
+        && error.message === "Shared question list is not available."
+    );
+  }
+  assert.equal(db.getDocument("questionListShares/share-1/recipients/missing"), undefined);
   await assert.rejects(
     () => call({ uid: "owner", isAnonymous: true }, { shareId: "share-1", recipientId: "r1" }),
     (error) => error.code === "permission-denied"
@@ -770,6 +803,83 @@ test("a revoked share blocks re-entry even when a recipient document was left ac
   );
 });
 
+test("retrying a list delete after a failed share revoke still revokes the caller's shares", async () => {
+  const db = createFakeDb({
+    "questionLists/list-1": {
+      ownerId: "owner",
+      name: "Private",
+      questionIds: [],
+    },
+    "questionListShares/share-1": {
+      ownerId: "owner",
+      sourceListId: "list-1",
+      status: "active",
+      isLinkEnabled: true,
+      shareCode: "code-1",
+    },
+    "questionListShares/share-1/recipients/recipient": {
+      recipientId: "recipient",
+      status: "accepted",
+    },
+    "questionListShares/share-other": {
+      ownerId: "other",
+      sourceListId: "list-1",
+      status: "active",
+      isLinkEnabled: true,
+      shareCode: "code-other",
+    },
+  });
+  const owner = { uid: "owner", isAnonymous: false };
+  const deleteAndRevoke = async () => {
+    const result = await deleteQuestionList({ db, user: owner, data: { listId: "list-1" } });
+    await revokeSharesForSourceList({
+      db,
+      ownerId: owner.uid,
+      sourceListId: "list-1",
+      createServerTimestamp: () => "revoked",
+    });
+    return result;
+  };
+
+  await deleteQuestionList({ db, user: owner, data: { listId: "list-1" } });
+  assert.equal(db.getDocument("questionLists/list-1"), undefined);
+  assert.equal(db.getDocument("questionListShares/share-1").status, "active");
+
+  await deleteAndRevoke();
+
+  assert.equal(db.getDocument("questionListShares/share-1").status, "revoked");
+  assert.equal(db.getDocument("questionListShares/share-1/recipients/recipient").status, "revoked");
+  assert.equal(db.getDocument("questionListShares/share-other").status, "active");
+});
+
+test("list deletion repairs a failed recipient batch without revoking another owner's recipients", async () => {
+  const share = { ownerId: "owner", sourceListId: "list", status: "active", isLinkEnabled: true };
+  const path = "questionListShares/share";
+  const recipient = { recipientId: "reader", status: "accepted" };
+  const db = createFakeDb({
+    [path]: share,
+    [`${path}/recipients/reader`]: recipient,
+    [`${path}/recipients/left`]: { recipientId: "left", status: "left" },
+    "questionListShares/other": { ...share, ownerId: "other", status: "revoked" },
+    "questionListShares/other/recipients/reader": recipient,
+  });
+  const revoke = (time) => revokeSharesForSourceList({
+    db, ownerId: "owner", sourceListId: "list", createServerTimestamp: () => time,
+  });
+  const batch = db.batch;
+  db.batch = () => ({ ...batch(), async commit() { throw new Error("batch unavailable"); } });
+  await assert.rejects(revoke("first"), /batch unavailable/);
+  assert.equal(db.getDocument(path).status, "revoked");
+  db.batch = batch;
+
+  const retry = await revoke("retry");
+  assert.equal(db.getDocument(`${path}/recipients/reader`).status, "revoked");
+  assert.equal(db.getDocument(`${path}/recipients/left`).status, "left");
+  assert.equal(db.getDocument("questionListShares/other/recipients/reader").status, "accepted");
+  assert.equal(db.getDocument(path).revokedAt, "first");
+  assert.equal(retry.revokedCount, 0);
+});
+
 test("source list deletion revokes active shares from that list", async () => {
   const db = createFakeDb({
     "questionListShares/share-1": {
@@ -859,6 +969,157 @@ for (const exit of ["leave", "revoke"]) {
   });
 }
 
+const liveMarker = () => ({ expiresAt: new Date(Date.now() + 60 * 60 * 1000) });
+
+test("acceptQuestionListShare refuses a leftover token and stores no recipient", async () => {
+  const db = createFakeDb({
+    "deletedAccounts/recipient": liveMarker(),
+    "users/owner": { username: "Berke" },
+    "users/recipient": { username: "Ada" },
+    "questionListShares/share-1": {
+      ownerId: "owner",
+      listName: "Friends",
+      questionIds: ["q1"],
+      shareCode: "code-1",
+      recipientCap: 25,
+      acceptedRecipientCount: 0,
+      status: "active",
+      isLinkEnabled: true,
+    },
+  });
+
+  await assert.rejects(
+    () => acceptQuestionListShare({
+      db,
+      user: { uid: "recipient", isAnonymous: false },
+      data: { shareCode: "code-1" },
+      createServerTimestamp: () => "now",
+    }),
+    (error) => error.code === "unauthenticated"
+  );
+  assert.equal(db.getDocument("questionListShares/share-1/recipients/recipient"), undefined);
+  assert.equal(db.getDocument("questionListShares/share-1").acceptedRecipientCount, 0);
+});
+
+test("sendQuestionListShareReply refuses a leftover token and stores no reply", async () => {
+  const db = createFakeDb({
+    "deletedAccounts/recipient": liveMarker(),
+    "users/recipient": { username: "Ada" },
+    "questionListShares/share-1": {
+      ownerId: "owner",
+      listName: "Friends",
+      questionIds: ["q1"],
+      shareCode: "code-1",
+      status: "active",
+      isLinkEnabled: true,
+    },
+    "questionListShares/share-1/recipients/recipient": {
+      recipientId: "recipient",
+      status: "accepted",
+    },
+    "questions/q1/userAnswers/recipient": {
+      userId: "recipient",
+      answers: ["Tea", "", ""],
+    },
+  });
+
+  await assert.rejects(
+    () => sendQuestionListShareReply({
+      db,
+      user: { uid: "recipient", isAnonymous: false },
+      data: { shareId: "share-1" },
+      createServerTimestamp: () => "now",
+    }),
+    (error) => error.code === "unauthenticated"
+  );
+  assert.equal(
+    db.getDocument("questionListShares/share-1/recipients/recipient").latestReplyAnswerSnapshots,
+    undefined
+  );
+});
+
+test("the other share writes refuse a leftover token and leave the share unchanged", async () => {
+  const db = createFakeDb({
+    "deletedAccounts/owner": liveMarker(),
+    "deletedAccounts/recipient": liveMarker(),
+    "users/owner": { username: "Berke" },
+    "questionLists/list-1": {
+      ownerId: "owner",
+      name: "Friends",
+      questionIds: ["q1"],
+    },
+    "questionListShares/share-1": {
+      ownerId: "owner",
+      listName: "Friends",
+      questionIds: ["q1"],
+      shareCode: "code-1",
+      recipientCap: 25,
+      acceptedRecipientCount: 1,
+      status: "active",
+      isLinkEnabled: true,
+    },
+    "questionListShares/share-1/recipients/recipient": {
+      recipientId: "recipient",
+      status: "accepted",
+      unreadByOwner: true,
+    },
+  });
+  const owner = { uid: "owner", isAnonymous: false };
+  const recipient = { uid: "recipient", isAnonymous: false };
+  const stamp = () => "now";
+
+  await assert.rejects(
+    () => createQuestionListShare({
+      db,
+      user: owner,
+      data: { listId: "list-1" },
+      createServerTimestamp: stamp,
+      createShareCode: () => "new-code",
+    }),
+    (error) => error.code === "unauthenticated"
+  );
+  await assert.rejects(
+    () => disableQuestionListShare({
+      db, user: owner, data: { shareId: "share-1" }, createServerTimestamp: stamp,
+    }),
+    (error) => error.code === "unauthenticated"
+  );
+  await assert.rejects(
+    () => regenerateQuestionListShareLink({
+      db, user: owner, data: { shareId: "share-1" }, createServerTimestamp: stamp,
+      createShareCode: () => "regen-code",
+    }),
+    (error) => error.code === "unauthenticated"
+  );
+  await assert.rejects(
+    () => revokeQuestionListShare({
+      db, user: owner, data: { shareId: "share-1" }, createServerTimestamp: stamp,
+    }),
+    (error) => error.code === "unauthenticated"
+  );
+  await assert.rejects(
+    () => leaveQuestionListShare({
+      db, user: recipient, data: { shareId: "share-1" }, createServerTimestamp: stamp,
+    }),
+    (error) => error.code === "unauthenticated"
+  );
+  await assert.rejects(
+    () => markQuestionListShareReplySeen({
+      db,
+      user: owner,
+      data: { shareId: "share-1", recipientId: "recipient" },
+      createServerTimestamp: stamp,
+    }),
+    (error) => error.code === "unauthenticated"
+  );
+
+  assert.equal(db.getDocument("questionListShares/share-1").shareCode, "code-1");
+  assert.equal(db.getDocument("questionListShares/share-1").isLinkEnabled, true);
+  assert.equal(db.getDocument("questionListShares/share-1").status, "active");
+  assert.equal(db.getDocument("questionListShares/share-1/recipients/recipient").status, "accepted");
+  assert.equal(db.getDocument("questionListShares/share-1/recipients/recipient").unreadByOwner, true);
+});
+
 function createRaceDb() {
   return createFakeDb({
     "questionLists/list-1": { ownerId: "owner", name: "Trip", questionIds: ["q1"] },
@@ -866,6 +1127,164 @@ function createRaceDb() {
     "users/r1": { username: "r1" },
     "questions/q1/userAnswers/r1": { answers: ["a", "", ""] },
   });
+}
+
+for (const [who, path] of [
+  ["the reader blocked the owner", "users/recipient-1/blockedUsers/owner-1"],
+  ["the owner blocked the reader", "users/owner-1/blockedUsers/recipient-1"],
+]) {
+  test(`preview answers a blocked pair like a closed link when ${who}`, async () => {
+    const share = {
+      ownerId: "owner-1", ownerDisplayName: "Owner", listName: "List", questionIds: [], shareCode: "code-1",
+      status: "active", isLinkEnabled: true, recipientCap: 25, acceptedRecipientCount: 0,
+    };
+    const preview = (db) => previewQuestionListShare({
+      db, user: { uid: "recipient-1", isAnonymous: false }, data: { shareCode: "code-1" },
+    });
+
+    assert.equal((await preview(createFakeDb({ "questionListShares/share-1": share }))).shareId, "share-1");
+
+    const db = createFakeDb({ "questionListShares/share-1": share, [path]: { blockedAt: "before" } });
+    await assert.rejects(() => preview(db), {
+      code: "failed-precondition", message: "This share link is not accepting recipients.",
+    });
+  });
+}
+
+for (const [who, path] of [
+  ["the reader blocked the owner", "users/recipient-1/blockedUsers/owner-1"],
+  ["the owner blocked the reader", "users/owner-1/blockedUsers/recipient-1"],
+]) {
+  test(`a share cannot be accepted when ${who}, and the answer does not say why`, async () => {
+    const share = {
+      ownerId: "owner-1", ownerDisplayName: "Owner", listName: "List", questionIds: [], shareCode: "code-1",
+      status: "active", isLinkEnabled: true, recipientCap: 25, acceptedRecipientCount: 0,
+    };
+    const accept = (db) => acceptQuestionListShare({
+      db, user: { uid: "recipient-1", isAnonymous: false }, data: { shareCode: "code-1" }, createServerTimestamp: () => "now",
+    });
+
+    assert.equal((await accept(createFakeDb({ "questionListShares/share-1": share }))).success, true);
+
+    const db = createFakeDb({ "questionListShares/share-1": share, [path]: { blockedAt: "before" } });
+    await assert.rejects(() => accept(db), {
+      code: "failed-precondition", message: "This share link is not accepting recipients.",
+    });
+    assert.equal(db.getDocument("questionListShares/share-1/recipients/recipient-1"), undefined);
+  });
+}
+
+for (const [action, mutateShare] of [
+  ["disable the link", disableQuestionListShare],
+  ["regenerate the link", regenerateQuestionListShareLink],
+  ["revoke the share", revokeQuestionListShare],
+]) {
+  test(`an accepted nonowner cannot ${action} or change stored share data`, async () => {
+    const db = createFakeDb({
+      "questionListShares/share-1": {
+        ownerId: "owner",
+        ownerDisplayName: "List Owner",
+        listName: "Friends",
+        questionIds: ["q1"],
+        shareCode: "original-code",
+        shareCodePrefix: "origin",
+        status: "active",
+        isLinkEnabled: true,
+        acceptedRecipientCount: 2,
+        updatedAt: "before",
+      },
+      "questionListShares/share-1/recipients/recipient": {
+        recipientId: "recipient",
+        status: "accepted",
+        acceptedAt: "before",
+      },
+      "questionListShares/share-1/recipients/other-recipient": {
+        recipientId: "other-recipient",
+        status: "accepted",
+        acceptedAt: "before",
+      },
+      "users/recipient": { username: "List Recipient" },
+    });
+    const before = db.snapshotDocuments();
+
+    await assert.rejects(
+      () => mutateShare({
+        db,
+        user: { uid: "recipient", isAnonymous: false },
+        data: { shareId: "share-1" },
+        createServerTimestamp: () => "after",
+        createShareCode: () => "replacement-code",
+      }),
+      (error) => error instanceof HttpsError && error.code === "permission-denied"
+    );
+    assert.deepEqual(db.snapshotDocuments(), before);
+  });
+}
+
+test("deleting a list with a padded ID revokes only its shares through the callable", async () => {
+  const targetList = "questionLists/list-1";
+  const targetShare = "questionListShares/target";
+  const targetRecipient = `${targetShare}/recipients/recipient`;
+  const otherListShare = "questionListShares/other-list";
+  const otherOwnerShare = "questionListShares/other-owner";
+  const db = createFakeDb({
+    [targetList]: { ownerId: "owner" },
+    "questionLists/list-2": { ownerId: "owner" },
+    "questionLists/list-3": { ownerId: "other-owner" },
+    [targetShare]: { ownerId: "owner", sourceListId: "list-1", status: "active", isLinkEnabled: true },
+    [targetRecipient]: { recipientId: "recipient", status: "accepted" },
+    [otherListShare]: { ownerId: "owner", sourceListId: "list-2", status: "active", isLinkEnabled: true },
+    [`${otherListShare}/recipients/recipient`]: { recipientId: "recipient", status: "accepted" },
+    [otherOwnerShare]: { ownerId: "other-owner", sourceListId: "list-1", status: "active", isLinkEnabled: true },
+    [`${otherOwnerShare}/recipients/recipient`]: { recipientId: "recipient", status: "accepted" },
+  });
+
+  const expected = db.snapshotDocuments();
+  expected.delete(targetList);
+  Object.assign(expected.get(targetShare), {
+    status: "revoked",
+    isLinkEnabled: false,
+    revokedAt: "now",
+    updatedAt: "now",
+  });
+  Object.assign(expected.get(targetRecipient), { status: "revoked", updatedAt: "now" });
+
+  const { deleteQuestionList } = loadCallablesWithFakeAdmin(db);
+  const result = await deleteQuestionList.run({
+    auth: { uid: "owner", token: { firebase: { sign_in_provider: "password" } } },
+    data: { listId: " list-1 " },
+  });
+
+  assert.deepEqual(result, { success: true });
+  assert.equal(db.getDocument(targetList), undefined, "the trimmed list must be deleted");
+  assert.equal(db.getDocument(targetShare)?.status, "revoked", "the deleted list's active share must be revoked");
+  assert.deepEqual(db.snapshotDocuments(), expected);
+});
+
+function loadCallablesWithFakeAdmin(db) {
+  const filename = require.resolve("./index");
+  const requireFromIndex = createRequire(filename);
+  const callableExports = {};
+  const admin = {
+    initializeApp() {},
+    firestore: Object.assign(() => db, {
+      FieldValue: { serverTimestamp: () => "now" },
+    }),
+    messaging: () => ({}),
+    storage: () => ({}),
+  };
+
+  // Keep the startup substitution local to index.js. The callable and both domain
+  // helpers remain real, without changing the Node require cache or starting Firebase.
+  compileFunction(readFileSync(filename, "utf8"), ["require", "exports"], { filename })(
+    (specifier) => {
+      if (specifier === "firebase-admin") return admin;
+      if (specifier === "firebase-functions/v2") return { setGlobalOptions() {} };
+      return requireFromIndex(specifier);
+    },
+    callableExports
+  );
+  return callableExports;
 }
 
 function createFakeDb(initialDocuments) {
@@ -889,6 +1308,9 @@ function createFakeDb(initialDocuments) {
         },
       };
     },
+    snapshotDocuments() {
+      return structuredClone(documents);
+    },
     getDocument(path) {
       const document = documents.get(path);
       return document === undefined ? undefined : structuredClone(document);
@@ -910,6 +1332,9 @@ function createFakeDb(initialDocuments) {
         update(ref, data) {
           operations.push({ type: "update", ref, data: structuredClone(data) });
         },
+        delete(ref) {
+          operations.push({ type: "delete", ref });
+        },
         set(ref, data, options = {}) {
           operations.push({
             type: "set",
@@ -917,6 +1342,9 @@ function createFakeDb(initialDocuments) {
             data: structuredClone(data),
             merge: options.merge === true,
           });
+        },
+        delete(ref) {
+          operations.push({ type: "delete", ref });
         },
       };
 
@@ -995,8 +1423,14 @@ function createFakeDb(initialDocuments) {
 
   function applyOperations(operations) {
     for (const operation of operations) {
-      if (operation.type === "update") {
-        const current = documents.get(operation.ref.path) || {};
+      if (operation.type === "delete") {
+        documents.delete(operation.ref.path);
+      } else if (operation.type === "update") {
+        const current = documents.get(operation.ref.path);
+        if (current === undefined) {
+          // Firestore update fails on a missing document; it does not upsert.
+          throw Object.assign(new Error("NOT_FOUND: No document to update."), { code: 5 });
+        }
         documents.set(operation.ref.path, { ...current, ...operation.data });
       } else if (operation.merge) {
         const current = documents.get(operation.ref.path) || {};

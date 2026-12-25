@@ -21,7 +21,7 @@ enum FavoriteToggleOutcome: Equatable {
 /// only thing that decides which. Callers never branch on it: they ask `state(of:)`.
 enum FavoriteIdentity: Equatable {
     case signedOut
-    case guest
+    case guest(userId: String)
     case account(userId: String)
 
     /// The single rule for deriving who favorites belong to from auth state, so the app root and
@@ -33,7 +33,7 @@ enum FavoriteIdentity: Equatable {
         userId: String?
     ) -> FavoriteIdentity {
         guard isAuthenticated, let userId, !userId.isEmpty else { return .signedOut }
-        return isAnonymous ? .guest : .account(userId: userId)
+        return isAnonymous ? .guest(userId: userId) : .account(userId: userId)
     }
 }
 
@@ -151,6 +151,12 @@ final class FavoriteStore: ObservableObject {
     func setIdentity(_ newIdentity: FavoriteIdentity) async {
         guard newIdentity != identity else { return }
 
+        // A leaving guest loses the list. Launch starts signed out while auth is still
+        // checking, and that must not wipe an owned list the same guest still needs.
+        if case .guest = identity, newIdentity == .signedOut {
+            guestFavorites.releaseOwner()
+        }
+
         identity = newIdentity
         listener?.cancel()
         listener = nil
@@ -162,10 +168,15 @@ final class FavoriteStore: ObservableObject {
         error = nil
 
         switch newIdentity {
-        case .signedOut, .guest:
+        case .signedOut:
+            isLoading = false
+            refreshFavorites()
+        case .guest(let userId):
+            guestFavorites.bindOwner(userId)
             isLoading = false
             refreshFavorites()
         case .account(let userId):
+            guestFavorites.retainIfOwned(by: userId)
             favorites = []
             isLoading = true
             await startListener(userId: userId)
@@ -287,6 +298,7 @@ final class FavoriteStore: ObservableObject {
     func migrateGuestFavorites(to userId: String) async {
         let questionIds = guestFavorites.guestFavorites
         guard !userId.isEmpty, !questionIds.isEmpty else { return }
+        guard guestFavorites.belongs(to: userId) else { return }
 
         do {
             let unavailableIds = try await service.addFavorites(questionIds: questionIds)

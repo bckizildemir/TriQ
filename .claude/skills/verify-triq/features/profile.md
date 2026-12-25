@@ -17,8 +17,9 @@ gets the username. It makes a permanent account, so it needs the owner's yes for
   in guest mode."; rows "My Favorites" (`profile-content-favorites`), "My Answers", "Question Lists"
   (a guest sees "Account Required" there); a "Content updates" toggle (`CheckBox`, value 0; its caption
   "Enable this to get notified when new categories or curated questions are released."; the recipe
-  does not toggle it, the first switch asks for the notification permission); "Sign Out"; "Delete
-  Account".
+  does not toggle it, the first switch asks for the notification permission); below the
+  fold a "Usage data" section with "Share anonymous usage data" (`profile-analytics-toggle`, value 1 or 0,
+  swipe up once to reach it; see [Guest onboarding](./guest-onboarding.md)); "Sign Out"; "Delete Account".
 - `profile-close` the Close button is a Button "Close" with identifier `xmark.circle.fill` (there is no
   `profile-close` identifier).
 - `guest-upgrade` `profile-guest-upgrade-button` (or the Home card list button, the Trio "+", the
@@ -85,8 +86,8 @@ Permanent account (the signed-in profile has no "Delete Account" row; it lives i
 - A wrong password does not delete: a red line under the field reads "The supplied auth credential is
   malformed or has expired." (2026-11-12; no alert, no server call). The failed-delete alert with
   "Try again" (a server failure) was not reproduced.
-- Expect sign-in, no alert. Signing in with the same email and password shows "The supplied auth credential
-  is malformed or has expired." That alert is the proof the account is gone. Take no shot while the
+- Expect sign-in, no alert. Signing in with the same email and password shows "Wrong username or password."
+  That alert is the proof the account is gone. Take no shot while the
   password is shown.
 - Server check: use only the staging UI result and authorized staging evidence. Do not query production.
 - Record: `feature=profile entry=delete-account result=pass` and update the `staging=` lines (deleted).
@@ -102,7 +103,8 @@ Permanent account (the signed-in profile has no "Delete Account" row; it lives i
   (2026-11-12). It is not a result: only `Welcome` or a new error is. With the keyboard up the red
   button's lower part is under the keys, so a tap at y ≈ 545 hit the keyboard and did nothing (no
   `deleteownaccountdata` call in the log); tap at y ≈ 495.
-- "Sign Out" loses a guest for good; tap it only with the owner's yes. "Delete Account" writes staging
+- "Sign Out" loses a guest for good; tap it only with the owner's yes. It asks first: "Sign out
+  and lose your data?" with "Create account", "Sign out anyway" and "Cancel" (2026-12-23). "Delete Account" writes staging
   and is allowed only on a disposable staging account (see above).
 - The upgrade sheet's "Create Account" sits under the keyboard: swipe the sheet up ~250 px first, or a
   tap lands on a key. Both "Show password" buttons share one label: tap the eyes by coordinate.

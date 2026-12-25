@@ -292,7 +292,7 @@ struct OnboardingFlowView: View {
 
       if viewModel.currentStep == .analytics {
         Button(String(localized: "onboarding.analytics.notNow")) {
-          viewModel.goToNextStep()
+          viewModel.postponeAnalytics(analyticsConsent)
         }
         .font(.subheadline.weight(.semibold))
         .foregroundStyle(.secondary)

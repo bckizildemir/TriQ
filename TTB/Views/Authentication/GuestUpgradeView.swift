@@ -8,11 +8,9 @@ struct GuestUpgradeView: View {
 
   @State private var username = ""
   @State private var email = ""
-  @State private var password = ""
-  @State private var confirmPassword = ""
+  @State private var validation = GuestUpgradeValidation()
   @State private var isPasswordVisible = false
   @State private var isConfirmPasswordVisible = false
-  @State private var localError: String? = nil
 
   var body: some View {
     NavigationStack {
@@ -70,7 +68,7 @@ struct GuestUpgradeView: View {
                 AuthLabeledFieldRow<Never>(
                   label: String(localized: "auth.field.password"),
                   placeholder: String(localized: "auth.register.passwordPlaceholder"),
-                  text: $password,
+                  text: $validation.password,
                   textContentType: .newPassword,
                   isSecure: true,
                   isPasswordVisible: isPasswordVisible,
@@ -84,7 +82,7 @@ struct GuestUpgradeView: View {
                 AuthLabeledFieldRow<Never>(
                   label: String(localized: "auth.field.confirm"),
                   placeholder: String(localized: "auth.register.confirmPasswordPlaceholder"),
-                  text: $confirmPassword,
+                  text: $validation.confirmation,
                   textContentType: .newPassword,
                   isSecure: true,
                   isPasswordVisible: isConfirmPasswordVisible,
@@ -140,25 +138,20 @@ struct GuestUpgradeView: View {
   }
 
   private var isFormValid: Bool {
-    !username.isEmpty && !email.isEmpty && !password.isEmpty && !confirmPassword.isEmpty
+    !username.isEmpty && !email.isEmpty && !validation.password.isEmpty && !validation.confirmation.isEmpty
   }
 
-  private func isValidEmail(_ value: String) -> Bool {
-    let pattern = #"^[A-Z0-9a-z._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$"#
-    return value.range(of: pattern, options: .regularExpression) != nil
+  private var localError: String? {
+    switch validation.failure {
+    case .invalidEmail: String(localized: "auth.error.invalidEmail")
+    case .passwordMismatch: String(localized: "auth.error.passwordsDontMatch")
+    case nil: nil
+    }
   }
 
   private func createAccount() async {
-    localError = nil
-    guard isValidEmail(email) else {
-      localError = String(localized: "auth.error.invalidEmail")
-      return
-    }
-    guard password == confirmPassword else {
-      localError = String(localized: "auth.error.passwordsDontMatch")
-      return
-    }
-    await authModel.linkAnonymousAccount(email: email, password: password, username: username)
+    guard validation.validate(email: email) else { return }
+    await authModel.linkAnonymousAccount(email: email, password: validation.password, username: username)
     if !authModel.errorState.isShowing { analytics.capture(.signUpCompleted) }
   }
 }

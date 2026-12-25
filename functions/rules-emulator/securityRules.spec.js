@@ -81,6 +81,28 @@ after(async () => {
   await testEnv.cleanup();
 });
 
+describe("favorites: private to their owner", () => {
+  const favorite = "users/alice/favorites/q1";
+
+  beforeEach(() => seed((admin) => admin.doc(favorite).set({ questionId: "q1" })));
+
+  test("the owner reads and lists them", async () => {
+    await assertSucceeds(db("alice").doc(favorite).get());
+    await assertSucceeds(db("alice").collection("users/alice/favorites").get());
+  });
+
+  test("nobody else can read, list or search them", async () => {
+    await assertFails(db("mallory").doc(favorite).get());
+    await assertFails(db("mallory").collection("users/alice/favorites").get());
+    await assertFails(db("mallory").collectionGroup("favorites").where("questionId", "==", "q1").get());
+  });
+
+  test("the owner cannot write them past the callables", async () => {
+    await assertFails(db("alice").doc("users/alice/favorites/q2").set({ questionId: "q2" }));
+    await assertFails(db("alice").doc(favorite).delete());
+  });
+});
+
 describe("users: no self-granted admin", () => {
   test("a new user doc with isAdmin is refused", async () => {
     await assertFails(db("mallory").doc("users/mallory").set(defaultUserData({ isAdmin: true })));
@@ -350,6 +372,23 @@ describe("account deletion: the owner's client cannot delete server-owned data",
   });
 });
 
+describe("answer counts", () => {
+  test("no client reads the full counts, which hold answers only one person gave", async () => {
+    const path = "questions/q1/serverState/answerStats";
+    await seed(async (admin) => {
+      await admin.doc("questions/q1").set({ source: "seeded", isAnnounced: true });
+      await admin.doc(path).set({ slots: { 0: { "My name is Ada": 1 } } });
+      await admin.doc("users/admin").set({ isAdmin: true });
+    });
+
+    await assertFails(db("alice").doc(path).get());
+    await assertFails(db("admin").doc(path).get());
+    await assertFails(db("alice").collection("questions/q1/serverState").get());
+    await assertFails(db("alice").collectionGroup("serverState").get());
+    await assertFails(db("alice").doc(path).set({ slots: {} }));
+  });
+});
+
 describe("storage", () => {
   const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
 
@@ -372,6 +411,33 @@ describe("storage", () => {
   test("answer slots 0 to 2 succeed and slot 3 is refused", async () => {
     await assertSucceeds(storage("alice").ref("answers/alice/q1/slot_2.jpg").put(jpeg, { contentType: "image/jpeg" }));
     await assertFails(storage("alice").ref("answers/alice/q1/slot_3.jpg").put(jpeg, { contentType: "image/jpeg" }));
+  });
+
+  // Clients show other people's photos through the download URL, whose token skips these rules.
+  test("only the owner reads a profile photo by its path", async () => {
+    const path = "profiles/alice/profile.jpg";
+    await assertSucceeds(storage("alice").ref(path).put(jpeg, { contentType: "image/jpeg" }));
+
+    await assertSucceeds(storage("alice").ref(path).getDownloadURL());
+    await assertFails(storage("mallory").ref(path).getDownloadURL());
+    const guest = testEnv.authenticatedContext("guest-1", { firebase: { sign_in_provider: "anonymous" } });
+    await assertFails(guest.storage().ref(path).getDownloadURL());
+    await assertFails(testEnv.unauthenticatedContext().storage().ref(path).getDownloadURL());
+  });
+
+  // Here and not in accountDeletion.spec.js: storage.rules reads Firestore of the project the
+  // emulator was started with, and only this file uses that project.
+  test("a deleted account cannot upload until its block ends", async () => {
+    const uploads = () => ["answers/alice/q1/slot_0.jpg", "profiles/alice/profile.jpg"]
+      .map((path) => storage("alice").ref(path).put(jpeg, { contentType: "image/jpeg" }));
+    const block = (expiresAt) => testEnv.withSecurityRulesDisabled((context) =>
+      context.firestore().doc("deletedAccounts/alice").set({ expiresAt }));
+
+    await block(new Date(Date.now() + 60_000));
+    for (const upload of uploads()) await assertFails(upload);
+
+    await block(new Date(Date.now() - 60_000));
+    for (const upload of uploads()) await assertSucceeds(upload);
   });
 
   test("an upload to another user's folder is refused", async () => {

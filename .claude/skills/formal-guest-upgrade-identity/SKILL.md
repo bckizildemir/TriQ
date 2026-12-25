@@ -73,4 +73,4 @@ until someone reclaims it or the Guest tries again.
 
 ## Coverage record
 
-Sync commit: `75ae1f2385a360b86b9a1f9c65d7545892a20839` (2026-12-20; re-read #173, #183, #268 and #269 against the model: `AuthModel` lost the badge backfill before sign-in completes, `resolveUsername` reads the current Auth email for username sign-in, the views gained analytics; `linkAnonymousAccount`, `signUp`, `claimUsername` and `releaseUsername` are unchanged, so the model still describes the code). The covered files are listed in `covered.txt`. Move the sync commit only after you re-read every change to them since it.
+Sync commit: `85664f060f3a8f089ac15a24d95c4b5f260ba3b8` (2026-12-23; #315 re-read all covered files. GuestUpgradeView clears only a stale local password mismatch when either edited field matches. Email-first and password-match submission guards, link arguments, and account/username transitions are unchanged. Guest identity TLC and the server replay passed; no model transition changed). The covered files are listed in `covered.txt`. Move the sync commit only after you re-read every change to them since it.

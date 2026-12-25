@@ -58,6 +58,7 @@ one-device evidence does not replace verification across two signed-in devices.
 - Test pending shared-list routing during first-run onboarding, current public-host Universal Links,
   unresolved/disabled/revoked links, sender link management, and recipient leave separately. Do not
   infer these from a successful share receipt.
-- Verified email change and username sign-in afterward, the guest sign-out warning, and analytics
-  consent across onboarding and settings have source paths in [the change map](./changes.md), but
-  no current recorded end-to-end proof in this map.
+- Verified email change and username sign-in afterward has source paths in [the change map](./changes.md),
+  but no current recorded end-to-end proof in this map. Analytics consent across onboarding, Home and
+  Profile was proved on 2026-12-23 ([Guest onboarding](./guest-onboarding.md)); switching it in Profile,
+  Allow on the Home sheet and what a Release build sends were not.

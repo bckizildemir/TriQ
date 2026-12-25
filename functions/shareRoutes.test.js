@@ -6,14 +6,14 @@ const vm = require("node:vm");
 const {
   canonicalListShareUrl,
   canonicalQuestionUrl,
-  listShareCodeFromPath,
+  listShareRouteFromPath,
 } = require("./shareRoutes");
 const { renderListSharePage, renderListUnavailablePage } = require("./listSharePage");
 
 test("list share routes parse modern and legacy paths", () => {
-  assert.equal(listShareCodeFromPath("/share/lists/share-code"), "share-code");
-  assert.equal(listShareCodeFromPath("/l/share-code"), "share-code");
-  assert.equal(listShareCodeFromPath("/share/lists/share%20code?utm=test"), "share code");
+  assert.deepEqual(listShareRouteFromPath("/share/lists/share-code"), { code: "share-code" });
+  assert.deepEqual(listShareRouteFromPath("/l/share-code"), { code: "share-code" });
+  assert.deepEqual(listShareRouteFromPath("/share/lists/share%20code?utm=test"), { code: "share code" });
 });
 
 test("share routes and pages use only the running project's host", async (t) => {
@@ -78,11 +78,12 @@ test("share routes and pages use only the running project's host", async (t) => 
 });
 
 test("share routes return null for malformed or path-walking ids", () => {
-  const { questionIdFromPath, listShareCodeFromPath } = require("./shareRoutes");
+  const { questionIdFromPath, listShareRouteFromPath } = require("./shareRoutes");
 
   assert.equal(questionIdFromPath("/q/%E0"), null);
   assert.equal(questionIdFromPath("/q/Q%2FuserAnswers%2Fvictim"), null);
-  assert.equal(listShareCodeFromPath("/share/lists/%E0"), null);
-  assert.equal(listShareCodeFromPath("/l/a%2Fb"), null);
+  assert.deepEqual(listShareRouteFromPath("/share/lists/%E0"), { code: null });
+  assert.deepEqual(listShareRouteFromPath("/l/a%2Fb"), { code: null });
+  assert.equal(listShareRouteFromPath("/share/lists-extra/abc"), null);
   assert.equal(questionIdFromPath("/q/abc123"), "abc123");
 });

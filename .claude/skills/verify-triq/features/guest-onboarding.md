@@ -1,11 +1,13 @@
 # Guest onboarding
 
 A first launch on a fresh device shows the sign-in screen. "Continue as Guest" signs in
-anonymously, then a five-step intro runs: welcome, example, value, sharing, permissions. The last
+anonymously, then a six-step intro runs: welcome, example, value, sharing, usage data, permissions. The last
 step needs the legal toggle, and "See Today's Questions" lands on Home. Every other feature starts
 here. Proved end to end on 2026-10-15 (run `2026-10-15-005622-39fa`, iPhone 12, iOS 26.5, English)
 and on 2026-10-21 (run `2026-10-21-140704-1396`, iOS 27.0, English, Back included). Re-driven
 2026-11-12 (run `2026-11-12-180550-18bb`, iOS 27.0, English), sign-in form and legal links included.
+Re-driven 2026-12-23 with the usage-data step (runs `2026-12-23-171255-5052` and `2026-12-23-173111-3308`,
+iOS 27.0, English).
 
 **Data class: writes staging (free).** The guest tap creates one anonymous Firebase Auth user and
 the finish writes onboarding fields to `users/<uid>`. One disposable guest per run, on staging only
@@ -19,15 +21,21 @@ the finish writes onboarding fields to `users/<uid>`. One disposable guest per r
 - `login-username` the first field takes an email or a username: a username goes through the callable
   `resolveUsername` first. An unknown name shows an alert (a `Sheet` named "Error") with "User not
   found." and an OK button; the server log shows `resolveusername` 404. An unknown email with a
-  password shows "The supplied auth credential is malformed or has expired." instead.
+  password shows "Wrong username or password." instead.
 - `login-register` "Don't have an account?" pushes a Sign Up screen: `Heading` "Sign Up", `BackButton`,
   Username / Email / Password / Confirm password fields, two eye buttons, "Sign Up". The recipe does
   not use it (a run's account comes from the guest upgrade, see [Profile](./profile.md)); `BackButton`
   returns to the sign-in screen.
-- `guest` "Continue as Guest" opens the intro at `Onboarding progress` = `20 percent`.
-- `intro` four taps on `onboarding-continue-button` (label "Continue") reach `100 percent`, 20 percent
-  per step. A "Skip" button shows on all steps but the last (Skip jumps to the last step). From step 2
+- `guest` "Continue as Guest" opens the intro at `Onboarding progress` = `16 percent`.
+- `intro` the steps read `16`, `33`, `50`, `66`, `83` and `100 percent`. Four taps on
+  `onboarding-continue-button` (label "Continue") reach `83 percent`, the usage-data step. A "Skip" button shows on all steps but the last (Skip jumps to the last step). From step 2
   a Button with label "Back" and identifier `chevron.left` goes one step back.
+- `usage-data` step five, "Help improve TriQ". **`onboarding-continue-button` reads "Allow" here: a blind
+  tap gives consent.** `onboarding-analytics-not-now-button` ("Not now") is the other answer. Both go to
+  the last step. Not now takes back an earlier Allow (#372) and leaves an earlier firm no alone.
+- `usage-data-home` after Not now, Home shows the sheet "Share anonymous usage data?" once
+  (`analytics-prompt-allow-button`, `analytics-prompt-decline-button` "No thanks"). It cannot be swiped
+  away, it comes back after a relaunch until it is answered, and that answer is final.
 - `permissions` the last step has two "Allow" buttons (Notifications, Photos). They are optional;
   a tap opens the system prompt. The recipe does not tap them.
 - `legal` `onboarding-continue-button` reads "See Today's Questions" and is `[disabled]` until the
@@ -54,23 +62,49 @@ Preconditions: a fresh run through `vt doctor` (exit 0, `appcheck:` line present
   --label "Don't have an account?"` shows Sign Up, `vt tap --id BackButton` returns.
 - `vt tap --once --label 'Continue as Guest' --element-type Button`
   (`--once`: a second tap could create a second guest user).
-- Expect `GenericElement | Onboarding progress | | 20 percent` and `onboarding-continue-button`.
+- Expect `GenericElement | Onboarding progress | | 16 percent` and `onboarding-continue-button`.
   `vt shot onboarding-welcome`, `vt tree onboarding-welcome`.
-- `vt tap --id onboarding-continue-button`: expect `40 percent` and the Back button. `vt tap --id
-  chevron.left`: expect `20 percent`. This checks Back.
-- Four times: `vt tap --id onboarding-continue-button`. Expect `100 percent`, two "Allow" buttons
+- `vt tap --id onboarding-continue-button`: expect `33 percent` and the Back button. `vt tap --id
+  chevron.left`: expect `16 percent`. This checks Back.
+- Four times: `vt tap --id onboarding-continue-button`. Expect `83 percent`, "Help improve TriQ" and the
+  button label "Allow".
+- `vt tap --id onboarding-analytics-not-now-button` (the default answer; see "The usage-data answer" to
+  test consent). Expect `100 percent`, two "Allow" buttons
   (do not tap), no "Skip", and `See Today's Questions … [disabled]`.
 - `vt tap --label 'Agree to the legal terms' --element-type Button`. The button is now enabled.
   `vt shot onboarding-final-legal-on`.
-- `vt tap --id onboarding-continue-button`. Wait about 5 s. Expect `Today's Questions`, at least
+- `vt tap --id onboarding-continue-button`. Wait about 8 s. After Not now the usage-data
+  sheet covers Home: `vt tap --id analytics-prompt-decline-button`. Expect `Today's Questions`, at least
   one `question-card-home.today-<id>`, the `home-category-chip-*` buttons, and three `RadioButton`
   tabs. `vt shot home`, `vt tree home`.
 - The guest uid: `xcrun simctl spawn <UDID> log show --last 15m --predicate 'process == "TTB"' | grep -oE 'users/[A-Za-z0-9]{20,}' | sort -u`.
   On 2026-11-12 this printed nothing (no `users/<uid>` line in the log): write `uid not in log` in the
-  `staging=` line and name the account by its username once it has one.
+  `staging=` line and name the account by its username once it has one. On 2026-12-23 it printed 3 uids for
+  4 guests.
 - Record: `feature=guest-onboarding entry=first-launch result=pass` and the `staging=` line with the uid.
 - On the last step, read the legal links from `vt ui` (`Link | Terms of Service`, `Link | Privacy Policy`):
   do not tap them.
+
+### The usage-data answer (consent changes only)
+
+Proved on 2026-12-23 (run `2026-12-23-173111-3308`). The answer is per device, not per account. Read it,
+never write it, after each step:
+`xcrun simctl spawn <UDID> defaults read "$(xcrun simctl get_app_container <UDID> app.berke.can.kizildemir.ttb.staging data)/Library/Preferences/app.berke.can.kizildemir.ttb.staging" analytics.consent.v1`.
+The Profile switch is `profile-analytics-toggle` (see [Profile](./profile.md)). Relaunch with
+`xcrun simctl terminate <UDID> app.berke.can.kizildemir.ttb.staging`, then `vt launch`.
+
+| Path on the usage-data step | Saved answer | Home sheet | Switch, also after a relaunch |
+|---|---|---|---|
+| Allow, Back (`chevron.left`), Not now | `granted`, `granted`, `undetermined` | yes; No thanks saves `denied` | 0 |
+| Not now, never allowed | no key | yes; No thanks saves `denied` | 0 |
+| Not now, `denied` from an earlier guest on this device | `denied` | no | 0 |
+| Allow | `granted` | no | 1 |
+
+- Profile cannot open while the sheet is up, so after Not now the saved answer and the sheet prove the
+  withdrawal; the switch is read after No thanks.
+- A fresh answer needs a fresh app: sign out in Profile ("Sign out anyway"), `xcrun simctl uninstall <UDID>
+  app.berke.can.kizildemir.ttb.staging`, `vt install`, `vt launch`. Sign-out alone keeps the answer.
+- Debug builds send no analytics, so this proves the answer, not what reaches PostHog.
 
 ## Gotchas
 

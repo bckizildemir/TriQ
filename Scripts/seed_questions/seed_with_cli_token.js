@@ -183,7 +183,6 @@ function normalizeQuestion(question) {
     category,
     localizedTexts,
     answers: Array.isArray(question.answers) ? question.answers : [],
-    favoriteUserIds: Array.isArray(question.favoriteUserIds) ? question.favoriteUserIds : [],
   };
 }
 

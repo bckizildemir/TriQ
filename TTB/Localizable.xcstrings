@@ -7254,6 +7254,23 @@
         }
       }
     },
+    "auth.error.wrongCredentials" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wrong username or password."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kullanıcı adı veya şifre yanlış."
+          }
+        }
+      }
+    },
     "auth.field.account" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11491,13 +11508,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your profile, answers, favorites, AI history, AI usage data, and uploaded images will be deleted. Questions you published stay visible."
+            "value" : "Your profile, answers, favorites, AI history, AI usage data, and uploaded images will be deleted. Questions you published are deleted too, with everyone's answers to them."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Profilin, cevapların, favorilerin, AI geçmişin, AI kullanım verilerin ve yüklediğin görseller silinir. Yayınladığın sorular görünür kalir."
+            "value" : "Profilin, cevapların, favorilerin, AI geçmişin, AI kullanım verilerin ve yüklediğin görseller silinir. Yayınladığın sorular da herkesin verdiği cevaplarla birlikte silinir."
           }
         }
       }
@@ -11610,13 +11627,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Questions you published stay visible."
+            "value" : "Questions you published are deleted too, with everyone's answers to them."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yayınladığın sorular görünür kalir."
+            "value" : "Yayınladığın sorular da herkesin verdiği cevaplarla birlikte silinir."
           }
         }
       }
@@ -14101,6 +14118,42 @@
     },
     "Share Options" : {
 
+    },
+    "sharedList.answersIncluded" : {
+      "comment" : "Sent and Received list row: answers-included sharing mode, not a count of available answers.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sender’s answer sharing enabled"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gönderenin yanıt paylaşımı açık"
+          }
+        }
+      }
+    },
+    "sharedList.questionsOnly" : {
+      "comment" : "Sent and Received list row: only the questions were shared, without the sender’s answers.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questions only"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yalnızca sorular"
+          }
+        }
+      }
     },
     "share.answerLine" : {
       "extractionState" : "manual",

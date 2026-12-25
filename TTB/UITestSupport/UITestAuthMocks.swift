@@ -64,6 +64,16 @@ final class UITestAuthProvider: AuthModelAuthProviding {
     }
 
     func signIn(withEmail email: String, password: String) async throws {
+        if UITestLaunchOptions.shouldFailSignInWrongPassword {
+            throw NSError(
+                domain: AuthErrors.domain,
+                code: AuthErrorCode.invalidCredential.rawValue,
+                userInfo: [
+                    NSLocalizedDescriptionKey:
+                        "The supplied auth credential is malformed or has expired."
+                ]
+            )
+        }
         currentUser = UITestAuthUser(uid: "ui-test-signed-in-user", isAnonymous: false, email: email)
     }
 
@@ -171,6 +181,16 @@ enum UITestAuthModelFactory {
             auth: UITestAuthProvider(
                 currentUser: UITestAuthUser(uid: "ui-test-anonymous-user", isAnonymous: true)
             ),
+            usernameService: UITestUsernameService(),
+            userDocumentManager: UITestUserDocumentManager(),
+            accountDeletionService: UITestAccountDeletionService()
+        )
+        return AuthModel(dependencies: dependencies, registersAuthListener: true)
+    }
+
+    static func signedOut() -> AuthModel {
+        let dependencies = AuthModelDependencies(
+            auth: UITestAuthProvider(currentUser: nil),
             usernameService: UITestUsernameService(),
             userDocumentManager: UITestUserDocumentManager(),
             accountDeletionService: UITestAccountDeletionService()

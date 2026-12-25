@@ -1,6 +1,7 @@
 const crypto = require("node:crypto");
 const { HttpsError } = require("firebase-functions/v2/https");
 const { requiredDocId } = require("./firestoreIds");
+const { assertLiveAccountInTransaction } = require("./deletedAccounts");
 const { canonicalListShareUrl } = require("./shareRoutes");
 const { questionPreviewsForListShare } = require("./listSharePage");
 
@@ -24,30 +25,38 @@ async function createQuestionListShare({
 
   const listSnapshot = await listRef.get();
   const list = assertOwnedQuestionList(listSnapshot, uid);
-  const questionIds = normalizedQuestionIds(list.questionIds);
+  const readQuestionIds = normalizedQuestionIds(list.questionIds);
 
   const ownerDisplayName = await displayNameForUser(db, uid);
   const ownerAnswerSnapshots = includeOwnerAnswers
-    ? await answerSnapshotsForUser(db, uid, questionIds)
+    ? await answerSnapshotsForUser(db, uid, readQuestionIds)
     : {};
   const shareCode = createShareCode();
 
-  await shareRef.set({
-    ownerId: uid,
-    ownerDisplayName,
-    sourceListId: listId,
-    listName: normalizedListName(list.name),
-    questionIds,
-    includeOwnerAnswers,
-    ownerAnswerSnapshots,
-    shareCode,
-    shareCodePrefix: shareCode.slice(0, 6),
-    recipientCap: DEFAULT_RECIPIENT_CAP,
-    acceptedRecipientCount: 0,
-    status: "active",
-    isLinkEnabled: true,
-    createdAt: now,
-    updatedAt: now,
+  await db.runTransaction(async (transaction) => {
+    await assertLiveAccountInTransaction(transaction, db, uid);
+    // Deleting an account takes its questions out of the list first, then out of the shares it
+    // finds. Reading the list here keeps a question that is already gone out of a new share.
+    const currentList = assertOwnedQuestionList(await transaction.get(listRef), uid);
+    const currentQuestionIds = normalizedQuestionIds(currentList.questionIds);
+    const questionIds = readQuestionIds.filter((id) => currentQuestionIds.includes(id));
+    transaction.set(shareRef, {
+      ownerId: uid,
+      ownerDisplayName,
+      sourceListId: listId,
+      listName: normalizedListName(list.name),
+      questionIds,
+      includeOwnerAnswers,
+      ownerAnswerSnapshots: snapshotsOf(questionIds, ownerAnswerSnapshots),
+      shareCode,
+      shareCodePrefix: shareCode.slice(0, 6),
+      recipientCap: DEFAULT_RECIPIENT_CAP,
+      acceptedRecipientCount: 0,
+      status: "active",
+      isLinkEnabled: true,
+      createdAt: now,
+      updatedAt: now,
+    });
   });
 
   return shareResponse(shareRef.id, shareCode);
@@ -69,24 +78,7 @@ async function previewQuestionListShare({ db, user, data }) {
   // response; the stored copy is refreshed in acceptQuestionListShare, which needs a signed-in user.
   const ownerDisplayName = await currentShareOwnerDisplayName(db, share);
 
-  let isAccepted = false;
-  if (user?.uid) {
-    const recipientSnapshot = await shareSnapshot.ref.collection("recipients").doc(user.uid).get();
-    // A revoked share withdraws access even when the recipient document has not caught up:
-    // revokeShareRef updates the share before batching recipient statuses, so the two can
-    // disagree if that batch fails.
-    isAccepted = recipientSnapshot.exists
-      && recipientSnapshot.data()?.status === "accepted"
-      && share.status === "active";
-  }
-
-  // Disabling a link stops new claims; it does not withdraw access from recipients who
-  // already accepted, so an existing recipient re-opening the link is still routed to
-  // their shared list. Revocation is what withdraws access, and it flips accepted
-  // recipient documents to "revoked", so this cannot let a revoked recipient back in.
-  if (!isAccepted && !shareIsClaimable(share)) {
-    throw new HttpsError("failed-precondition", "This share link is not accepting recipients.");
-  }
+  const { isAccepted } = await assertSharePreviewOpen({ db, user, shareSnapshot });
 
   const questionPreviewResult = await questionPreviewsForListShare(
     db,
@@ -126,13 +118,16 @@ async function acceptQuestionListShare({
   const ownerDisplayName = typeof share.ownerId === "string"
     ? await displayNameForUser(db, share.ownerId)
     : share.ownerDisplayName || "TriQ user";
+  const blockRefs = blockRefsBetween(db, uid, share.ownerId);
   const now = createServerTimestamp();
 
   await db.runTransaction(async (transaction) => {
-    const [currentShareSnapshot, recipientSnapshot, acceptedRecipientsSnapshot] = await Promise.all([
+    await assertLiveAccountInTransaction(transaction, db, uid);
+    const [currentShareSnapshot, recipientSnapshot, acceptedRecipientsSnapshot, blocks] = await Promise.all([
       transaction.get(shareRef),
       transaction.get(recipientRef),
       transaction.get(acceptedRecipientsQuery(shareRef)),
+      Promise.all(blockRefs.map((ref) => transaction.get(ref))),
     ]);
     const share = currentShareSnapshot.data() || {};
     // The share was found by code outside this transaction. The owner may have regenerated
@@ -157,6 +152,11 @@ async function acceptQuestionListShare({
 
     if (share.ownerId === uid) {
       throw new HttpsError("failed-precondition", "Owners cannot accept their own share link.");
+    }
+
+    // The same answer as for a closed link, so nobody learns that they were blocked.
+    if (blocks.some((block) => block.exists)) {
+      throw new HttpsError("failed-precondition", "This share link is not accepting recipients.");
     }
 
     // Recipient identities stay in the recipients subcollection, which recipients cannot
@@ -201,6 +201,7 @@ async function disableQuestionListShare({
   const now = createServerTimestamp();
 
   await db.runTransaction(async (transaction) => {
+    await assertLiveAccountInTransaction(transaction, db, uid);
     const shareSnapshot = await transaction.get(shareRef);
     assertOwnedShare(shareSnapshot, uid);
     transaction.update(shareRef, {
@@ -227,6 +228,7 @@ async function regenerateQuestionListShareLink({
   const ownerDisplayName = await displayNameForUser(db, uid);
 
   await db.runTransaction(async (transaction) => {
+    await assertLiveAccountInTransaction(transaction, db, uid);
     const shareSnapshot = await transaction.get(shareRef);
     assertOwnedShare(shareSnapshot, uid);
     transaction.update(shareRef, {
@@ -272,6 +274,7 @@ async function leaveQuestionListShare({
   const now = createServerTimestamp();
 
   await db.runTransaction(async (transaction) => {
+    await assertLiveAccountInTransaction(transaction, db, uid);
     const [shareSnapshot, recipientSnapshot, acceptedRecipientsSnapshot] = await Promise.all([
       transaction.get(shareRef),
       transaction.get(recipientRef),
@@ -323,11 +326,13 @@ async function sendQuestionListShareReply({
   }
 
   const questionIds = normalizedQuestionIds(share.questionIds);
-  const latestReplyAnswerSnapshots = await answerSnapshotsForUser(db, uid, questionIds);
+  const answerSnapshots = await answerSnapshotsForUser(db, uid, questionIds);
+  let latestReplyAnswerSnapshots;
   const recipientDisplayName = await displayNameForUser(db, uid);
   // Re-check the share and the membership inside the transaction: the recipient may have
   // left, or the owner revoked, since the plain reads above.
   await db.runTransaction(async (transaction) => {
+    await assertLiveAccountInTransaction(transaction, db, uid);
     const [currentShareSnapshot, currentRecipientSnapshot] = await Promise.all([
       transaction.get(shareRef),
       transaction.get(recipientRef),
@@ -338,13 +343,17 @@ async function sendQuestionListShareReply({
     if (!currentRecipientSnapshot.exists || currentRecipientSnapshot.data()?.status !== "accepted") {
       throw new HttpsError("permission-denied", "Shared question list is not accepted.");
     }
-    transaction.set(recipientRef, {
+    latestReplyAnswerSnapshots = snapshotsOf(
+      normalizedQuestionIds(currentShareSnapshot.data()?.questionIds),
+      answerSnapshots
+    );
+    transaction.update(recipientRef, {
       recipientDisplayName,
       latestReplyAnswerSnapshots,
       repliedAt: now,
       unreadByOwner: true,
       updatedAt: now,
-    }, { merge: true });
+    });
     transaction.update(shareRef, { updatedAt: now });
   });
 
@@ -365,8 +374,13 @@ async function markQuestionListShareReplySeen({
   const now = createServerTimestamp();
 
   await db.runTransaction(async (transaction) => {
+    await assertLiveAccountInTransaction(transaction, db, uid);
     const shareSnapshot = await transaction.get(shareRef);
     assertOwnedShare(shareSnapshot, uid);
+    const recipientSnapshot = await transaction.get(recipientRef);
+    if (!recipientSnapshot.exists) {
+      throw new HttpsError("not-found", "Shared question list recipient not found.");
+    }
     transaction.update(recipientRef, {
       unreadByOwner: false,
       seenByOwnerAt: now,
@@ -386,10 +400,20 @@ async function revokeSharesForSourceList({
   const snapshot = await db.collection("questionListShares")
     .where("ownerId", "==", ownerId)
     .where("sourceListId", "==", sourceListId)
-    .where("status", "==", "active")
     .get();
 
+  let revokedCount = 0;
   for (const shareSnapshot of snapshot.docs) {
+    const status = shareSnapshot.data().status;
+    if (status === "revoked") {
+      // The share write can succeed before the recipient batch fails.
+      await revokeAcceptedRecipients(db, shareSnapshot.ref, createServerTimestamp());
+      continue;
+    }
+    if (status !== "active") {
+      continue;
+    }
+    revokedCount += 1;
     await revokeShareRef({
       db,
       shareRef: shareSnapshot.ref,
@@ -398,7 +422,7 @@ async function revokeSharesForSourceList({
     });
   }
 
-  return { revokedCount: snapshot.docs.length };
+  return { revokedCount };
 }
 
 async function revokeShareRef({
@@ -408,16 +432,22 @@ async function revokeShareRef({
   createServerTimestamp,
 }) {
   const now = createServerTimestamp();
-  const shareSnapshot = await shareRef.get();
-  assertOwnedShare(shareSnapshot, ownerId);
-
-  await shareRef.update({
-    status: "revoked",
-    isLinkEnabled: false,
-    revokedAt: now,
-    updatedAt: now,
+  await db.runTransaction(async (transaction) => {
+    await assertLiveAccountInTransaction(transaction, db, ownerId);
+    const shareSnapshot = await transaction.get(shareRef);
+    assertOwnedShare(shareSnapshot, ownerId);
+    transaction.update(shareRef, {
+      status: "revoked",
+      isLinkEnabled: false,
+      revokedAt: now,
+      updatedAt: now,
+    });
   });
 
+  await revokeAcceptedRecipients(db, shareRef, now);
+}
+
+async function revokeAcceptedRecipients(db, shareRef, now) {
   const recipientsSnapshot = await shareRef.collection("recipients").get();
   const batch = db.batch();
   for (const recipientSnapshot of recipientsSnapshot.docs) {
@@ -445,6 +475,10 @@ async function shareSnapshotForCode(db, shareCode) {
     throw new HttpsError("not-found", "Share link not found.");
   }
   return shareSnapshot;
+}
+
+function snapshotsOf(questionIds, snapshots) {
+  return Object.fromEntries(Object.entries(snapshots).filter(([id]) => questionIds.includes(id)));
 }
 
 async function answerSnapshotsForUser(db, userId, questionIds) {
@@ -482,8 +516,56 @@ async function currentShareOwnerDisplayName(db, share) {
   return displayNameForUser(db, share.ownerId);
 }
 
+// A block works in both directions.
+function blockRefsBetween(db, uid, otherId) {
+  if (typeof otherId !== "string" || otherId.length === 0) {
+    return [];
+  }
+  return [[uid, otherId], [otherId, uid]].map(([blocker, blocked]) =>
+    db.collection("users").doc(blocker).collection("blockedUsers").doc(blocked)
+  );
+}
+
 function shareIsClaimable(share) {
   return share.status === "active" && share.isLinkEnabled === true;
+}
+
+// Preview, and a report or block that uses the share code, share this check. An accepted
+// recipient keeps access after the link is disabled or a block is written. Everyone else
+// gets the closed-link error for a disabled link and for a block, so the two look the same.
+async function assertSharePreviewOpen({ db, user, shareSnapshot, get = (ref) => ref.get() }) {
+  const share = shareSnapshot.data() || {};
+  let isAccepted = false;
+  if (user?.uid) {
+    const recipientSnapshot = await get(shareSnapshot.ref.collection("recipients").doc(user.uid));
+    // A revoked share withdraws access even when the recipient document has not caught up:
+    // revokeShareRef updates the share before batching recipient statuses, so the two can
+    // disagree if that batch fails.
+    isAccepted = recipientSnapshot.exists
+      && recipientSnapshot.data()?.status === "accepted"
+      && share.status === "active";
+  }
+
+  // Disabling a link stops new claims; it does not withdraw access from recipients who
+  // already accepted, so an existing recipient re-opening the link is still routed to
+  // their shared list. Revocation is what withdraws access, and it flips accepted
+  // recipient documents to "revoked", so this cannot let a revoked recipient back in.
+  if (!isAccepted && !shareIsClaimable(share)) {
+    throw new HttpsError("failed-precondition", "This share link is not accepting recipients.");
+  }
+
+  // The same answer as for a closed link, so a blocked reader cannot tell blocking from
+  // ordinary unavailability. An accepted recipient keeps the access they already have.
+  if (!isAccepted && user?.uid) {
+    const blocks = await Promise.all(
+      blockRefsBetween(db, user.uid, share.ownerId).map((ref) => get(ref))
+    );
+    if (blocks.some((block) => block.exists)) {
+      throw new HttpsError("failed-precondition", "This share link is not accepting recipients.");
+    }
+  }
+
+  return { isAccepted, share };
 }
 
 function shareResponse(shareId, shareCode) {
@@ -590,4 +672,8 @@ module.exports = {
   revokeQuestionListShare,
   revokeSharesForSourceList,
   sendQuestionListShareReply,
+  assertSharePreviewOpen,
+  currentShareOwnerDisplayName,
+  shareIsClaimable,
+  shareSnapshotForCode,
 };

@@ -16,6 +16,8 @@ enum UITestGuestFavoriteSeed {
     /// The model's own key, not a second copy of the literal. A rename there would otherwise leave
     /// this writing where nothing reads, and the harness would start with no favorites at all.
     static let favoritesKey = GuestFavoriteModel.defaultFavoritesKey
+    static let ownerKey = GuestFavoriteModel.defaultOwnerKey
+    static let ownerUID = "ui-test-anonymous-user"
 
     /// The one question `UITestProfileRootView` loads, so a seeded guest favorite resolves to a real card.
     static let profileQuestionID = "ui-test-profile-question"
@@ -26,15 +28,18 @@ enum UITestGuestFavoriteSeed {
     static func apply(to storage: UserDefaults) {
         if UITestLaunchOptions.shouldSeedGuestFavoriteProfileQuestion {
             storage.set([profileQuestionID], forKey: favoritesKey)
+            storage.set(ownerUID, forKey: ownerKey)
             return
         }
 
         guard UITestLaunchOptions.shouldSeedGuestFavoritesOneBelowCap else {
             storage.removeObject(forKey: favoritesKey)
+            storage.removeObject(forKey: ownerKey)
             return
         }
 
         storage.set(oneBelowCapIDs, forKey: favoritesKey)
+        storage.set(ownerUID, forKey: ownerKey)
     }
 
     /// Derived from the cap rather than written out, so raising the cap cannot leave this stale.

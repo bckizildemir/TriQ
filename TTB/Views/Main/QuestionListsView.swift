@@ -683,6 +683,7 @@ struct QuestionListQuestionPickerView: View {
                                 .font(.title3)
                                 .foregroundStyle(currentList.questionIds.contains(question.id) ? Color.green : Color.accentColor)
                         }
+                        .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
                 }
@@ -820,6 +821,7 @@ struct QuestionListSelectionSheet: View {
                                     Image(systemName: list.questionIds.contains(question.id) ? "checkmark.circle.fill" : "circle")
                                         .foregroundStyle(list.questionIds.contains(question.id) ? Color.green : Color.secondary)
                                 }
+                                .contentShape(.rect)
                             }
                             .buttonStyle(.plain)
                         }

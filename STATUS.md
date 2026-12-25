@@ -3,6 +3,15 @@
 The hand-off file. Read it at session start; update it before the final report.
 Every PR or issue number goes with a plain title.
 
+
+## Answer image retry: stale wait after a URL change (#252, 2026-12-23)
+
+The retry model now checks the generation and newest failure token after a wait. A stale success
+cannot reload the replacement image, and a stale cancellation cannot alter its retry count or token.
+Cancelling the current wait still lets the same failure retry when the view returns.
+Direct macOS Swift Testing: main RED on all four new cases, candidate GREEN 19/19; iOS app build,
+simulator and verify-triq were not run. Evidence: `~/verify-evidence/triq/issue-252-image-retry-20261223/`.
+
 ## PostHog analytics (branch `feat/posthog-analytics`, 2026-12-02, not pushed, refs #256 privacy manifest)
 
 Opt-in, anonymous product analytics on the EU host. Nothing is sent before the user taps Allow (onboarding step or the
@@ -91,6 +100,11 @@ Previous focus, done 3/3: #151 (guest upgrade username) fixed in #161; #152 (old
 2026-12-23
 
 Last session:
+- 2026-12-23: #372 (Not now after Allow left usage-data sharing on) fixed in a draft PR stacked on #336 (staging
+  setup). Not now takes back an Allow, Home asks once more (owner decision, 23.12.2026), a firm no stays. Proof:
+  before `~/verify-evidence/triq/2026-12-23-171255-5052`, after `~/verify-evidence/triq/2026-12-23-173111-3308`.
+  The verify-triq onboarding recipe now knows the usage-data step. Open, not fixed: Allow, Back, Skip leaves sharing
+  on; events queued before a withdrawal may still be sent (read in the PostHog SDK source, not run).
 - 2026-12-23 (review fixes on draft PR #336, Debug builds and every test use a staging Firebase project): the real
   staging plist is tracked and `TTB/Secrets.xcconfig.template` pins its app id and key (without that, CI's test host
   stops at launch). The staging reset allows only `triq-staging-20261217`. The Firebase skills and runbooks default

@@ -157,6 +157,7 @@ final class GuestFavoriteModelTests: XCTestCase {
     }
 
     func testPersistsFavoritesAcrossModelReinitialization() {
+        storage.set("guest-1", forKey: "guest.favorite.ownerUID.test")
         let firstModel = makeModel()
         _ = firstModel.addFavorite(questionId: "q1")
         _ = firstModel.addFavorite(questionId: "q2")
@@ -166,7 +167,47 @@ final class GuestFavoriteModelTests: XCTestCase {
         XCTAssertEqual(secondModel.guestFavorites, ["q1", "q2"])
     }
 
+    func testFavoritesBoundToAGuestSurviveReloadForThatSameGuest() {
+        let firstModel = makeModel()
+        firstModel.bindOwner("guest-1")
+        _ = firstModel.addFavorite(questionId: "q1")
+        _ = firstModel.addFavorite(questionId: "q2")
+
+        let secondModel = makeModel()
+        secondModel.bindOwner("guest-1")
+
+        XCTAssertEqual(secondModel.guestFavorites, ["q1", "q2"])
+        XCTAssertEqual(storage.string(forKey: "guest.favorite.ownerUID.test"), "guest-1")
+    }
+
+    func testFavoritesBoundToAGuestAreDiscardedWhenADifferentGuestBinds() {
+        let firstModel = makeModel()
+        firstModel.bindOwner("guest-1")
+        _ = firstModel.addFavorite(questionId: "q1")
+
+        let secondModel = makeModel()
+        secondModel.bindOwner("guest-2")
+
+        XCTAssertEqual(secondModel.guestFavorites, [])
+        XCTAssertEqual(storage.stringArray(forKey: "guest.favorite.questionIds.test") ?? [], [])
+        XCTAssertEqual(storage.string(forKey: "guest.favorite.ownerUID.test"), "guest-2")
+    }
+
+    func testUnownedPersistedFavoritesAreDiscardedOnLoad() {
+        storage.set(["q1", "q2"], forKey: "guest.favorite.questionIds.test")
+
+        let model = GuestFavoriteModel(
+            storage: storage,
+            favoritesKey: "guest.favorite.questionIds.test",
+            ownerKey: "guest.favorite.ownerUID.test"
+        )
+
+        XCTAssertEqual(model.guestFavorites, [])
+        XCTAssertEqual(storage.stringArray(forKey: "guest.favorite.questionIds.test") ?? [], [])
+    }
+
     func testInitializationNormalizesAndCapsCorruptedPersistedFavorites() {
+        storage.set("guest-1", forKey: "guest.favorite.ownerUID.test")
         storage.set(
             [" q1 ", "", "q1", " q2", "q3 ", "q4", "q5", "q6", "q7", "q8", "q9", "q10", "q11"],
             forKey: "guest.favorite.questionIds.test"
@@ -217,9 +258,13 @@ final class GuestFavoriteModelTests: XCTestCase {
     }
 
     private func makeModel() -> GuestFavoriteModel {
-        GuestFavoriteModel(
+        if storage.string(forKey: "guest.favorite.ownerUID.test") == nil {
+            storage.set("guest-1", forKey: "guest.favorite.ownerUID.test")
+        }
+        return GuestFavoriteModel(
             storage: storage,
-            favoritesKey: "guest.favorite.questionIds.test"
+            favoritesKey: "guest.favorite.questionIds.test",
+            ownerKey: "guest.favorite.ownerUID.test"
         )
     }
 }

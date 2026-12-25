@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import TTB
 
@@ -85,5 +86,33 @@ struct OnboardingViewModelTests {
         viewModel.goBack()
         #expect(viewModel.pendingStep == .value)
         #expect(viewModel.isMovingBack)
+    }
+
+    /// The answer belongs to the device, so a new guest can reach this step with an old one saved.
+    @Test(
+        "Not now takes back an Allow, and changes no other saved answer",
+        .bug("https://github.com/bckizildemir/TriQ/issues/372"),
+        arguments: [
+            (saved: AnalyticsConsent.granted, expected: AnalyticsConsent.undetermined, homeAsks: true),
+            (saved: .undetermined, expected: .undetermined, homeAsks: true),
+            (saved: .denied, expected: .denied, homeAsks: false)
+        ]
+    )
+    func notNowTakesBackOnlyAnAllow(saved: AnalyticsConsent, expected: AnalyticsConsent, homeAsks: Bool) throws {
+        let suite = "OnboardingViewModelTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = AnalyticsConsentStore(userDefaults: defaults)
+        let consentModel = AnalyticsConsentModel(store: store, service: NoOpAnalyticsService())
+        consentModel.set(saved)
+        let viewModel = OnboardingViewModel()
+        viewModel.currentStep = .analytics
+
+        viewModel.postponeAnalytics(consentModel)
+
+        #expect(store.consent == expected)
+        #expect(consentModel.isGranted == false)
+        #expect(consentModel.needsDecision == homeAsks)
+        #expect(viewModel.pendingStep == .permissions)
     }
 }

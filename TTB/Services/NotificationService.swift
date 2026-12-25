@@ -21,7 +21,9 @@ final class NotificationService: NSObject, ObservableObject {
     private var deviceListener: ListenerRegistration?
     private var fcmToken: String?
     private var hasAPNSToken = false
-    private var lastKnownUserID: String?
+    private lazy var tokenOwnership = PushTokenOwnership { [weak self] in
+        try await self?.deleteFCMToken()
+    }
     private let logger = Logger(
         subsystem: Bundle.main.bundleIdentifier ?? "com.ttb.app",
         category: "Notifications")
@@ -125,21 +127,18 @@ final class NotificationService: NSObject, ObservableObject {
     private func handleAuthStateChanged() async {
         let currentUserID = Auth.auth().currentUser?.uid
 
-        if let lastKnownUserID, lastKnownUserID != currentUserID {
-            try? await deviceDocumentReference(userId: lastKnownUserID).delete()
-        }
-
         deviceListener?.remove()
         deviceListener = nil
         await refreshAuthorizationStatus()
 
         guard let userId = currentUserID else {
-            lastKnownUserID = nil
             contentUpdatesEnabled = false
+            // Someone may have signed in during the refresh above; the token is theirs then.
+            if Auth.auth().currentUser == nil {
+                await tokenOwnership.release()
+            }
             return
         }
-
-        lastKnownUserID = userId
 
         let deviceRef = deviceDocumentReference(userId: userId)
         deviceListener = deviceRef.addSnapshotListener { [weak self] snapshot, _ in
@@ -199,8 +198,17 @@ final class NotificationService: NSObject, ObservableObject {
     }
 
     func syncCurrentDeviceRegistration() async {
-        guard let userId = Auth.auth().currentUser?.uid else { return }
+        guard let userId = Auth.auth().currentUser?.uid else {
+            // Retries a sign-out that could not end the token, for example offline.
+            await tokenOwnership.release()
+            return
+        }
         guard hasAPNSToken else { return }
+        // Never register a token that still belongs to the previous account.
+        guard await tokenOwnership.claim(for: userId) else {
+            logger.error("The push token of the previous account could not be replaced yet")
+            return
+        }
         let authorizationStatus = authorizationStatus
         var token = fcmToken
         if token == nil {
@@ -208,6 +216,8 @@ final class NotificationService: NSObject, ObservableObject {
         }
 
         guard let token, !token.isEmpty else { return }
+        // The user may have changed while the token was replaced or fetched.
+        guard Auth.auth().currentUser?.uid == userId else { return }
 
         fcmToken = token
         isSyncing = true
@@ -249,6 +259,20 @@ final class NotificationService: NSObject, ObservableObject {
             .document(userId)
             .collection("notificationDevices")
             .document(installationID)
+    }
+
+    /// Ends the current FCM token. `fetchFCMToken()` then gets a new one.
+    private func deleteFCMToken() async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
+            Messaging.messaging().deleteToken { error in
+                if let error {
+                    continuation.resume(throwing: error)
+                } else {
+                    continuation.resume()
+                }
+            }
+        }
+        fcmToken = nil
     }
 
     private func fetchFCMToken() async throws -> String {

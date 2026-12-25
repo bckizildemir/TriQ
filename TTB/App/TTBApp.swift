@@ -93,6 +93,8 @@ struct TTBApp: App {
         } else if UITestLaunchOptions.isProfileHarnessEnabled
             || UITestLaunchOptions.isProfileAnonymousHarnessEnabled {
             UITestProfileRootView()
+        } else if UITestLaunchOptions.isLoginHarnessEnabled {
+            UITestLoginRootView()
         } else {
             AppEnvironmentRootView()
         }
