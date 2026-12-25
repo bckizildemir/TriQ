@@ -42,7 +42,7 @@ extension AppEnvironment {
                 ),
             categoryModel: categoryModel ?? CategoryModel(localCategories: Category.defaultCategories),
             notificationService: .shared,
-            deepLinkRouter: AppDeepLinkRouter(),
+            deepLinkRouter: AppDeepLinkRouter(opensListLinks: true),
             // Guest ids resolve through the harness's own question model rather than a corpus
             // passed in beside it. The old `FavoriteStore.uiTest(corpus:)` took a second list that
             // could disagree with the one on screen; this cannot.
@@ -53,6 +53,8 @@ extension AppEnvironment {
             ),
             badgeModel: BadgeModel(store: NoOpBadgeStore()),
             sheetDismissDelay: sheetDismissDelay,
+            // Off in the app; the harnesses keep the hidden sharing screens under test.
+            isListSharingEnabled: true,
             initialDeepLinkURL: initialDeepLinkURL
         )
     }

@@ -5,6 +5,7 @@ struct QuestionListsContentView: View {
     @EnvironmentObject private var questionListStore: QuestionListStore
     @EnvironmentObject private var sharedQuestionListStore: SharedQuestionListStore
     @EnvironmentObject private var questionModel: QuestionModel
+    @Environment(\.isListSharingEnabled) private var isListSharingEnabled
 
     private enum ListScope: String, CaseIterable, Identifiable {
         case mine
@@ -37,7 +38,7 @@ struct QuestionListsContentView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if canManageLists && ListSharing.isEnabled {
+            if canManageLists && isListSharingEnabled {
                 Picker("Question list scope", selection: $selectedScope) {
                     ForEach(ListScope.allCases) { scope in
                         Text(scope.title).tag(scope)
@@ -269,6 +270,7 @@ struct QuestionListDetailView: View {
     @EnvironmentObject private var questionListStore: QuestionListStore
     @EnvironmentObject private var sharedQuestionListStore: SharedQuestionListStore
     @EnvironmentObject private var questionModel: QuestionModel
+    @Environment(\.isListSharingEnabled) private var isListSharingEnabled
 
     let listID: String
     let presentSheet: (QuestionListDetailSheet) -> Void
@@ -291,7 +293,7 @@ struct QuestionListDetailView: View {
             .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    if ListSharing.isEnabled {
+                    if isListSharingEnabled {
                         Button {
                             guard let list else { return }
                             presentSheet(.share(listID: list.id))
