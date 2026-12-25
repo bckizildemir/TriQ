@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
-  "_comment": "Mutation test of the server-side AI and share quota (npm run test:mutation). A mutant that survives is a change to the quota no test notices. inPlace: the tests read ../firestore.rules, which a copied sandbox lacks; Stryker restores the files when it ends, so let it finish. Three survivors are equivalent (aiUsageLimit.js:158 >= on equal keys; :215 and :216 request.auth after the uid check). Raise thresholds.break when the score rises; never lower it without the owner's yes.",
+  "_comment": "Mutation test of the server-side AI and share quota (npm run test:mutation). A mutant that survives is a change to the quota no test notices. inPlace: the tests read ../firestore.rules, which a copied sandbox lacks; Stryker restores the files when it ends, so let it finish. Three survivors are equivalent (aiUsageLimit.js:161 >= on equal keys; :218 and :219 request.auth after the uid check). Raise thresholds.break when the score rises; never lower it without the owner's yes.",
   "testRunner": "command",
   "commandRunner": { "command": "node --test" },
   "mutate": ["aiUsageLimit.js"],
