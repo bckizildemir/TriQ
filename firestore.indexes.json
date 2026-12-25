@@ -315,6 +315,16 @@
   ],
   "fieldOverrides": [
     {
+      "collectionGroup": "favorites",
+      "fieldPath": "questionId",
+      "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION_GROUP"
+        }
+      ]
+    },
+    {
       "collectionGroup": "deletedAccounts",
       "fieldPath": "expiresAt",
       "ttl": true,

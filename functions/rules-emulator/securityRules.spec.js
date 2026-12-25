@@ -81,6 +81,28 @@ after(async () => {
   await testEnv.cleanup();
 });
 
+describe("favorites: private to their owner", () => {
+  const favorite = "users/alice/favorites/q1";
+
+  beforeEach(() => seed((admin) => admin.doc(favorite).set({ questionId: "q1" })));
+
+  test("the owner reads and lists them", async () => {
+    await assertSucceeds(db("alice").doc(favorite).get());
+    await assertSucceeds(db("alice").collection("users/alice/favorites").get());
+  });
+
+  test("nobody else can read, list or search them", async () => {
+    await assertFails(db("mallory").doc(favorite).get());
+    await assertFails(db("mallory").collection("users/alice/favorites").get());
+    await assertFails(db("mallory").collectionGroup("favorites").where("questionId", "==", "q1").get());
+  });
+
+  test("the owner cannot write them past the callables", async () => {
+    await assertFails(db("alice").doc("users/alice/favorites/q2").set({ questionId: "q2" }));
+    await assertFails(db("alice").doc(favorite).delete());
+  });
+});
+
 describe("users: no self-granted admin", () => {
   test("a new user doc with isAdmin is refused", async () => {
     await assertFails(db("mallory").doc("users/mallory").set(defaultUserData({ isAdmin: true })));

@@ -1,5 +1,6 @@
 const { HttpsError } = require("firebase-functions/v2/https");
 const { assertLiveAccountInTransaction } = require("./deletedAccounts");
+const { favoriteRef, favoriteUserIdsOf, favoriteValue } = require("./favorites");
 const { isDocId, requiredDocId } = require("./firestoreIds");
 
 // A guest can hold at most 10 favorites, so this only has to cover migration plus headroom.
@@ -33,9 +34,7 @@ async function toggleQuestionFavorite({ db, user, data }) {
       throw new HttpsError("permission-denied", "Question is not available.");
     }
 
-    const favoriteUserIds = Array.isArray(question.favoriteUserIds)
-      ? question.favoriteUserIds.filter((value) => typeof value === "string")
-      : [];
+    const favoriteUserIds = favoriteUserIdsOf(question);
     const isFavorite = favoriteUserIds.includes(uid);
     const updatedFavorites = isFavorite
       ? favoriteUserIds.filter((value) => value !== uid)
@@ -44,6 +43,11 @@ async function toggleQuestionFavorite({ db, user, data }) {
     transaction.update(questionRef, {
       favoriteUserIds: updatedFavorites,
     });
+    if (isFavorite) {
+      transaction.delete(favoriteRef(db, uid, questionId));
+    } else {
+      transaction.set(favoriteRef(db, uid, questionId), favoriteValue(questionId));
+    }
 
     return {
       isFavorite: !isFavorite,
@@ -85,9 +89,9 @@ async function addQuestionFavorites({ db, user, data }) {
         return;
       }
 
-      const favoriteUserIds = Array.isArray(question.favoriteUserIds)
-        ? question.favoriteUserIds.filter((value) => typeof value === "string")
-        : [];
+      const favoriteUserIds = favoriteUserIdsOf(question);
+      const questionId = questionIds[index];
+      transaction.set(favoriteRef(db, uid, questionId), favoriteValue(questionId));
       if (favoriteUserIds.includes(uid)) {
         alreadyFavorite += 1;
         return;

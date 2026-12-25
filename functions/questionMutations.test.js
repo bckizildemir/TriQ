@@ -31,6 +31,36 @@ test("toggleQuestionFavorite updates only the authenticated user's membership", 
   assert.deepEqual(db.getDocument("questions/q1").favoriteUserIds, ["user-2"]);
 });
 
+test("toggleQuestionFavorite keeps the caller's private copy in step with the question", async () => {
+  const db = createFakeDb({ "questions/q1": { source: "seeded", favoriteUserIds: ["user-2"] } });
+  const toggle = () => toggleQuestionFavorite({ db, user: { uid: "user-1" }, data: { questionId: "q1" } });
+
+  await toggle();
+  assert.deepEqual(db.getDocument("users/user-1/favorites/q1"), { questionId: "q1" });
+  assert.equal(db.getDocument("users/user-2/favorites/q1"), undefined);
+
+  await toggle();
+  assert.equal(db.getDocument("users/user-1/favorites/q1"), undefined);
+});
+
+test("addQuestionFavorites gives every accepted question a private copy, also one that was already a favorite", async () => {
+  const db = createFakeDb({
+    "questions/new": { source: "seeded", favoriteUserIds: [] },
+    "questions/old": { source: "seeded", favoriteUserIds: ["user-1"] },
+    "questions/pending": { source: "userCreated", moderationStatus: "pending" },
+  });
+
+  await addQuestionFavorites({
+    db,
+    user: { uid: "user-1", isAnonymous: false },
+    data: { questionIds: ["new", "old", "pending"] },
+  });
+
+  assert.deepEqual(db.getDocument("users/user-1/favorites/new"), { questionId: "new" });
+  assert.deepEqual(db.getDocument("users/user-1/favorites/old"), { questionId: "old" });
+  assert.equal(db.getDocument("users/user-1/favorites/pending"), undefined);
+});
+
 test("toggleQuestionFavorite rejects unavailable community questions", async () => {
   const db = createFakeDb({
     "questions/q1": {
@@ -300,11 +330,18 @@ function createFakeDb(initialDocuments) {
             merge: options.merge === true,
           });
         },
+        delete(ref) {
+          operations.push({ type: "delete", ref });
+        },
       };
 
       const result = await callback(transaction);
 
       for (const operation of operations) {
+        if (operation.type === "delete") {
+          documents.delete(operation.ref.path);
+          continue;
+        }
         const current = documents.get(operation.ref.path) || {};
         if (operation.type === "update" || operation.merge) {
           documents.set(operation.ref.path, { ...current, ...operation.data });

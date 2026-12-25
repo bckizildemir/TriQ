@@ -290,6 +290,12 @@ service cloud.firestore {
       }
     }
 
+    // functions/questionMutations.js writes them. Only the owner may know what they saved.
+    match /users/{userId}/favorites/{questionId} {
+      allow read: if isAuthenticated() && request.auth.uid == userId;
+      allow write: if false;
+    }
+
     match /usernames/{usernameId} {
       allow read: if isAdmin();
       allow write: if false;
