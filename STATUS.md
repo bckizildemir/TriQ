@@ -265,6 +265,16 @@ Last session:
 
 ## Waits for the owner
 
+- Pre-release review, 2026-12-22 (cloud session): four draft PRs, none merged or deployed. Each was reviewed by a
+  second agent.
+  - #352 (publish only answers that three people gave): needs a functions deploy and a one-off backfill for existing
+    questions. The threshold is the owner's choice. After a squash merge, move `Sync commit` in
+    `formal-ai-quota-pools/SKILL.md` to the squash commit, or the `formal` job fails on main.
+  - #353 (only the owner reads a profile photo by path): needs a Storage rules deploy.
+  - #354 (clear a leaving guest's favorites; honest account deletion text): app only.
+  - #355 (keep the typed answer when a save fails): app only, related to #240.
+  - #352, #354 and #355 still need a `verify-triq` run, which waits for the staging setup in #336. Their evidence check
+    stays red until then.
 - Merge PR #239 (answer-save retry waits 3 s instead of 1.5 s, matching the ~2.5 s server start-up). Owner yes
   2026-11-30. Limits: the slowest ~5% of start-ups (3.0-3.3 s) can still miss the retry, filed as #240; no
   separate review (one constant); not simulator-checked (the retry can't be triggered live).
