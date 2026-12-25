@@ -544,11 +544,16 @@ exports.generateTrioQuestionSuggestions = aiCallable(AI_QUERY_GROUP, async (requ
   return generateTrioQuestionSuggestions(aiFunctionContext(request));
 });
 
+async function getStoredEmail(uid) {
+  return (await db.collection("users").doc(uid).get()).data()?.email;
+}
+
 exports.claimUsername = onCall({ region: REGION, enforceAppCheck: true }, async (request) => {
   const identity = await usernameIdentityFromAuth({
     uid: request.auth?.uid,
     token: request.auth?.token,
     getAuthUser: (uid) => admin.auth().getUser(uid),
+    getStoredEmail,
   });
   return claimUsername({
     db,
@@ -591,6 +596,7 @@ exports.releaseUsername = onCall({ region: REGION, enforceAppCheck: true }, asyn
     uid: request.auth?.uid,
     token: request.auth?.token,
     getAuthUser: (uid) => admin.auth().getUser(uid),
+    getStoredEmail,
   });
   return releaseUsername({
     db,

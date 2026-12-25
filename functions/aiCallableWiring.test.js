@@ -105,7 +105,13 @@ test("username sign-in reads the current Auth email and claimUsername prefers th
   const source = readIndex().replace(/\s+/g, " ");
 
   assert.match(source, /getAuthEmail: async \(uid\) => \(await admin\.auth\(\)\.getUser\(uid\)\)\.email/);
-  assert.match(source, /getAuthUser: \(uid\) => admin\.auth\(\)\.getUser\(uid\)/);
+  for (const name of ["claimUsername", "releaseUsername"]) {
+    assert.match(
+      source,
+      new RegExp(`exports\\.${name} = onCall\\([^;]*usernameIdentityFromAuth\\(\\{[^;]*getAuthUser: \\(uid\\) => admin\\.auth\\(\\)\\.getUser\\(uid\\), getStoredEmail,`),
+      `${name} must take the e-mail from Auth and check the stored one`
+    );
+  }
 });
 
 test("claimUsername and releaseUsername ignore email and guest flags sent by the app", () => {

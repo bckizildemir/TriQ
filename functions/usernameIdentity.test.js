@@ -43,8 +43,25 @@ test("a new account keeps its sign-up when Auth cannot be read, because its sign
       uid: "member",
       token: { email: "new@example.test", firebase: { sign_in_provider: "password" } },
       getAuthUser,
+      getStoredEmail: async () => "",
     }), { email: "new@example.test", isAnonymous: false });
   }
+});
+
+test("an old token cannot put the former e-mail back while Auth cannot be read", async () => {
+  const claimDuringOutage = (getStoredEmail) => usernameIdentityFromAuth({
+    uid: "member",
+    token: { email: "old@example.test", firebase: { sign_in_provider: "password" } },
+    getAuthUser: outage,
+    getStoredEmail,
+  });
+
+  await assert.rejects(claimDuringOutage(async () => "new@example.test"), { code: "unavailable" });
+  await assert.rejects(claimDuringOutage(async () => { throw new Error("db unavailable"); }), { code: "unavailable" });
+  assert.deepEqual(await claimDuringOutage(async () => "Old@example.test"), {
+    email: "old@example.test",
+    isAnonymous: false,
+  });
 });
 
 test("a guest token proves nothing while Auth cannot be read: the guest may have upgraded since", async () => {
