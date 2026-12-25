@@ -83,7 +83,8 @@ Scripts/xcb.sh test --scheme TTBTests --only TTBTests/FavoriteStoreTests # chang
 - `Scripts/xcb.sh` and `Scripts/slim-sim.sh` are shared with Purrtine; keep each pair identical. `Scripts/simslim-profile.json` is this project's own.
 
 ```bash
-cd Scripts/seed_questions && npm install && npm run seed
+# Seeds staging: the key file decides the project. Never use serviceAccountKey.json (production) without the owner's yes.
+cd Scripts/seed_questions && npm install && TRIQ_SERVICE_ACCOUNT_FILE="$PWD/serviceAccountKey.staging.json" npm run seed
 bash Scripts/check_model_conflicts.sh
 bash Scripts/check_model_usage.sh Question
 ```
@@ -158,6 +159,36 @@ The five canonical triage roles, each label string equal to its name (`needs-tri
 
 Single-context — root `GLOSSARY.md` plus `docs/adr/`. See `docs/agents/domain.md`.
 
+## Firebase environments
+
+No test, run or agent touches production (owner, 2026-12-18; `docs/adr/0014`), except one command the owner has just
+said yes to.
+
+| Build or tool | Firebase project |
+| --- | --- |
+| Debug (simulator, the owner's phone, verify-triq, every agent run) | staging: `TTB/GoogleService-Info-Staging.plist`, bundle `app.berke.can.kizildemir.ttb.staging`, "TriQ Staging" |
+| Release (TestFlight, App Store) | production `ttbp-9d652`: `TTB/GoogleService-Info-Production.plist` |
+| Unit tests, functions tests, security rules tests | none: test doubles and the local emulator (`demo-ttb-rules`) |
+
+- `TTB/App/FirebaseEnvironment.swift` picks the plist and stops a Debug launch that would load production.
+  Never call `FirebaseApp.configure()` yourself; never add a plain `GoogleService-Info.plist`. (enforced by
+  `Scripts/guard.sh` check 4)
+- `.firebaserc` has no `default` alias: every CLI command names `--project staging` or `--project prod`. A
+  deploy to staging needs the owner's yes like any deploy; an agent uses `--project prod` only after
+  the owner's explicit yes to that exact command.
+- AI on staging uses the configured real provider, model and production provider quota (owner, 2026-12-22).
+  Verify-triq makes at most one call per AI feature per run. Tests and the emulator can explicitly select
+  `AI_PROVIDER=fake` (`functions/aiFakeProvider.js`), fixed text with no key or provider quota; it refuses production.
+- Reset staging: `cd Scripts/seed_questions && node reset_staging.js --project triq-staging-20261217` (dry run), then
+  `--commit`. It needs `serviceAccountKey.staging.json` and refuses every project except staging.
+- What a Linux or cloud agent can check: `Scripts/guard.sh`, `bash Scripts/test_check_coverage.sh`,
+  `node --test Scripts/seed_questions/stagingGuard.test.js`, `functions` (`npm ci && npm test`, then the rules
+  emulator command in `.github/workflows/ci.yml`), `Scripts/formal.sh` (Java). Swift builds and tests need
+  macOS: on a Mac `Scripts/xcb.sh`, from the cloud the CI run of the PR.
+- Why a CI unit test run failed is in the job log ("Why the unit tests failed", from `Scripts/ci-test-report.sh`:
+  each failing test with its message, or the crash reason) and in the check run's annotations
+  (`gh api repos/bckizildemir/triq/check-runs/<id>/annotations`). The `.xcresult` is the `test-results` artifact.
+
 ## Firebase objects
 
 Fetch a Firebase object (`Firestore.firestore()`, `Functions.europeWest1`, `Storage.storage()`) inside the method that uses it, in every Swift file under `TTB/`. Do not store it. See `docs/agents/firebase-objects.md`. (enforced by `ttb_firebase_handle_not_stored` for a stored or computed property with a type or an access modifier; a bare member `let db = Firestore.firestore()` is not caught, so review for it)
@@ -165,4 +196,4 @@ Fetch a Firebase object (`Firestore.firestore()`, `Functions.europeWest1`, `Stor
 ## Security & Configuration Tips
 - `TTB/Secrets.xcconfig` holds non-secret client configuration (see the template); the copy step is in the build section above.
 - Never commit secrets or service account files (for example `Scripts/seed_questions/serviceAccountKey.json`).
-- Confirm active Firebase project before running deploy/seed commands.
+- Every deploy and seed command names its project (`--project staging` or `--project prod`); see "Firebase environments".
