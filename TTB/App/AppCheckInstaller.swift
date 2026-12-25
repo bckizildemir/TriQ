@@ -14,7 +14,7 @@ enum AppCheckInstaller {
         subsystem: Bundle.main.bundleIdentifier ?? "com.ttb.app",
         category: "AppCheck")
 
-    /// Must run before `FirebaseApp.configure()`. Firebase reads the factory while it configures,
+    /// Must run before `FirebaseConfigurator.configureDefaultApp`. Firebase reads the factory while it configures,
     /// so a factory installed afterwards is ignored and every request goes out unattested.
     static func install(_ choice: AppCheckProviderChoice) {
         switch choice {
