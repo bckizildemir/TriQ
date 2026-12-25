@@ -6,9 +6,10 @@ struct ContentSafetyMenu: View {
     let question: Question
     /// The answers of other people the screen shows next to this question.
     var shownAnswers: [String] = []
-    /// The screen holds an answer that a block would hide. The alert then asks what to do with it.
+    /// The screen holds an answer that a block would hide. The alert then says to save it first.
     var hasUnsavedAnswer = false
-    var onSaveAndClose: () -> Void = {}
+    /// Runs when the reader chooses to block without saving, before the block starts.
+    var onGiveUpAnswer: () -> Void = {}
     /// Runs after a block the server took, with true when the reader gave up the unsaved answer. The
     /// lists hide the question on their own.
     var onBlocked: (_ dropsAnswer: Bool) -> Void = { _ in }
@@ -78,7 +79,6 @@ struct ContentSafetyMenu: View {
                 isPresented: $isConfirmingBlock
             ) {
                 if hasUnsavedAnswer {
-                    Button(String(localized: .blockAlertSaveAndConfirm), action: saveAndBlock)
                     Button(role: .destructive, action: dropAndBlock) {
                         Text(.blockAlertDropAndConfirm)
                     }
@@ -89,7 +89,7 @@ struct ContentSafetyMenu: View {
                 }
                 Button(String(localized: "common.cancel"), role: .cancel) {}
             } message: {
-                Text(.blockAlertMessage)
+                Text(hasUnsavedAnswer ? .blockAlertMessageUnsaved : .blockAlertMessage)
             }
         }
     }
@@ -111,13 +111,8 @@ struct ContentSafetyMenu: View {
     }
 
     private func dropAndBlock() {
+        onGiveUpAnswer()
         block { onBlocked(true) }
-    }
-
-    /// Closes the screen now: the save has the answer, and a refused block says so in a toast.
-    private func saveAndBlock() {
-        block {}
-        onSaveAndClose()
     }
 
     private func block(onSuccess: @escaping () -> Void) {

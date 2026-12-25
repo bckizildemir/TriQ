@@ -8762,19 +8762,20 @@
         }
       }
     },
-    "block.alert.saveAndConfirm" : {
+    "block.alert.messageUnsaved" : {
+      "comment" : "Alert text before a block while the answer on screen is not saved.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Save my answer and block"
+            "value" : "Your answer is not saved. To keep it, save it first. You will no longer see their questions, and they leave your favorites. They are not told."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cevabımı kaydet ve engelle"
+            "value" : "Cevabın kaydedilmedi. Kalsın istiyorsan önce kaydet. Sorularını artık görmezsin, favorilerinden de çıkarlar. Kendisine haber verilmez."
           }
         }
       }

@@ -7,7 +7,7 @@ import UIKit
 /// was re-established by hand at every mutation site (`QuestionCardExpandedView` cleared the other
 /// two each time one was set) and whose precedence, a local pick beating a suggestion beating a
 /// saved URL, was implied by the order of an `if`/`else if` chain in the save path.
-enum SlotImage {
+enum SlotImage: Equatable {
     case none
 
     /// Already on the backend.
@@ -74,7 +74,7 @@ enum SlotImage {
 }
 
 /// One answer: its text and its image.
-struct AnswerSlot {
+struct AnswerSlot: Equatable {
     var text: String
     var image: SlotImage
 
@@ -102,7 +102,7 @@ struct AnswerSlot {
 /// Text is stored raw so it can be bound straight to a `TextField`. Trimming happens in
 /// ``normalized()`` and nowhere else: normalizing on the way in would eat a space the moment the
 /// user typed one mid-word.
-struct AnswerDraft {
+struct AnswerDraft: Equatable {
     static let slotCount = 3
 
     /// Pads and truncates any per-slot array to exactly ``slotCount``, so a short or over-long
@@ -164,6 +164,12 @@ struct AnswerDraft {
     /// Uploads this draft owes, in slot order.
     var pendingUploads: [AnswerImageUpload] {
         indices.compactMap { slots[$0].image.pendingUpload(slotIndex: $0) }
+    }
+
+    /// Whether a screen may drop this draft without asking: only while it is still the one the
+    /// reader gave up.
+    func isStillGivenUp(_ givenUp: AnswerDraft?) -> Bool {
+        givenUp == self
     }
 
     var hasPendingUploads: Bool {

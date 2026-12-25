@@ -37,7 +37,18 @@ struct OpenQuestionBlockTests {
         try await expectHiddenWithDraftKept(in: SharedQuestionSheetView(questionId: "theirs"))
     }
 
-    private func expectHiddenWithDraftKept(in screen: some View) async throws {
+    /// The same for an answer typed after the question opened, with no draft kept by the model.
+    @Test func aNewEditSurvivesABlock() async throws {
+        model.keepUnsavedDraft(nil, for: "theirs")
+        try await expectHiddenWithDraftKept(
+            in: QuestionDetailModalShell(
+                expandedState: ExpandedQuestionState(question: question, headerStyle: .plain), model: model
+            ),
+            typing: "Typed now"
+        )
+    }
+
+    private func expectHiddenWithDraftKept(in screen: some View, typing: String? = nil) async throws {
         await store.setUser("reader")
         service.emit([])
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
@@ -52,13 +63,20 @@ struct OpenQuestionBlockTests {
         window.isHidden = false
         defer { window.isHidden = true }
 
-        #expect(await settles { fieldTexts(in: window).contains("My draft") }, "the editor never showed the draft")
+        let expected = typing ?? "My draft"
+        if let typing {
+            #expect(await settles { !fields(in: window).isEmpty }, "the editor never appeared")
+            let field = try #require(fields(in: window).first)
+            field.becomeFirstResponder()
+            (field as? any UIKeyInput)?.insertText(typing)
+        }
+        #expect(await settles { fieldTexts(in: window).contains(expected) }, "the editor never showed the draft")
 
         service.emit([BlockedPerson(id: "author", blockedAt: nil)])
         #expect(await settles { fieldTexts(in: window).isEmpty }, "the blocked question stayed on screen")
 
         service.emit([])
-        #expect(await settles { fieldTexts(in: window).contains("My draft") }, "the draft was lost")
+        #expect(await settles { fieldTexts(in: window).contains(expected) }, "the draft was lost")
     }
 
     private func settles(_ condition: () -> Bool) async -> Bool {
@@ -67,6 +85,11 @@ struct OpenQuestionBlockTests {
             try? await Task.sleep(for: .milliseconds(50))
         }
         return condition()
+    }
+
+    private func fields(in view: UIView) -> [UIView] {
+        let own = view is UITextField || view is UITextView ? [view] : []
+        return own + view.subviews.flatMap(fields)
     }
 
     /// The texts of the answer fields. Only the editor has any.

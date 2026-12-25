@@ -69,6 +69,8 @@ struct QuestionCardExpandedView: View {
     @State private var uploadError: String?
     /// Raised when X is tapped with unsaved changes; drives the save-or-drop dialog on X.
     @State private var isConfirmingClose = false
+    /// The draft at the moment the reader chose to block without saving it.
+    @State private var givenUpDraft: AnswerDraft?
 
     @State private var presentedAnswerImage: PresentedAnswerImage?
     /// Previews of Pexels suggestions that finished loading, by suggestion id. Handed to Save so the
@@ -365,7 +367,7 @@ struct QuestionCardExpandedView: View {
                             question: currentQuestion,
                             shownAnswers: shouldShowQuickSuggestions ? visibleQuickAnswerSuggestions : [],
                             hasUnsavedAnswer: hasUnsavedChanges,
-                            onSaveAndClose: saveAndClose,
+                            onGiveUpAnswer: { givenUpDraft = draft },
                             onBlocked: closeAfterBlock
                         )
                     }
@@ -1209,10 +1211,10 @@ struct QuestionCardExpandedView: View {
         }
     }
 
-    /// The question is hidden by now. A draft the reader did not give up in the alert, typed while the
-    /// block was on its way, still gets the save-or-drop question.
+    /// The question is hidden by now. Anything the reader did not give up in the alert, also what was
+    /// typed while the block was on its way, still gets the save-or-drop question.
     private func closeAfterBlock(dropsAnswer: Bool) {
-        if dropsAnswer {
+        if dropsAnswer && draft.isStillGivenUp(givenUpDraft) {
             dismissFullscreen()
         } else {
             requestClose()
