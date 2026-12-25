@@ -93,6 +93,11 @@ struct QuestionCardExpandedView: View {
         AppLocalization.languageCode(forText: currentQuestion.text) ?? AppLocalization.currentLanguageCode
     }
 
+    /// No AI button and no AI request on another person's question.
+    private var mayUseAI: Bool {
+        currentQuestion.mayGoToAI(readerID: authModel.currentUserId)
+    }
+
     private var preferredAnswerLanguageCode: String {
         AppLocalization.currentLanguageCode
     }
@@ -751,7 +756,7 @@ struct QuestionCardExpandedView: View {
     }
 
     private func shouldShowAIAction(for index: Int) -> Bool {
-        guard draft.indices.contains(index) else { return false }
+        guard mayUseAI, draft.indices.contains(index) else { return false }
         return draft[index].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
@@ -1081,7 +1086,7 @@ struct QuestionCardExpandedView: View {
     }
 
     private func fillWithAI(at index: Int) async {
-        guard let aiService else { return }
+        guard let aiService, mayUseAI else { return }
 
         aiError = nil
         aiLoadingIndex = index
@@ -1114,7 +1119,7 @@ struct QuestionCardExpandedView: View {
         let existingAnswers = currentAnswers.filter { !$0.isEmpty }
         let answerLanguageCode = preferredAnswerLanguageCode
         let localCandidates = currentQuestion.quickAnswerCandidates(
-            limit: 5,
+            limit: QuickAnswerSuggestions.limit,
             excluding: existingAnswers,
             preferredLanguageCode: answerLanguageCode
         )
@@ -1122,10 +1127,10 @@ struct QuestionCardExpandedView: View {
         await MainActor.run {
             quickAnswerSuggestions = localCandidates
             quickSuggestionsIncludeAI = false
-            isLoadingQuickSuggestions = localCandidates.count < 5
+            isLoadingQuickSuggestions = localCandidates.count < QuickAnswerSuggestions.limit
         }
 
-        guard localCandidates.count < 5 else {
+        guard localCandidates.count < QuickAnswerSuggestions.limit else {
             await MainActor.run {
                 isLoadingQuickSuggestions = false
             }
@@ -1134,7 +1139,7 @@ struct QuestionCardExpandedView: View {
 
         // Before a yes the card shows only the local suggestions and does not ask: the sheet belongs
         // to a tap on an AI button.
-        guard let aiService, aiConsent?.isAllowed == true else {
+        guard mayUseAI, let aiService, aiConsent?.isAllowed == true else {
             await MainActor.run {
                 isLoadingQuickSuggestions = false
             }
@@ -1143,22 +1148,17 @@ struct QuestionCardExpandedView: View {
 
         analytics.capture(.aiQuickAnswersRequested)
         do {
-            let aiCandidates = try await aiService.suggestQuickAnswers(
-                for: currentQuestion.text,
-                category: currentQuestion.category,
-                excluding: existingAnswers + localCandidates,
+            let suggestions = try await QuickAnswerSuggestions.addingAI(
+                to: localCandidates,
+                ownAnswers: existingAnswers,
+                question: currentQuestion,
                 languageName: AppLocalization.promptLanguageName(forLanguageCode: answerLanguageCode),
-                limit: 5 - localCandidates.count
+                service: aiService
             )
 
             await MainActor.run {
-                quickAnswerSuggestions = QuickAnswerSuggestionResolver.merge(
-                    localCandidates: localCandidates,
-                    aiCandidates: aiCandidates,
-                    excluding: existingAnswers,
-                    limit: 5
-                )
-                quickSuggestionsIncludeAI = !aiCandidates.isEmpty
+                quickAnswerSuggestions = suggestions.answers
+                quickSuggestionsIncludeAI = suggestions.includesAI
                 isLoadingQuickSuggestions = false
             }
         } catch {
