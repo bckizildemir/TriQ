@@ -63,6 +63,69 @@ struct ContentSafetyStoreTests {
         #expect(store.visible([theirs, someoneElses]).map(\.id) == ["q2"])
     }
 
+    @Test func aBlockHidesThePersonAtOnceAlsoWhenTheListenerIsDead() async throws {
+        let theirs = question("q1", source: .userCreated, createdBy: "author")
+        await store.setUser("reader")
+        service.emit([])
+        service.emitFailure()
+
+        try await store.block(.questionAuthor(questionID: "q1"), author: BlockedPerson(id: "author", blockedAt: .now))
+
+        #expect(store.visible([theirs]).isEmpty)
+        #expect(store.blockedPeople.map(\.id) == ["author"])
+        #expect(service.listenerUserIDs == ["reader", "reader"])
+    }
+
+    /// A list that left the server before the block must not bring the person back.
+    @Test func anOlderListKeepsAFreshBlock() async throws {
+        await store.setUser("reader")
+        service.emit([])
+        try await store.block(.questionAuthor(questionID: "q1"), author: BlockedPerson(id: "author", blockedAt: .now))
+
+        service.emit([])
+
+        #expect(store.blockedPeople.map(\.id) == ["author"])
+    }
+
+    @Test func aRefusedBlockHidesNobody() async {
+        await store.setUser("reader")
+        service.emit([])
+        service.writeError = .failed
+
+        await #expect(throws: ContentSafetyError.failed) {
+            try await store.block(
+                .questionAuthor(questionID: "q1"), author: BlockedPerson(id: "author", blockedAt: .now)
+            )
+        }
+
+        #expect(store.blockedPeople.isEmpty)
+    }
+
+    @Test func aLateBlockDoesNotReachTheNextUser() async throws {
+        await store.setUser("reader")
+        service.emit([])
+        service.duringBlock = { [store, service] in
+            await store.setUser("second")
+            service.emit([])
+        }
+
+        try await store.block(.questionAuthor(questionID: "q1"), author: BlockedPerson(id: "author", blockedAt: .now))
+
+        #expect(store.blockedPeople.isEmpty)
+        #expect(storage.people(for: "second")?.isEmpty == true)
+    }
+
+    @Test func anUnblockWorksAtOnceAlsoWhenTheListenerIsDead() async throws {
+        let author = BlockedPerson(id: "author", blockedAt: nil)
+        await store.setUser("reader")
+        service.emit([author])
+        service.emitFailure()
+
+        try await store.unblock(author)
+
+        #expect(store.blockedPeople.isEmpty)
+    }
+
     /// A seeded question belongs to the app, also when `createdBy` holds the admin who added it.
     @Test func aSeededQuestionStaysVisibleWhenItsAdminIsBlocked() async {
         await store.setUser("reader")

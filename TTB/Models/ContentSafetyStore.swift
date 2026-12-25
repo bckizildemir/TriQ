@@ -23,6 +23,9 @@ final class ContentSafetyStore {
     /// Without a connection, the list confirmed last on this device ends it too.
     private(set) var isBlockListPending = false
 
+    /// Blocks of this session that no confirmed list has shown yet. A list that left the server before
+    /// the block must not bring the person back.
+    @ObservationIgnored private var freshBlocks: [BlockedPerson] = []
     @ObservationIgnored private let service: any ContentSafetyServicing
     @ObservationIgnored private let storage: BlockedPeopleStorage
     /// Returns when the server had long enough to answer.
@@ -62,6 +65,7 @@ final class ContentSafetyStore {
         }
         userID = newUserID
         blockedPeople = []
+        freshBlocks = []
         isBlockListPending = newUserID != nil
         await restartListener()
     }
@@ -102,7 +106,8 @@ final class ContentSafetyStore {
         switch result {
         case .success(let snapshot):
             guard snapshot.isConfirmed else { return }
-            show(snapshot.people)
+            freshBlocks.removeAll { fresh in snapshot.people.contains { $0.id == fresh.id } }
+            show(snapshot.people + freshBlocks)
             listState = .loaded
             saveConfirmedList()
         case .failure:
@@ -174,13 +179,37 @@ final class ContentSafetyStore {
         try await service.submitReport(content, reason: reason)
     }
 
-    func block(_ target: BlockTarget) async throws {
-        _ = try signedInUserID()
+    ///
+    /// - Parameter author: The person on screen, hidden as soon as the server took the block.
+    func block(_ target: BlockTarget, author: BlockedPerson? = nil) async throws {
+        let blockerID = try signedInUserID()
         try await service.block(target)
+        guard userID == blockerID else { return }
+
+        if let author {
+            freshBlocks.removeAll { $0.id == author.id }
+            freshBlocks.append(author)
+            changeKnownList(blockedPeople.filter { $0.id != author.id } + [author])
+        }
+        await retry()
     }
 
     func unblock(_ person: BlockedPerson) async throws {
-        try await service.unblock(personID: person.id, userId: signedInUserID())
+        let blockerID = try signedInUserID()
+        try await service.unblock(personID: person.id, userId: blockerID)
+        guard userID == blockerID else { return }
+
+        freshBlocks.removeAll { $0.id == person.id }
+        changeKnownList(blockedPeople.filter { $0.id != person.id })
+        await retry()
+    }
+
+    /// Applies a write the server took. Without a known list there is nothing to change: everyone
+    /// else is hidden until one arrives.
+    private func changeKnownList(_ people: [BlockedPerson]) {
+        guard !isBlockListPending else { return }
+        show(people)
+        saveConfirmedList()
     }
 
     private func signedInUserID() throws -> String {

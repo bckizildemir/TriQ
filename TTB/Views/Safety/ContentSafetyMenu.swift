@@ -96,18 +96,23 @@ struct ContentSafetyMenu: View {
     }
 
     private func block() {
-        guard let contentSafety else { return }
+        guard let contentSafety, let blockerID = authModel.currentUserId, let authorID = question.createdBy else {
+            return
+        }
+        let author = BlockedPerson(
+            id: authorID, displayName: question.creatorAttributionUsername, blockedAt: .now
+        )
         Task {
             do {
-                try await contentSafety.block(.questionAuthor(questionID: question.id))
+                try await contentSafety.block(.questionAuthor(questionID: question.id), author: author)
+                // The toast and the screen belong to whoever blocked.
+                guard authModel.currentUserId == blockerID else { return }
                 toastCenter.showSuccess(
                     title: String(localized: .blockDone),
                     accessibilityIdentifier: "person-blocked-toast"
                 )
                 onBlocked()
-                if let authorID = question.createdBy {
-                    await favoriteStore.removeFavorites(writtenBy: authorID, for: authModel.currentUserId ?? "")
-                }
+                await favoriteStore.removeFavorites(writtenBy: authorID, for: blockerID)
             } catch {
                 toastCenter.showError((error as? ContentSafetyError ?? .failed).message)
             }
