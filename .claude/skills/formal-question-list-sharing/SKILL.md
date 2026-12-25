@@ -85,7 +85,7 @@ Coverage (each action's comment gives the lines):
 - `TTB/Views/Main/SharedQuestionListViews.swift`: the order preview -> Accept, and that Remove
   Shared List stays enabled while Send Answers is in flight.
 
-Sync commit: `c5adb5bda81ec45092fd3ab8fd26c0029b7d3fc9` (2026-12-23; #359 adds only row presentation for the existing answers-included flag. Preview → Accept and Remove Shared List during Send Answers are unchanged. Previous review, 2026-12-20: re-read #260, #268, #270, #303, #310 and #332 against the model: `previewQuestionListShare` became read only and returns preview questions, the default name became "TriQ user", the Swift views gained analytics and lost a dead view; no modelled step changed. Line numbers QLS:n in the model comments are from the first sync `37303d7`, 2026-11-12, and may be a few lines off; the anchors in `check.sh` are the exact check). The covered files are listed in `covered.txt`.
+Sync commit: `132513c9cd538c2aaec3dc9475f27d28ed945d12` (2026-12-25; re-read the joined pre-release changes: share writes first check that the account is live, the revoke and create writes are transactions now, preview and accept also refuse a blocked reader, a list-delete retry also sweeps the recipients of a revoked share. Refusals only remove transitions; share write, recipient read and batch still run in that order. Previous review, 2026-12-23; #359 adds only row presentation for the existing answers-included flag. Preview → Accept and Remove Shared List during Send Answers are unchanged. Previous review, 2026-12-20: re-read #260, #268, #270, #303, #310 and #332 against the model: `previewQuestionListShare` became read only and returns preview questions, the default name became "TriQ user", the Swift views gained analytics and lost a dead view; no modelled step changed. Line numbers QLS:n in the model comments are from the first sync `37303d7`, 2026-11-12, and may be a few lines off; the anchors in `check.sh` are the exact check). The covered files are listed in `covered.txt`.
 
 `check.sh` fails with exit 3 when a line the model stands on is gone (`anchor` lines in the script),
 and prints a NOTE when a covered file changed since the sync commit. Then: re-read the changed
@@ -102,6 +102,6 @@ from `KNOWN` in `check.sh` and its test from `replay/`, and move it out of "Know
   document holds, covered by `functions/firestoreRulesStatic.test.js` and the rules emulator tests,
   not an interleaving.
 - The client: `SharedQuestionListStore` listeners, caches and stale screens; App Check and quotas;
-  `revokeSharesForSourceList` (list deletion, which runs the same `revokeShareRef`); the owner name
+  `revokeSharesForSourceList` (list deletion and retries of unfinished recipient batches); the owner name
   refresh write in preview; more than one share; more than one regenerate.
 - A Firestore transaction is treated as atomic and serializable, as Firestore promises.
