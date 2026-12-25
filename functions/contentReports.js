@@ -52,13 +52,15 @@ async function submitContentReport({ db, user, data, createServerTimestamp }) {
 /**
  * Blocks the author of a question or the owner of a share. The caller names the content, not the
  * person, because the app never shows another user's uid.
+ * The block keeps the name shown with the content: the caller cannot read another profile, so the
+ * list of blocked people has no other source for it. Blocks from before this have no name.
  * An answer has no known author, so the app offers no block there.
  */
 async function blockUser({ db, user, data, createServerTimestamp }) {
   const uid = authenticatedUID(user);
-  const blockedId = data?.shareId === undefined && data?.shareCode === undefined
+  const { blockedId, displayName } = data?.shareId === undefined && data?.shareCode === undefined
     ? await questionAuthor(db, data)
-    : (await visibleShare(db, uid, data)).ownerId;
+    : await shareOwner(db, uid, data);
 
   if (blockedId === null) {
     throw new HttpsError("failed-precondition", "This question has no author to block.");
@@ -70,7 +72,10 @@ async function blockUser({ db, user, data, createServerTimestamp }) {
   const blockRef = db.collection("users").doc(uid).collection("blockedUsers").doc(blockedId);
   await db.runTransaction(async (transaction) => {
     await assertCallerExists(transaction, db, uid);
-    transaction.set(blockRef, { blockedAt: createServerTimestamp() });
+    transaction.set(blockRef, {
+      blockedAt: createServerTimestamp(),
+      ...(displayName.length > 0 ? { displayName } : {}),
+    });
   });
   return { success: true };
 }
@@ -153,7 +158,16 @@ async function assertTargetStillVisible(transaction, db, uid, data) {
 
 async function questionAuthor(db, data) {
   const { question } = await visibleQuestion(db, data);
-  return authorOf(question);
+  return { blockedId: authorOf(question), displayName: shownName(question.creatorUsername) };
+}
+
+async function shareOwner(db, uid, data) {
+  const share = await visibleShare(db, uid, data);
+  return { blockedId: share.ownerId, displayName: shownName(await currentShareOwnerDisplayName(db, share)) };
+}
+
+function shownName(value) {
+  return typeof value === "string" ? value.trim().slice(0, 80) : "";
 }
 
 // A recipient who accepted the share, now or before, has seen its content. Anyone who can open

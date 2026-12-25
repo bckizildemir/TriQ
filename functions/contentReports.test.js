@@ -297,7 +297,7 @@ test("a guest reports and blocks a shared list from its preview with the share c
   const [report] = db.documentsIn("contentReports");
   assert.equal(report.shareId, "s1");
   assert.equal(report.contentOwnerId, "author");
-  assert.deepEqual(db.getDocument("users/guest/blockedUsers/author"), { blockedAt: "now" });
+  assert.deepEqual(db.getDocument("users/guest/blockedUsers/author"), { blockedAt: "now", displayName: "Rude name" });
 });
 
 test("a signed-in reader reports and blocks a shared list from its preview with the share code", async () => {
@@ -311,7 +311,7 @@ test("a signed-in reader reports and blocks a shared list from its preview with 
 
   const [report] = db.documentsIn("contentReports");
   assert.equal(report.shareId, "s1");
-  assert.deepEqual(db.getDocument("users/preview-reader/blockedUsers/author"), { blockedAt: "now" });
+  assert.deepEqual(db.getDocument("users/preview-reader/blockedUsers/author"), { blockedAt: "now", displayName: "Rude name" });
 });
 
 test("a report refuses content that disappeared before it was stored", async () => {
@@ -397,7 +397,53 @@ test("blocking works from a question or a share and never names the person to th
 
   const other = createFakeDb(seed());
   await blockUser({ db: other, user: reader, data: { shareId: "s1" }, createServerTimestamp: now });
-  assert.deepEqual(other.getDocument("users/reader/blockedUsers/author"), { blockedAt: "now" });
+  assert.deepEqual(other.getDocument("users/reader/blockedUsers/author"), { blockedAt: "now", displayName: "Rude name" });
+});
+
+test("a block keeps the name that was shown with the question", async () => {
+  const documents = seed();
+  documents["questions/q1"].creatorUsername = " Rude name ";
+  const db = createFakeDb(documents);
+
+  const result = await blockUser({ db, user: reader, data: { questionId: "q1" }, createServerTimestamp: now });
+
+  assert.deepEqual(result, { success: true });
+  assert.deepEqual(db.getDocument("users/reader/blockedUsers/author"), { blockedAt: "now", displayName: "Rude name" });
+});
+
+// The preview shows the owner's current name, not the copy the share was created with.
+test("a block from a share keeps the owner's current name", async () => {
+  for (const data of [{ shareId: "s1" }, { shareCode: "code-1" }]) {
+    const documents = seed();
+    documents["users/author"].username = "New name";
+    const db = createFakeDb(documents);
+
+    await blockUser({ db, user: reader, data, createServerTimestamp: now });
+
+    assert.deepEqual(db.getDocument("users/reader/blockedUsers/author"), { blockedAt: "now", displayName: "New name" });
+  }
+});
+
+test("a question that shows no name is blocked without one", async () => {
+  for (const creatorUsername of [undefined, null, "   ", 7]) {
+    const documents = seed();
+    documents["questions/q1"].creatorUsername = creatorUsername;
+    const db = createFakeDb(documents);
+
+    await blockUser({ db, user: reader, data: { questionId: "q1" }, createServerTimestamp: now });
+
+    assert.deepEqual(db.getDocument("users/reader/blockedUsers/author"), { blockedAt: "now" });
+  }
+});
+
+test("a very long name is cut to 80 characters", async () => {
+  const documents = seed();
+  documents["questions/q1"].creatorUsername = "x".repeat(200);
+  const db = createFakeDb(documents);
+
+  await blockUser({ db, user: reader, data: { questionId: "q1" }, createServerTimestamp: now });
+
+  assert.equal(db.getDocument("users/reader/blockedUsers/author").displayName, "x".repeat(80));
 });
 
 test("a block that lands after the caller's account was deleted writes nothing", async () => {
