@@ -12,8 +12,9 @@ const {
 
 const PAGE_SIZE = 100;
 
+// A Firestore map only: a Timestamp or bytes also has entries, which would read as answers.
 function isMap(value) {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
+  return value !== null && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype;
 }
 
 function isCountMap(value) {

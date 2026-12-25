@@ -10,6 +10,7 @@ const { Timestamp } = require("firebase-admin/firestore");
 
 const PROJECT_ID = "demo-ttb-answer-stats-backfill";
 const CLI = path.join(__dirname, "..", "answerStatsBackfill.cli.js");
+const answeredAt = Timestamp.fromDate(new Date("2026-10-01T10:00:00Z"));
 const SECRET_ANSWERS = ["Tea", "Unique", "My name is Ada", "I am Alice"];
 
 let db;
@@ -219,6 +220,7 @@ describe("answer stats backfill", () => {
       [{ 0: { Tea: 5 } }, { other: 7 }],
       [{ 0: { Tea: "5" } }, null],
       [{ 0: ["Tea"] }, null],
+      [{ 0: { Tea: 5 } }, { slots: { 0: answeredAt } }],
     ];
     for (const [answerStats, full] of unreadable) {
       await clearFirestore();
