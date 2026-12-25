@@ -1,0 +1,179 @@
+import Foundation
+import Testing
+@testable import TTB
+
+@MainActor
+struct ContentSafetyStoreTests {
+    private let service = FakeContentSafetyService()
+    private let store: ContentSafetyStore
+
+    init() {
+        store = ContentSafetyStore(service: service)
+    }
+
+    // MARK: - Report
+
+    @Test func aReportReachesTheServiceWithItsReason() async throws {
+        await store.setUser("reader")
+
+        try await store.report(.answer(questionID: "q1", text: "Rude"), reason: .harassment)
+
+        #expect(service.writes == [.report(.answer(questionID: "q1", text: "Rude"), .harassment)])
+    }
+
+    @Test func aRefusedReportReachesTheCaller() async {
+        await store.setUser("reader")
+        service.writeError = .refused(.dailyLimit)
+
+        await #expect(throws: ContentSafetyError.refused(.dailyLimit)) {
+            try await store.report(.question(id: "q1"), reason: .spam)
+        }
+    }
+
+    @Test func aSignedOutUserSendsNothing() async {
+        await #expect(throws: ContentSafetyError.notSignedIn) {
+            try await store.report(.question(id: "q1"), reason: .spam)
+        }
+        await #expect(throws: ContentSafetyError.notSignedIn) {
+            try await store.block(.questionAuthor(questionID: "q1"))
+        }
+        await #expect(throws: ContentSafetyError.notSignedIn) {
+            try await store.unblock(BlockedPerson(id: "author", blockedAt: nil))
+        }
+
+        #expect(service.writes.isEmpty)
+    }
+
+    // MARK: - Block
+
+    @Test func aBlockHidesThePersonsQuestionsOnceTheSnapshotArrives() async throws {
+        await store.setUser("reader")
+        service.emit([])
+        let theirs = question("q1", source: .userCreated, createdBy: "author")
+        let someoneElses = question("q2", source: .userCreated, createdBy: "other")
+
+        try await store.block(.questionAuthor(questionID: "q1"))
+        service.emit([BlockedPerson(id: "author", blockedAt: nil)])
+
+        #expect(service.writes == [.block(.questionAuthor(questionID: "q1"))])
+        #expect(store.visible([theirs, someoneElses]).map(\.id) == ["q2"])
+    }
+
+    /// A seeded question belongs to the app, also when `createdBy` holds the admin who added it.
+    @Test func aSeededQuestionStaysVisibleWhenItsAdminIsBlocked() async {
+        await store.setUser("reader")
+        service.emit([BlockedPerson(id: "admin", blockedAt: nil)])
+
+        let seeded = question("q1", source: .seeded, createdBy: "admin")
+
+        #expect(store.visible([seeded]).map(\.id) == ["q1"])
+    }
+
+    @Test func theNewestBlockComesFirstAndAnUndatedOneLast() async {
+        await store.setUser("reader")
+
+        service.emit([
+            BlockedPerson(id: "undated", blockedAt: nil),
+            BlockedPerson(id: "old", blockedAt: Date(timeIntervalSince1970: 100)),
+            BlockedPerson(id: "new", blockedAt: Date(timeIntervalSince1970: 200)),
+        ])
+
+        #expect(store.blockedPeople.map(\.id) == ["new", "old", "undated"])
+    }
+
+    @Test func unblockingDeletesTheUsersOwnBlockAndShowsTheQuestionsAgain() async throws {
+        await store.setUser("reader")
+        let author = BlockedPerson(id: "author", blockedAt: nil)
+        let theirs = question("q1", source: .userCreated, createdBy: "author")
+        service.emit([author])
+
+        try await store.unblock(author)
+        service.emit([])
+
+        #expect(service.writes == [.unblock(personID: "author", userId: "reader")])
+        #expect(store.visible([theirs]).map(\.id) == ["q1"])
+    }
+
+    // MARK: - Loading and failure
+
+    @Test func theListLoadsUntilTheFirstSnapshot() async {
+        await store.setUser("reader")
+        #expect(store.listState == .loading)
+
+        service.emit([])
+        #expect(store.listState == .loaded)
+    }
+
+    /// A lost connection must not bring a blocked person's questions back.
+    @Test func aListenerFailureKeepsTheKnownBlocks() async {
+        await store.setUser("reader")
+        service.emit([BlockedPerson(id: "author", blockedAt: nil)])
+
+        service.emitFailure()
+
+        #expect(store.listState == .failed)
+        #expect(store.blockedPeople.map(\.id) == ["author"])
+    }
+
+    /// Firestore ends a listener after an error, so a retry needs a new one.
+    @Test func aRetryListensAgainForTheSameUser() async {
+        await store.setUser("reader")
+        service.emitFailure()
+
+        await store.retry()
+        #expect(store.listState == .loading)
+        service.emit([])
+
+        #expect(service.listenerUserIDs == ["reader", "reader"])
+        #expect(service.handles.map(\.isCancelled) == [true, false])
+        #expect(store.listState == .loaded)
+    }
+
+    // MARK: - User changes
+
+    @Test func anotherUserStartsWithoutTheFirstUsersBlocks() async {
+        await store.setUser("reader")
+        service.emit([BlockedPerson(id: "author", blockedAt: nil)])
+        let firstListener = service.listeners[0]
+
+        await store.setUser("second")
+        firstListener(.success([BlockedPerson(id: "late", blockedAt: nil)]))
+
+        #expect(store.blockedPeople.isEmpty)
+        #expect(service.handles[0].isCancelled)
+        #expect(!service.handles[1].isCancelled)
+    }
+
+    @Test(arguments: [nil, ""])
+    func signingOutClearsTheListAndStopsListening(userID: String?) async {
+        await store.setUser("reader")
+        service.emit([BlockedPerson(id: "author", blockedAt: nil)])
+
+        await store.setUser(userID)
+
+        #expect(store.blockedPeople.isEmpty)
+        #expect(store.listState == .signedOut)
+        #expect(service.listenerUserIDs == ["reader"])
+        #expect(service.handles[0].isCancelled)
+    }
+
+    @Test func theSameUserKeepsOneListener() async {
+        await store.setUser("reader")
+        await store.setUser("reader")
+
+        #expect(service.listenerUserIDs == ["reader"])
+    }
+
+    @Test func aListenerThatRegistersAfterASignOutIsCancelled() async {
+        service.duringRegistration = { [store] in await store.setUser(nil) }
+
+        await store.setUser("reader")
+
+        #expect(service.handles[0].isCancelled)
+        #expect(store.listState == .signedOut)
+    }
+
+    private func question(_ id: String, source: QuestionSource, createdBy: String) -> Question {
+        Question(id: id, text: "Question \(id)?", category: "Daily", source: source, createdBy: createdBy)
+    }
+}
