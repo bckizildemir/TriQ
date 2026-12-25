@@ -105,7 +105,6 @@ function normalizeQuestion(question) {
     category,
     localizedTexts,
     answers: Array.isArray(question.answers) ? question.answers : [],
-    favoriteUserIds: Array.isArray(question.favoriteUserIds) ? question.favoriteUserIds : [],
   };
 }
 
@@ -121,7 +120,6 @@ function managedQuestionData(question) {
     localizedTexts: question.localizedTexts,
     source: 'seeded',
     answers: question.answers,
-    favoriteUserIds: question.favoriteUserIds,
   };
 }
 
@@ -135,9 +133,7 @@ function managedQuestionDataMatches(existingData, question) {
     (existingData.category ?? '') === current.category &&
     (existingLocalizedTexts.tr ?? '') === (current.localizedTexts.tr ?? '') &&
     (existingLocalizedTexts.en ?? '') === (current.localizedTexts.en ?? '') &&
-    JSON.stringify(Array.isArray(existingData.answers) ? existingData.answers : []) === JSON.stringify(current.answers) &&
-    JSON.stringify(Array.isArray(existingData.favoriteUserIds) ? existingData.favoriteUserIds : []) ===
-      JSON.stringify(current.favoriteUserIds)
+    JSON.stringify(Array.isArray(existingData.answers) ? existingData.answers : []) === JSON.stringify(current.answers)
   );
 }
 

@@ -134,7 +134,6 @@ function normalizeQuestion(question) {
     category,
     localizedTexts,
     answers: Array.isArray(question.answers) ? question.answers : [],
-    favoriteUserIds: Array.isArray(question.favoriteUserIds) ? question.favoriteUserIds : [],
   };
 }
 
@@ -151,14 +150,12 @@ function managedQuestionFields(question) {
     source: toFirestoreValue('seeded'),
     isAnnounced: toFirestoreValue(true),
     answers: toFirestoreValue(question.answers),
-    favoriteUserIds: toFirestoreValue(question.favoriteUserIds),
   };
 }
 
 function managedQuestionDataMatches(existingFields, question) {
   const localizedTexts = existingFields.localizedTexts?.mapValue?.fields ?? {};
   const existingAnswers = existingFields.answers?.arrayValue?.values ?? [];
-  const existingFavoriteUserIds = existingFields.favoriteUserIds?.arrayValue?.values ?? [];
 
   return (
     (existingFields.contentId?.stringValue ?? '') === question.contentId &&
@@ -168,8 +165,7 @@ function managedQuestionDataMatches(existingFields, question) {
     (localizedTexts.en?.stringValue ?? '') === (question.localizedTexts.en ?? '') &&
     (existingFields.source?.stringValue ?? 'seeded') === 'seeded' &&
     (existingFields.isAnnounced?.booleanValue ?? true) === true &&
-    JSON.stringify(existingAnswers) === JSON.stringify(question.answers.map(toFirestoreValue)) &&
-    JSON.stringify(existingFavoriteUserIds) === JSON.stringify(question.favoriteUserIds.map(toFirestoreValue))
+    JSON.stringify(existingAnswers) === JSON.stringify(question.answers.map(toFirestoreValue))
   );
 }
 
@@ -183,7 +179,6 @@ function firestorePatch(token, docId, fields) {
     'updateMask.fieldPaths=source',
     'updateMask.fieldPaths=isAnnounced',
     'updateMask.fieldPaths=answers',
-    'updateMask.fieldPaths=favoriteUserIds',
   ].join('&');
   return httpsRequest(
     {
