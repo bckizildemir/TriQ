@@ -395,6 +395,18 @@ test("blocking works from a question or a share and never names the person to th
   assert.deepEqual(other.getDocument("users/reader/blockedUsers/author"), { blockedAt: "now" });
 });
 
+test("a block that lands after the caller's account was deleted writes nothing", async () => {
+  const db = createFakeDb({
+    "questions/q1": { source: "userCreated", moderationStatus: "approved", createdBy: "author", text: "Q" },
+  });
+
+  await assert.rejects(
+    () => blockUser({ db, user: reader, data: { questionId: "q1" }, createServerTimestamp: now }),
+    (error) => error.code === "failed-precondition"
+  );
+  assert.equal(db.getDocument("users/reader/blockedUsers/author"), undefined);
+});
+
 test("nobody blocks themselves, the app's own questions, or a stranger's share", async () => {
   const db = createFakeDb(seed());
   const block = (data, uid = "reader") => () => blockUser({ db, user: { uid }, data, createServerTimestamp: now });

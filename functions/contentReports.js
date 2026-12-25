@@ -23,12 +23,7 @@ async function submitContentReport({ db, user, data, createServerTimestamp }) {
     if (existing.exists) {
       return;
     }
-    // Guests have users/{uid} too (AuthModel.ensureExists). A report that commits after
-    // account deletion must not keep the deleted reporter's uid.
-    const reporter = await transaction.get(db.collection("users").doc(uid));
-    if (!reporter.exists) {
-      throw new HttpsError("failed-precondition", "This account is no longer available.");
-    }
+    await assertCallerExists(transaction, db, uid);
     await assertTargetStillVisible(transaction, db, uid, data);
     const now = createServerTimestamp();
     const storedTarget = { ...target };
@@ -66,9 +61,19 @@ async function blockUser({ db, user, data, createServerTimestamp }) {
 
   const blockRef = db.collection("users").doc(uid).collection("blockedUsers").doc(blockedId);
   await db.runTransaction(async (transaction) => {
+    await assertCallerExists(transaction, db, uid);
     transaction.set(blockRef, { blockedAt: createServerTimestamp() });
   });
   return { success: true };
+}
+
+// Guests have users/{uid} too (AuthModel.ensureExists). A write that commits after the account
+// deletion must not keep the deleted caller's uid.
+async function assertCallerExists(transaction, db, uid) {
+  const caller = await transaction.get(db.collection("users").doc(uid));
+  if (!caller.exists) {
+    throw new HttpsError("failed-precondition", "This account is no longer available.");
+  }
 }
 
 async function reportedContent(db, uid, data) {

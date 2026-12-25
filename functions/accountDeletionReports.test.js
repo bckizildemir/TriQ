@@ -73,7 +73,7 @@ test("deleting one account leaves another author's answer reports, even when tha
 test("a pending question id that now belongs to someone else leaves that question's reports", async () => {
   const db = createFakeDb({
     "users/alice": { username: "Alice" },
-    "users/alice/accountDeletion/pendingQuestions": { questionIds: ["bob-q"] },
+    "users/alice/pendingQuestionDeletions/bob-q": {},
     "questions/bob-q": {
       source: "userCreated",
       moderationStatus: "approved",
@@ -147,6 +147,39 @@ test("a retry finishes leftover answer reports after the author's question was a
 
   assert.equal(db.getDocument("contentReports/answer-report"), undefined);
   assert.equal(db.getDocument("contentReports/late-answer"), undefined);
+});
+
+test("an interrupted deletion leaves work for the unfinished question only", async () => {
+  const question = { source: "userCreated", moderationStatus: "approved", createdBy: "author", text: "Q" };
+  const db = createFakeDb({
+    "users/author": { username: "Author" },
+    "questions/q1": question,
+    "questions/q2": question,
+    "questions/q3": question,
+  });
+  const pending = () => ["q1", "q2", "q3"]
+    .filter((id) => db.getDocument(`users/author/pendingQuestionDeletions/${id}`));
+  const deleteAccount = () => deleteOwnAccountData({
+    db,
+    bucket: fakeBucket(),
+    auth: { deleteUser: async () => {} },
+    uid: "author",
+  });
+  const realDelete = db.recursiveDelete.bind(db);
+  db.recursiveDelete = async (ref) => {
+    await realDelete(ref);
+    if (ref.path === "questions/q2") {
+      throw new Error("timeout");
+    }
+  };
+
+  await assert.rejects(deleteAccount, /timeout/);
+  assert.deepEqual(pending(), ["q2"]);
+
+  db.recursiveDelete = realDelete;
+  await deleteAccount();
+  assert.deepEqual(pending(), []);
+  assert.equal(db.getDocument("questions/q3"), undefined);
 });
 
 test("a report that lands while the user document is deleted is swept", async () => {
