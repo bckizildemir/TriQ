@@ -683,6 +683,7 @@ struct QuestionListQuestionPickerView: View {
                                 .font(.title3)
                                 .foregroundStyle(currentList.questionIds.contains(question.id) ? Color.green : Color.accentColor)
                         }
+                        .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
                 }
