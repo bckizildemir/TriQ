@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
+const { requiredDocId } = require("./firestoreIds");
 const { blockUser, submitContentReport } = require("./contentReports");
 
 const reader = { uid: "reader", isAnonymous: false };
@@ -366,6 +367,10 @@ test("an id with spaces around it is refused, never trimmed", async () => {
   assert.equal(db.documentsIn("contentReports").length, 0);
   assert.equal(db.getDocument("users/reader/blockedUsers/author"), undefined);
   assert.equal(db.getDocument("users/reader/blockedUsers/other"), undefined);
+});
+
+test("the shared id check still trims for every other callable", () => {
+  assert.equal(requiredDocId(" list-1 ", "listId"), "list-1");
 });
 
 test("a report needs a login, a known reason and content the caller can see", async () => {

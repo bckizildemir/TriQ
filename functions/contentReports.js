@@ -5,6 +5,14 @@ const { assertSharePreviewOpen, currentShareOwnerDisplayName, shareSnapshotForCo
 
 const REPORT_REASONS = ["hate", "harassment", "sexual", "violence", "selfHarm", "spam", "other"];
 
+// Trimming would make a report or a block point at different content than the caller named.
+function exactDocId(value, field) {
+  if (typeof value === "string" && value !== value.trim()) {
+    throw new HttpsError("invalid-argument", `${field} is not a valid id.`);
+  }
+  return requiredDocId(value, field);
+}
+
 /**
  * Stores one report of content another user wrote. The text is copied from Firestore, never taken
  * from the caller, so a report cannot put words in someone's mouth. Guests may report: they see
@@ -108,7 +116,7 @@ async function reportedContent(db, uid, data) {
 }
 
 async function visibleQuestion(db, data) {
-  const questionId = requiredDocId(data?.questionId, "questionId");
+  const questionId = exactDocId(data?.questionId, "questionId");
   const snapshot = await db.collection("questions").doc(questionId).get();
   return visibleQuestionFromSnapshot(questionId, snapshot, data);
 }
@@ -133,7 +141,7 @@ function visibleQuestionFromSnapshot(questionId, snapshot, data) {
 
 async function assertTargetStillVisible(transaction, db, uid, data) {
   if (data?.kind === "question" || data?.kind === "answer") {
-    const questionId = requiredDocId(data?.questionId, "questionId");
+    const questionId = exactDocId(data?.questionId, "questionId");
     const snapshot = await transaction.get(db.collection("questions").doc(questionId));
     visibleQuestionFromSnapshot(questionId, snapshot, data);
     return;
@@ -154,7 +162,7 @@ async function visibleShare(db, uid, data) {
   if (data?.shareCode !== undefined && data?.shareId === undefined) {
     return shareFromPreview(db, uid, data.shareCode);
   }
-  const shareId = requiredDocId(data?.shareId, "shareId");
+  const shareId = exactDocId(data?.shareId, "shareId");
   const shareRef = db.collection("questionListShares").doc(shareId);
   const [share, recipient] = await Promise.all([
     shareRef.get(),
@@ -170,7 +178,7 @@ async function visibleShareInTransaction(transaction, db, uid, data) {
   if (data?.shareCode !== undefined && data?.shareId === undefined) {
     return shareFromPreviewInTransaction(transaction, db, uid, data.shareCode);
   }
-  const shareId = requiredDocId(data?.shareId, "shareId");
+  const shareId = exactDocId(data?.shareId, "shareId");
   const shareRef = db.collection("questionListShares").doc(shareId);
   const [share, recipient] = await Promise.all([
     transaction.get(shareRef),
@@ -182,14 +190,14 @@ async function visibleShareInTransaction(transaction, db, uid, data) {
 }
 
 async function shareFromPreview(db, uid, rawShareCode) {
-  const shareCode = requiredDocId(rawShareCode, "shareCode");
+  const shareCode = exactDocId(rawShareCode, "shareCode");
   const shareSnapshot = await shareSnapshotForCode(db, shareCode);
   const { share } = await assertSharePreviewOpen({ db, user: { uid }, shareSnapshot });
   return { ...share, id: shareSnapshot.id };
 }
 
 async function shareFromPreviewInTransaction(transaction, db, uid, rawShareCode) {
-  const shareCode = requiredDocId(rawShareCode, "shareCode");
+  const shareCode = exactDocId(rawShareCode, "shareCode");
   const found = await shareSnapshotForCode(db, shareCode);
   const shareRef = db.collection("questionListShares").doc(found.id);
   const shareSnapshot = await transaction.get(shareRef);
