@@ -49,6 +49,10 @@ private actor GatedAnswerImageStore: AnswerImageStoring {
     func deleteAnswerImage(questionId: String, slotIndex: Int) async throws {
         try await inner.deleteAnswerImage(questionId: questionId, slotIndex: slotIndex)
     }
+
+    var deletedSlots: [Int] {
+        get async { await inner.deletedSlots }
+    }
 }
 
 /// Holds one persist call so a later merge can finish first.
@@ -298,5 +302,83 @@ struct AnswerDraftStoreReopenDuringUploadTests {
         #expect(saved.last?.urls[0] == uploadedURL)
         #expect(saved.last?.texts[0] == "Coffee beans")
         #expect(host.normalized(questionId)?.urls[0] == uploadedURL)
+    }
+
+    /// The text edit fails, so the editor's draft is kept with an empty slot. The photo it never saw
+    /// then lands. Retrying the kept draft must not read as "the user removed the photo".
+    @Test(arguments: [true, false])
+    func retryOfAFailedTextEditKeepsAPhotoThatLandedMeanwhile(uploadLandsAfterTheFailure: Bool) async throws {
+        let gate = UploadHoldGate()
+        // Call 2 is the text edit when the upload is still held, call 3 when its URL is saved first.
+        let persister = FakeAnswerPersister(failingCalls: [uploadLandsAfterTheFailure ? 2 : 3])
+        let images = GatedAnswerImageStore(gate: gate, urls: [0: uploadedURL])
+        let host = FakeAnswerHost()
+        let store = AnswerDraftStore(persister: persister, images: images)
+
+        let first = try #require(store.plan(
+            for: .fixture(["Coffee", "", ""], images: [0: .pendingLocal(UIImage())]),
+            baseline: .empty,
+            questionId: questionId,
+            in: host
+        ))
+        store.applyOptimistically(first, in: host)
+        let firstFinish = Task { await store.finish(first, in: host) }
+        await gate.waitUntilPaused()
+
+        let opened = try #require(host.normalized(questionId))
+        if !uploadLandsAfterTheFailure {
+            await gate.release()
+            await firstFinish.value
+        }
+
+        var edited = AnswerDraft(opened)
+        edited[0].text = "Coffee beans"
+        let second = try #require(store.plan(for: edited, baseline: opened, questionId: questionId, in: host))
+        store.applyOptimistically(second, in: host)
+        await store.finish(second, in: host)
+        #expect(host.reported == [.textSaveFailed])
+
+        await gate.release()
+        await firstFinish.value
+
+        let kept = try #require(host.unsavedDrafts[questionId])
+        #expect(kept[0].image.savedURL == uploadedURL)
+
+        let reopened = try #require(host.normalized(questionId))
+        let retry = try #require(store.plan(for: kept, baseline: reopened, questionId: questionId, in: host))
+        store.applyOptimistically(retry, in: host)
+        await store.finish(retry, in: host)
+
+        let saved = await persister.saved
+        #expect(saved.last?.texts[0] == "Coffee beans")
+        #expect(saved.last?.urls[0] == uploadedURL)
+        #expect(await images.deletedSlots.isEmpty)
+    }
+
+    /// A photo the user really removed stays removed when that save fails and is tried again.
+    @Test func failedRemovalOfASavedPhotoStaysARemoval() async throws {
+        let stored = UserAnswer.fixture(
+            questionId: questionId,
+            answers: ["Coffee", "", ""],
+            imageURLs: [uploadedURL, nil, nil]
+        )
+        let host = FakeAnswerHost(stored: [questionId: stored])
+        let store = AnswerDraftStore(
+            persister: FakeAnswerPersister(failingCalls: [1]),
+            images: FakeAnswerImageStore()
+        )
+        let opened = try #require(host.normalized(questionId))
+
+        let removal = try #require(store.plan(
+            for: .fixture(["Coffee", "", ""]),
+            baseline: opened,
+            questionId: questionId,
+            in: host
+        ))
+        store.applyOptimistically(removal, in: host)
+        await store.finish(removal, in: host)
+
+        let kept = try #require(host.unsavedDrafts[questionId])
+        #expect(!kept[0].image.isPresent)
     }
 }
