@@ -56,8 +56,7 @@ As the account:
 - `vt tap --id question-list-row` (one list; with more, tap by label) → expect `Heading | Movies`. `vt tap --id
   question-list-detail-add-button` → expect `question-list-picker-sheet`. Tap the first `+`
   by coordinate (`axe tap -x 362 -y 216 --tap-style physical --udid <UDID>`), then the check mark by
-  coordinate (x 351, y 85). Expect `question-card-questionList.<id>-<qid>` and the Share List
-  button enabled. `vt shot list-with-question`.
+  coordinate (x 351, y 85). Expect `question-card-questionList.<id>-<qid>`. `vt shot list-with-question`.
 - Sharing is off: `vt ui | grep -c question-list-detail-share-button` → expect 0 on a list with questions; `vt shot
   list-no-share`.
 - Rename: `vt tap --id BackButton`, swipe the row left (`axe swipe --start-x 330 --start-y 232

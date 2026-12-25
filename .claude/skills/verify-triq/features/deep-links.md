@@ -71,11 +71,10 @@ Preconditions: [Guest onboarding](./guest-onboarding.md) done; Home on screen wi
 - Cold: `xcrun simctl terminate <UDID> app.berke.can.kizildemir.ttb.staging`, then `vt openurl` `ttbp://q/<id1>`. Wait up to 10
   s, then `vt ui`. Expect `question-card-fullscreen-root`; close it. Expect Home under it (the session survives).
 - Web form: **BLOCKED**; omit it from this run.
-- List, bogus: `vt openurl 'ttbp://l/nosuchcode000'`. Expect the "Shared List" sheet with "This
-  shared list link is no longer accepting recipients." `vt shot link-l-bogus`; `vt tap --label Close --element-type
-  Button`.
-- Record: `feature=deep-links entry=question-warm+notfound+cold+pending+list-bogus result=pass` and a `staging=` line
-  for `suggestQuickAnswers` (each valid cover) and `previewQuestionListShare` (each list link).
+- List, sharing off: from Home `vt openurl 'ttbp://l/nosuchcode000'`. Expect Home and no "Shared List" sheet
+  (`vt shot link-l-off`). Then `vt openurl` `ttbp://q/<id1>`: the cover opens at once. Close it.
+- Record: `feature=deep-links entry=question-warm+notfound+cold+pending+list-off result=pass` and a `staging=` line
+  for `suggestQuickAnswers` (each valid cover). No `previewQuestionListShare` call while sharing is off.
 
 ## Gotchas
 

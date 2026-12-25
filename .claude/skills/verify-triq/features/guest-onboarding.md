@@ -1,7 +1,9 @@
 # Guest onboarding
 
 **List sharing is off** (`TTB/App/ListSharing.swift`), so the intro has no sharing page: welcome, example, value,
-analytics, permissions, 20 percent each. This overrides the step list below.
+analytics, permissions, 20 percent each. This overrides the step list and the tap counts below: from welcome tap
+`onboarding-continue-button` three times, then `onboarding-analytics-not-now-button`. A fourth tap on
+`onboarding-continue-button` is "Allow" and gives analytics consent.
 
 A first launch on a fresh device shows the sign-in screen. "Continue as Guest" signs in
 anonymously, then a five-step intro runs: welcome, example, value, sharing, permissions. The last

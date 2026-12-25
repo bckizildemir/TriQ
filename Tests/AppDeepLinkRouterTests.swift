@@ -18,7 +18,7 @@ struct AppDeepLinkRouterTests {
 
     @Test(arguments: productionHosts)
     func questionLinkOpensOnEveryAcceptedHost(host: String) throws {
-        let router = AppDeepLinkRouter(environment: .production, opensListLinks: true)
+        let router = AppDeepLinkRouter(environment: .production)
 
         router.handle(try #require(URL(string: "https://\(host)/q/question-1")))
 
@@ -35,7 +35,7 @@ struct AppDeepLinkRouterTests {
     }
 
     @Test func linkOnAnotherHostIsIgnored() throws {
-        let router = AppDeepLinkRouter(opensListLinks: true)
+        let router = AppDeepLinkRouter()
 
         router.handle(try #require(URL(string: "https://example.com/q/question-1")))
 
@@ -64,7 +64,7 @@ struct AppDeepLinkRouterTests {
     }
 
     @Test func secondQuestionLinkWaitsWhileOneIsOpen() {
-        let router = AppDeepLinkRouter(opensListLinks: true)
+        let router = AppDeepLinkRouter()
 
         router.handle(questionURL)
         router.handle(otherQuestionURL)
@@ -96,7 +96,7 @@ struct AppDeepLinkRouterTests {
     }
 
     @Test func sameQuestionLinkWhileOpenIsIgnoredAndDoesNotHoldTheRouter() {
-        let router = AppDeepLinkRouter(opensListLinks: true)
+        let router = AppDeepLinkRouter()
         let thirdURL = URL(string: "https://\(AppWebHost.current)/q/question-3")!
 
         router.handle(questionURL)
@@ -192,7 +192,7 @@ struct AppDeepLinkRouterTests {
     }
 
     @Test func questionLinkIsNotHeldDuringOnboarding() {
-        let router = AppDeepLinkRouter(opensListLinks: true)
+        let router = AppDeepLinkRouter()
         router.onboardingPhase = .running
 
         router.handle(questionURL)
@@ -296,7 +296,7 @@ struct AppDeepLinkRouterTests {
     }
 
     @Test func endingOnboardingWithNothingHeldPresentsNothing() {
-        let router = AppDeepLinkRouter(opensListLinks: true)
+        let router = AppDeepLinkRouter()
         router.onboardingPhase = .running
 
         router.onboardingPhase = .idle
@@ -354,7 +354,7 @@ struct AppDeepLinkRouterTests {
     }
 
     @Test func questionLinkIsNotHeldWhileTheConsentPromptSettles() {
-        let router = AppDeepLinkRouter(opensListLinks: true)
+        let router = AppDeepLinkRouter()
         router.onboardingPhase = .settling
 
         router.handle(questionURL)
@@ -476,7 +476,7 @@ struct AppDeepLinkRouterTests {
     }
 
     @Test func aProductionBuildIgnoresStagingLinks() throws {
-        let router = AppDeepLinkRouter(environment: .production, opensListLinks: true)
+        let router = AppDeepLinkRouter(environment: .production)
 
         router.handle(try #require(URL(string: "https://\(AppWebHost.stagingHost)/q/question-1")))
 
