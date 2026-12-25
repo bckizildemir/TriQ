@@ -317,7 +317,7 @@ struct MostAnsweredQuestionCard: View {
     }
 
     private var shareButton: some View {
-        ShareLink(item: item.question.shareURL) {
+        ShareLink(item: item.question.shareURL, preview: SharePreview(item.question.text)) {
             Label(String(localized: "common.share"), systemImage: "square.and.arrow.up")
                 .labelStyle(.iconOnly)
                 .foregroundStyle(.gray)

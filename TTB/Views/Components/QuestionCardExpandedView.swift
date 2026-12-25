@@ -387,7 +387,7 @@ struct QuestionCardExpandedView: View {
                 Spacer()
 
                 HStack(spacing: 14) {
-                    ShareLink(item: currentQuestion.shareURL) {
+                    ShareLink(item: currentQuestion.shareURL, preview: SharePreview(currentQuestion.text)) {
                         Label(String(localized: "common.share"), systemImage: "square.and.arrow.up")
                             .labelStyle(.iconOnly)
                     }

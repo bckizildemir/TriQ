@@ -12407,13 +12407,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your profile, answers, favorites, AI history, AI usage data, and uploaded images will be deleted. Questions you published are deleted too, with everyone's answers to them."
+            "value" : "Your profile, answers, favorites, question lists, AI history, AI usage data, and uploaded images will be deleted. Questions you published are deleted too, with everyone's answers to them."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Profilin, cevapların, favorilerin, AI geçmişin, AI kullanım verilerin ve yüklediğin görseller silinir. Yayınladığın sorular da herkesin verdiği cevaplarla birlikte silinir."
+            "value" : "Profilin, cevapların, favorilerin, soru listelerin, AI geçmişin, AI kullanım verilerin ve yüklediğin görseller silinir. Yayınladığın sorular da herkesin verdiği cevaplarla birlikte silinir."
           }
         }
       }
@@ -12509,13 +12509,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Re-enter your password to permanently delete your profile, answers, favorites, AI history, AI usage data, and uploaded images."
+            "value" : "Re-enter your password to permanently delete your profile, answers, favorites, question lists, AI history, AI usage data, and uploaded images."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Şifreni yeniden girerek profilini, cevaplarını, favorilerini, AI geçmişini, AI kullanım verilerini ve yüklediğin görselleri kalıcı olarak sileceksin."
+            "value" : "Şifreni yeniden girerek profilini, cevaplarını, favorilerini, soru listelerini, AI geçmişini, AI kullanım verilerini ve yüklediğin görselleri kalıcı olarak sileceksin."
           }
         }
       }
@@ -13580,9 +13580,6 @@
     "Question list scope" : {
 
     },
-    "Question Lists" : {
-
-    },
     "Question status" : {
 
     },
@@ -13828,15 +13825,39 @@
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld people answered"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld person answered"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld people answered"
+                }
+              }
+            }
           }
         },
         "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld kişi cevap verdi"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld kişi cevap verdi"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld kişi cevap verdi"
+                }
+              }
+            }
           }
         }
       }

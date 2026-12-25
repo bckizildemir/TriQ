@@ -17,6 +17,17 @@ struct AccountDeletionTextCatalogTests {
         #expect(text.hasSuffix(expected[1]), "\(key) (\(expected[0])) reads \"\(text)\"")
     }
 
+    /// functions/accountDeletion.js removes them too, so both screens name them.
+    @Test(arguments: ["profile.deleteAccount.message", "profile.deleteSheet.warningBody"], [
+        ["en", "question lists"],
+        ["tr", "soru listeleri"]
+    ])
+    func textNamesTheQuestionLists(key: String, expected: [String]) throws {
+        let text = try text(for: key, language: expected[0])
+
+        #expect(text.contains(expected[1]), "\(key) (\(expected[0])) reads \"\(text)\"")
+    }
+
     private func text(for key: String, language: String) throws -> String {
         let url = URL(filePath: #filePath)
             .deletingLastPathComponent()

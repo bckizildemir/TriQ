@@ -337,7 +337,7 @@ struct QuestionCard: View {
   }
 
   private var shareButton: some View {
-    ShareLink(item: question.shareURL) {
+    ShareLink(item: question.shareURL, preview: SharePreview(question.text)) {
       Label(String(localized: "common.share"), systemImage: "square.and.arrow.up")
         .labelStyle(.iconOnly)
         .foregroundStyle(.gray)
