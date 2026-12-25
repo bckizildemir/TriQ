@@ -23,6 +23,11 @@ struct AppConfig {
         AppWebHost.url(path: "/privacy.html")
     }
 
+    /// The support page: contact address and common questions. Feedback in Profile opens it.
+    static var supportURL: URL? {
+        AppWebHost.url(path: "/support")
+    }
+
     // MARK: - AI
     /// The company the app names when it asks for the AI permission. It must match the server's
     /// provider (`AI_PROVIDER` in functions/aiProviderProxy.js, Groq by default).
