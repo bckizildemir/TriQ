@@ -3012,13 +3012,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The question you open; ideas, questions and answers you write; the category you pick"
+            "value" : "The app’s questions and your own; ideas you write; the category you pick"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Açtığın soru; yazdığın fikir, soru ve cevaplar; seçtiğin kategori"
+            "value" : "Uygulamanın ve senin soruların; yazdığın fikirler; seçtiğin kategori"
           }
         }
       }
