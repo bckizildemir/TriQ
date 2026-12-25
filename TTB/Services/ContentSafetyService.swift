@@ -105,7 +105,13 @@ struct ContentSafetyService: ContentSafetyServicing {
             documents: documents,
             error: error,
             mapError: { mapError($0) },
-            decode: { BlockedPerson(id: $0.id, blockedAt: ($0.data["blockedAt"] as? Timestamp)?.dateValue()) },
+            decode: { document in
+                BlockedPerson(
+                    id: document.id,
+                    displayName: document.data["displayName"] as? String,
+                    blockedAt: (document.data["blockedAt"] as? Timestamp)?.dateValue()
+                )
+            },
             to: completion
         )
     }

@@ -97,6 +97,12 @@ struct ContentSafetyServiceMappingTests {
         #expect(try result.get() == [BlockedPerson(id: "author", blockedAt: blockedAt)])
     }
 
+    @Test func aBlockCarriesTheNameTheServerKept() async throws {
+        let result = await deliver(documents: [(id: "author", data: ["displayName": "Deniz"])], error: nil)
+
+        #expect(try result.get() == [BlockedPerson(id: "author", displayName: "Deniz", blockedAt: nil)])
+    }
+
     /// Dropping it would show the blocked person's questions again.
     @Test func aBlockWithoutADateStillCounts() async throws {
         let result = await deliver(documents: [(id: "author", data: [:])], error: nil)
