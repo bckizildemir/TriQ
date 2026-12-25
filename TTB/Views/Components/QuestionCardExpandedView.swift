@@ -399,6 +399,11 @@ struct QuestionCardExpandedView: View {
                     questionListButton
 
                     favoriteButton
+
+                    ContentSafetyMenu(
+                        question: currentQuestion,
+                        shownAnswers: shouldShowQuickSuggestions ? visibleQuickAnswerSuggestions : []
+                    )
                 }
             }
 

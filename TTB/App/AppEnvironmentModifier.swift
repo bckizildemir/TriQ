@@ -17,6 +17,7 @@ struct AppEnvironmentModifier: ViewModifier {
             .environment(\.isListSharingEnabled, environment.isListSharingEnabled)
             .environment(\.analytics, environment.analytics)
             .environment(environment.aiConsent)
+            .environment(environment.contentSafety)
             .environmentObject(environment.analyticsConsent)
             .environmentObject(environment.authModel)
             .environmentObject(environment.questionModel)

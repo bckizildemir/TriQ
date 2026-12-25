@@ -306,6 +306,10 @@ struct MostAnsweredQuestionCard: View {
         HStack(spacing: 2) {
             shareButton
             favoriteButton
+            ContentSafetyMenu(
+                question: item.question,
+                shownAnswers: (0..<3).compactMap(item.question.topAnswer(for:))
+            )
         }
         .padding(.horizontal, 7)
         .padding(.vertical, 5)

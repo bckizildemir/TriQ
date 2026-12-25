@@ -50,6 +50,7 @@ extension AppEnvironment {
             notificationService: .shared,
             deepLinkRouter: AppDeepLinkRouter(opensListLinks: true),
             aiConsent: AIConsentModel(store: consentStore),
+            contentSafety: ContentSafetyStore(service: UITestContentSafetyService()),
             // Guest ids resolve through the harness's own question model rather than a corpus
             // passed in beside it. The old `FavoriteStore.uiTest(corpus:)` took a second list that
             // could disagree with the one on screen; this cannot.

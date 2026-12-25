@@ -278,6 +278,7 @@ struct QuestionCard: View {
       }
       questionListButton
       favoriteButton
+      ContentSafetyMenu(question: question)
     }
     .padding(.horizontal, 7)
     .padding(.vertical, 5)

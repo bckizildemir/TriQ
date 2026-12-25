@@ -9435,6 +9435,348 @@
         }
       }
     },
+    "report.answer.footer" : {
+      "comment" : "Under the reasons, for an answer.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Our team reviews your report. The person who wrote the answer is not told who reported it."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bildirimini ekibimiz inceler. Kimin bildirdiği cevabı yazana söylenmez."
+          }
+        }
+      }
+    },
+    "report.answer.title" : {
+      "comment" : "Title of the report sheet and the menu item for an answer.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Report answer"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cevabı bildir"
+          }
+        }
+      }
+    },
+    "report.prompt" : {
+      "comment" : "Heading over the reasons.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Why are you reporting this?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neden bildiriyorsun?"
+          }
+        }
+      }
+    },
+    "report.question.footer" : {
+      "comment" : "Under the reasons, for a question.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Our team reviews your report. The person who wrote the question is not told who reported it."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bildirimini ekibimiz inceler. Kimin bildirdiği soruyu yazana söylenmez."
+          }
+        }
+      }
+    },
+    "report.question.title" : {
+      "comment" : "Title of the report sheet and the menu item for a question.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Report question"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soruyu bildir"
+          }
+        }
+      }
+    },
+    "report.reason.harassment" : {
+      "comment" : "Report reason.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Harassment or bullying"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taciz veya zorbalık"
+          }
+        }
+      }
+    },
+    "report.reason.hate" : {
+      "comment" : "Report reason.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hate speech"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nefret söylemi"
+          }
+        }
+      }
+    },
+    "report.reason.other" : {
+      "comment" : "Report reason.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Something else"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Başka bir neden"
+          }
+        }
+      }
+    },
+    "report.reason.selfHarm" : {
+      "comment" : "Report reason.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Self-harm"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kendine zarar verme"
+          }
+        }
+      }
+    },
+    "report.reason.sexual" : {
+      "comment" : "Report reason.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sexual content"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cinsel içerik"
+          }
+        }
+      }
+    },
+    "report.reason.spam" : {
+      "comment" : "Report reason.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spam"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spam"
+          }
+        }
+      }
+    },
+    "report.reason.violence" : {
+      "comment" : "Report reason.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Violence"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şiddet"
+          }
+        }
+      }
+    },
+    "report.send" : {
+      "comment" : "Button that sends the report.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gönder"
+          }
+        }
+      }
+    },
+    "report.sent" : {
+      "comment" : "Toast after a report was sent.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Report sent"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bildirimin gönderildi"
+          }
+        }
+      }
+    },
+    "safety.error.contentUnavailable" : {
+      "comment" : "Report or block failed: the content is gone.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This content is no longer here."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu içerik artık burada değil."
+          }
+        }
+      }
+    },
+    "safety.error.failed" : {
+      "comment" : "Report, block or unblock failed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That didn’t go through. Check your connection and try again."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İşlem tamamlanamadı. Bağlantını kontrol edip tekrar dene."
+          }
+        }
+      }
+    },
+    "safety.error.notAllowed" : {
+      "comment" : "Report or block failed: the server does not allow it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This can’t be done for this content."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu içerik için bu yapılamaz."
+          }
+        }
+      }
+    },
+    "safety.error.notSignedIn" : {
+      "comment" : "Report or block failed: no user.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in again, then try once more."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yeniden giriş yapıp tekrar dene."
+          }
+        }
+      }
+    },
+    "safety.menu.title" : {
+      "comment" : "VoiceOver name of the ... menu on a question.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More options"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diğer seçenekler"
+          }
+        }
+      }
+    },
     "sharedQuestion.title" : {
       "extractionState" : "manual",
       "localizations" : {

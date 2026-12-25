@@ -197,6 +197,9 @@ struct AppRootBehaviourModifier: ViewModifier {
             .onChange(of: authModel.currentUserId, initial: true) { _, userID in
                 environment.aiConsent.setUser(userID)
             }
+            .task(id: authModel.currentUserId) {
+                await environment.contentSafety.setUser(authModel.currentUserId)
+            }
             .task(id: environment.favoriteIdentity) {
                 await environment.favoriteStore.setIdentity(environment.favoriteIdentity)
             }
