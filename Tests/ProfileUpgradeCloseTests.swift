@@ -4,18 +4,18 @@ import Testing
 
 struct ProfileUpgradeCloseTests {
   @Test func closesOnceTheUpgradeSheetLeftAnUpgradedAccount() {
-    #expect(ProfileUpgradeClose.shouldClose(sheetWasUp: true, sheetIsUp: false, isAnonymous: false, hasError: false))
+    #expect(ProfileUpgradeClose.shouldClose(wasBusy: true, isBusy: false, isAnonymous: false, hasError: false))
   }
 
   @Test func staysWhenTheGuestCancels() {
-    #expect(!ProfileUpgradeClose.shouldClose(sheetWasUp: true, sheetIsUp: false, isAnonymous: true, hasError: false))
+    #expect(!ProfileUpgradeClose.shouldClose(wasBusy: true, isBusy: false, isAnonymous: true, hasError: false))
   }
 
   @Test func staysWhileTheSheetIsStillUp() {
-    #expect(!ProfileUpgradeClose.shouldClose(sheetWasUp: false, sheetIsUp: true, isAnonymous: false, hasError: false))
+    #expect(!ProfileUpgradeClose.shouldClose(wasBusy: false, isBusy: true, isAnonymous: false, hasError: false))
   }
 
   @Test func staysToShowAnErrorFromTheUpgrade() {
-    #expect(!ProfileUpgradeClose.shouldClose(sheetWasUp: true, sheetIsUp: false, isAnonymous: false, hasError: true))
+    #expect(!ProfileUpgradeClose.shouldClose(wasBusy: true, isBusy: false, isAnonymous: false, hasError: true))
   }
 }

@@ -234,7 +234,11 @@ final class GuestFavoriteModelTests: XCTestCase {
         _ = model.addFavorite(questionId: "q1")
         _ = model.addFavorite(questionId: "q2")
 
+        model.requestGuestUpgrade()
         model.completeMigration(unavailableQuestionIds: [])
+
+        // The upgrade form closes itself; moving the favorites must not close it.
+        XCTAssertTrue(model.shouldShowGuestUpgrade)
 
         XCTAssertEqual(model.guestFavorites, [])
         XCTAssertEqual(storage.stringArray(forKey: "guest.favorite.questionIds.test"), [])

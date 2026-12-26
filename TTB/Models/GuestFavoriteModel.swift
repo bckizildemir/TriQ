@@ -158,7 +158,6 @@ final class GuestFavoriteModel: ObservableObject {
         persistFavorites()
         deliveredMilestoneThisSession = false
         pendingFavoriteMilestone = nil
-        shouldShowGuestUpgrade = false
         migrationSuccessMessage = String(localized: "guest.favorite.migration.success")
     }
 

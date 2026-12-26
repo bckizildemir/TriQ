@@ -202,6 +202,67 @@ final class AuthModelTests: XCTestCase {
         XCTAssertEqual(documentManager.deletedUserIDs, ["created-user"])
     }
 
+    func testLinkAnonymous_successReportsAFinishedUpgrade() async {
+        let (model, _, _) = makeGuestUpgrade()
+
+        let finished = await model.linkAnonymousAccount(email: "user@example.com", password: "password", username: "newuser")
+
+        XCTAssertTrue(finished)
+        XCTAssertFalse(model.isUpgradeUnfinished)
+    }
+
+    func testLinkAnonymous_takenNameReportsNoUpgrade() async {
+        let (model, usernameService, _) = makeGuestUpgrade()
+        usernameService.failingClaimCalls = [1]
+
+        let finished = await model.linkAnonymousAccount(email: "user@example.com", password: "password", username: "taken")
+
+        XCTAssertFalse(finished)
+        XCTAssertFalse(model.isUpgradeUnfinished)
+    }
+
+    /// E-mail linked, name lost: another name must finish the same account, without linking again.
+    func testLinkAnonymous_secondNameFinishesTheLinkedAccount() async {
+        let auth = MockAuthProvider()
+        auth.currentUserValue = MockAuthUser(uid: "anon-uid", isAnonymous: true)
+        let (model, _, usernameService, _) = makeAuthModelForTesting(auth: auth)
+        usernameService.failingClaimCalls = [2]
+        let first = await model.linkAnonymousAccount(email: "user@example.com", password: "password", username: "taken")
+        // What Firebase Auth holds after the link.
+        auth.currentUserValue = MockAuthUser(uid: "anon-uid", isAnonymous: false, email: "user@example.com")
+        XCTAssertFalse(first)
+        XCTAssertTrue(model.isUpgradeUnfinished)
+
+        let second = await model.linkAnonymousAccount(email: "other@example.com", password: "password", username: "free")
+
+        XCTAssertTrue(second)
+        XCTAssertFalse(model.isUpgradeUnfinished)
+        XCTAssertFalse(model.errorState.isShowing)
+        XCTAssertEqual(usernameService.claimCalls.count, 3)
+        XCTAssertEqual(usernameService.claimCalls.last?.username, "free")
+        XCTAssertEqual(usernameService.claimCalls.last?.email, "user@example.com")
+        XCTAssertEqual(usernameService.claimCalls.last?.isAnonymous, false)
+        XCTAssertTrue(usernameService.releaseCalls.isEmpty)
+    }
+
+    /// No claim holds the second name yet, so a lost connection here is not a finished upgrade.
+    func testLinkAnonymous_secondNameWithoutNetworkStaysUnfinished() async {
+        let auth = MockAuthProvider()
+        auth.currentUserValue = MockAuthUser(uid: "anon-uid", isAnonymous: true)
+        let (model, _, usernameService, _) = makeAuthModelForTesting(auth: auth)
+        usernameService.failingClaimCalls = [2]
+        await model.linkAnonymousAccount(email: "user@example.com", password: "password", username: "taken")
+        auth.currentUserValue = MockAuthUser(uid: "anon-uid", isAnonymous: false, email: "user@example.com")
+        usernameService.claimError = UsernameServiceError.serviceUnavailable
+        usernameService.failingClaimCalls = [3]
+
+        let second = await model.linkAnonymousAccount(email: "user@example.com", password: "password", username: "free")
+
+        XCTAssertFalse(second)
+        XCTAssertTrue(model.isUpgradeUnfinished)
+        XCTAssertTrue(model.errorState.isShowing)
+    }
+
     private func makeGuestUpgrade(
         refreshShouldFail: Bool = false
     ) -> (AuthModel, MockUsernameService, MockUserDocumentManager) {

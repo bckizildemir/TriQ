@@ -242,8 +242,14 @@ struct AppRootBehaviourModifier: ViewModifier {
             authModel.currentUserId ?? "none",
             authModel.isAuthenticated ? "authenticated" : "signedOut",
             authModel.isAnonymous ? "anonymous" : "permanent",
-            String(guestFavoriteModel.getFavoriteCount())
+            String(guestFavoriteModel.getFavoriteCount()),
+            isUpgradeHoldingFavorites ? "held" : "free"
         ].joined(separator: ":")
+    }
+
+    /// The favorites stay on the device while the upgrade form is up without a finished upgrade.
+    private var isUpgradeHoldingFavorites: Bool {
+        authModel.isUpgradeUnfinished && guestFavoriteModel.shouldShowGuestUpgrade
     }
 
     private func makeUpgradePromptController() -> UIViewController {
@@ -304,7 +310,7 @@ struct AppRootBehaviourModifier: ViewModifier {
 
     private func migrateGuestFavoritesIfNeeded() async {
         guard !isMigratingGuestFavorites else { return }
-        guard authModel.isAuthenticated, !authModel.isAnonymous else { return }
+        guard authModel.isAuthenticated, !authModel.isAnonymous, !isUpgradeHoldingFavorites else { return }
         guard let userId = authModel.currentUserId, !userId.isEmpty else { return }
         guard guestFavoriteModel.getFavoriteCount() > 0 else { return }
 

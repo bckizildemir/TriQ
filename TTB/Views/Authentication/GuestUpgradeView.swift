@@ -125,13 +125,13 @@ struct GuestUpgradeView: View {
           }
         }
       }
-      .alert(String(localized: "common.error.title"), isPresented: $authModel.errorState.isShowing) {
-        Button(String(localized: "common.ok"), role: .cancel) { authModel.dismissError() }
-      } message: {
-        Text(authModel.errorState.message)
+      // A refusal stays on the form until the person changes what was refused.
+      .onChange(of: [username, email, validation.password]) {
+        authModel.dismissError()
       }
-      .onChange(of: authModel.isAnonymous) { _, isAnon in
-        if !isAnon { dismiss() }
+      .onDisappear {
+        // While a call runs its error is still to come, and Profile shows that one.
+        if !authModel.isLoading { authModel.dismissError() }
       }
     }
     .accessibilityIdentifier("guest-upgrade-sheet")
@@ -145,14 +145,16 @@ struct GuestUpgradeView: View {
     switch validation.failure {
     case .invalidEmail: String(localized: "auth.error.invalidEmail")
     case .passwordMismatch: String(localized: "auth.error.passwordsDontMatch")
-    case nil: nil
+    case nil: authModel.errorState.isShowing ? authModel.errorState.message : nil
     }
   }
 
   private func createAccount() async {
     guard validation.validate(email: email) else { return }
-    await authModel.linkAnonymousAccount(email: email, password: validation.password, username: username)
-    if !authModel.errorState.isShowing { analytics.capture(.signUpCompleted) }
+    guard await authModel.linkAnonymousAccount(email: email, password: validation.password, username: username)
+    else { return }
+    analytics.capture(.signUpCompleted)
+    dismiss()
   }
 }
 

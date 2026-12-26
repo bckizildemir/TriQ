@@ -21,6 +21,12 @@ class AuthModel: ObservableObject {
   @Published private(set) var isDeletingAccount = false
   @Published var errorState = ErrorState()
   @Published private(set) var authState: AuthState = .checking
+  /// The account whose guest upgrade has no username yet.
+  @Published private var unfinishedUpgradeUserID: String?
+
+  var isUpgradeUnfinished: Bool {
+    unfinishedUpgradeUserID != nil && unfinishedUpgradeUserID == currentUserId
+  }
 
   var isAuthenticated: Bool {
     authState == .authenticated
@@ -346,16 +352,18 @@ class AuthModel: ObservableObject {
   }
 
   /// Anonymous → tam hesap: UID aynı kaldığından tüm Firestore verisi (favoriler, cevaplar) otomatik korunur.
+  /// `true` only when the account is permanent and holds the chosen name.
   @MainActor
-  func linkAnonymousAccount(email: String, password: String, username: String) async {
+  @discardableResult
+  func linkAnonymousAccount(email: String, password: String, username: String) async -> Bool {
     guard !email.isEmpty, !password.isEmpty, !username.isEmpty else {
       showError(message: String(localized: "auth.error.fillAllFields"))
-      return
+      return false
     }
 
     guard isValidEmailFormat(email) else {
       showError(message: AuthError.invalidEmail.localizedDescription)
-      return
+      return false
     }
 
     isLoading = true
@@ -367,9 +375,21 @@ class AuthModel: ObservableObject {
       guard let currentUser = dependencies.auth.currentUser else {
         throw AuthError.userNotFound
       }
+      // A second try after the name was lost: the e-mail is already linked, only the name is left.
+      if isUpgradeUnfinished, !currentUser.isAnonymous {
+        _ = try await dependencies.usernameService.claimUsername(
+          username,
+          email: currentUser.email ?? email,
+          isAnonymous: false
+        )
+        unfinishedUpgradeUserID = nil
+        clearFields()
+        return true
+      }
       // Without the Guest profile nothing could be restored after a failure, so a failed read stops here.
       let previousProfile = try await dependencies.userDocumentManager.profileSnapshot(userId: currentUser.uid)
 
+      unfinishedUpgradeUserID = currentUser.uid
       // Until the link succeeds, any failure (also a lost answer to the claim) hands the name back.
       // Release is idempotent on the server, so it is safe when the claim never committed.
       let linkedUser: AuthModelUser
@@ -387,22 +407,26 @@ class AuthModel: ObservableObject {
           restoreEmail: previousProfile?.email,
           restoreIsAnonymous: previousProfile?.isAnonymous
         )
+        unfinishedUpgradeUserID = nil
         throw error
       }
 
       // The account is permanent from here: never release or restore the Guest profile. Both steps are
       // repeatable, so a failure leaves the name held by the account that now owns it.
-      await finishLinkedAccount(linkedUser, username: username, email: email)
+      guard await finishLinkedAccount(linkedUser, username: username, email: email) else { return false }
+      unfinishedUpgradeUserID = nil
       clearFields()
+      return true
     } catch {
       showError(message: error.localizedDescription)
+      return false
     }
   }
 
   /// Refreshes the token and marks the claimed name as a permanent account's, once more on failure.
-  /// Failures are logged only: the name is already held by this account.
+  /// Failures are logged only: the name is already held by this account. `false` when it is not.
   @MainActor
-  private func finishLinkedAccount(_ linkedUser: AuthModelUser, username: String, email: String) async {
+  private func finishLinkedAccount(_ linkedUser: AuthModelUser, username: String, email: String) async -> Bool {
     do {
       try await linkedUser.forceRefreshIDToken()
     } catch {
@@ -416,16 +440,17 @@ class AuthModel: ObservableObject {
           email: email,
           isAnonymous: false
         )
-        return
+        return true
       } catch UsernameServiceError.usernameAlreadyExists {
         // The name went to someone else while the app was suspended: a retry cannot help, so say so.
         logger.error("Username taken after linking")
         showError(message: String(localized: "auth.error.usernameLostAfterUpgrade"))
-        return
+        return false
       } catch {
         logger.error("Final username claim \(attempt) after linking failed: \(error.localizedDescription)")
       }
     }
+    return true
   }
 
   private func deletePartiallyCreatedAccount(user: AuthModelUser) async {
