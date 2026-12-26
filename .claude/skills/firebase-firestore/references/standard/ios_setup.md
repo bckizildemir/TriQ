@@ -16,12 +16,12 @@ This is a zero-tolerance constraint. Using `FirebaseFirestoreSwift` is fundament
 # ⛔️ CRITICAL RULE: NO INLINE INITIALIZATION ⛔️
 NEVER write `let db = Firestore.firestore()` as an inline class or struct property if there is ANY chance the object is instantiated before `FirebaseApp.configure()` executes in the app root.
 - **FATAL CRASH:** `@Observable class DataManager { let db = Firestore.firestore() }` initialized as a `@State` in the App root.
-- **SAFE PATTERN:** Fetch `Firestore.firestore()` inside the method that uses it (TTB rule: `docs/agents/firebase-objects.md`).
+- **SAFE PATTERN:** Fetch `Firestore.firestore()` inside the method that uses it (TTB rule: `AGENTS.md`, "Firebase objects").
 
 ## TTB rule
 
 Fetch Firestore inside the method that uses it (`let db = Firestore.firestore()` as a local).
-Do not store it in a property, lazy or not. See `docs/agents/firebase-objects.md`.
+Do not store it in a property, lazy or not.
 
 ## 1. Import and Initialize
 Ensure you have installed the `FirebaseFirestore` SDK. Use the `xcode-project-setup` skill to automate adding the SPM dependency to the Xcode project.

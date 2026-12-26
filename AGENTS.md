@@ -43,23 +43,25 @@ edit. `ios-memory-perf` is the one exception to
 pass, or a review of image loading or body-read computed properties. `swiftdata-pro` does not
 apply: this app persists through Firestore, not SwiftData.
 
-## Session status
+## The code is the only source
 
-Read `STATUS.md` at session start; update it before the final report. Open PRs are not in it: read them
-from GitHub (`gh pr list`).
+The code, its tests and the checks in CI say how the app works. This repository holds no status file, no decision
+records (ADR), no plans and no change notes: do not add one, and do not take an old one from git history as today's
+truth. Open work is in GitHub issues and PRs. The owner's goals and decisions live outside the repository.
+(owner, 26.12.2026: "repolarda kaynağın sadece kod olmasını istiyorum")
 
 ## Safe merges
 
 The owner (2026-11-11) keeps routine PRs off their list. Once CI is green and GitHub shows the PR
 `MERGEABLE`, an agent squash-merges these itself and deletes the branch:
 
-- docs-only PRs (Markdown and `Documentation/` only), including `STATUS.md` updates;
+- docs-only PRs (Markdown and `Documentation/` only);
 - Dependabot patch and minor bumps.
 
 App code, config, a major bump and every server change still wait for the owner. A merged bump in
 `functions/` still needs a deploy, and the deploy needs the owner's yes: ask once, in the same message
 that reports the merges, with the full list of server changes (see "Firebase deploys" in the iOS Dev
-home AGENTS.md). Record each merge in `STATUS.md` in the same session.
+home AGENTS.md).
 
 ## Project Structure & Module Organization
 - `Documentation/` keeps the deployment and setup runbooks and the `flows/` statechart reports. Architecture, AI, migration and badge notes, the PRD, plans and audits moved to the owner's notes (private).
@@ -115,7 +117,7 @@ alone after a change to code a formal check covers (each `formal-*` skill's desc
 ## Coding Style & Naming Conventions
 - Follow Swift conventions: 4-space indentation, `PascalCase` for types, `camelCase` for properties/functions.
 - Keep naming consistent with existing patterns: `*View` for SwiftUI views, `*Model` for state/models, `*Service` for external/data operations.
-- `*Store` is the accepted name for a state type that owns a seam behind an injected protocol and coordinates async writes against it — `FavoriteStore`, `AnswerDraftStore`, `QuestionModerationStore`. Their ADRs (`docs/adr/0005`, `0007`) argue the boundary; use `*Model` for state with no seam of its own.
+- `*Store` is the accepted name for a state type that owns a seam behind an injected protocol and coordinates async writes against it — `FavoriteStore`, `AnswerDraftStore`, `QuestionModerationStore`. Use `*Model` for state with no seam of its own.
 - Prefer `async/await`, and keep UI-observed model types `@MainActor` when they mutate published state.
 - Rely on Xcode formatting and existing file style; there is no SwiftFormat config. `.swiftlint.yml` holds only the regex rules named below ("enforced by"), run through `Scripts/lint.sh` (CI job `lint`; existing hits are frozen in `.swiftlint-baseline.json`, so only new violations fail). `Scripts/guard.sh` (CI job `guard`) checks what lint cannot: model conflicts and test file names. `Scripts/formal.sh` (CI job `formal`) runs every TLA+ config. `Scripts/formal-skills.sh` (same job) runs each formal skill's `run.sh`, which checks its model against the code, and fails a model whose covered code (`covered.txt`) changed after the sync commit in its `SKILL.md`: a PR that changes covered code re-reads the change against the model and moves the sync commit in the same PR; a skill with only a `check.sh` needs `STATECHART` set (CI uses a copy of pstack's `/statechart` pinned in the `formal` job; without it the skill is skipped).
 
@@ -149,19 +151,19 @@ Every Swift skill in the table above is a personal skill. `swift-style-guide` wa
 
 ### Issue tracker
 
-Issues live as GitHub issues in the public `bckizildemir/TriQ` repo, managed via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Issues live as GitHub issues in the public `bckizildemir/TriQ` repo, managed via the `gh` CLI.
 
 ### Triage labels
 
-The five canonical triage roles, each label string equal to its name (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+The five canonical triage roles, each label string equal to its name (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`).
 
-### Domain docs
+### Domain words
 
-Single-context — root `GLOSSARY.md` plus `docs/adr/`. See `docs/agents/domain.md`.
+`GLOSSARY.md` names the words the code uses. It is not a decision log.
 
 ## Firebase environments
 
-No test, run or agent touches production (owner, 2026-12-18; `docs/adr/0014`), except one command the owner has just
+No test, run or agent touches production (owner, 2026-12-18; for builds and tests enforced by `Scripts/guard.sh` check 4), except one command the owner has just
 said yes to.
 
 | Build or tool | Firebase project |
@@ -191,7 +193,7 @@ said yes to.
 
 ## Firebase objects
 
-Fetch a Firebase object (`Firestore.firestore()`, `Functions.europeWest1`, `Storage.storage()`) inside the method that uses it, in every Swift file under `TTB/`. Do not store it. See `docs/agents/firebase-objects.md`. (enforced by `ttb_firebase_handle_not_stored` for a stored or computed property with a type or an access modifier; a bare member `let db = Firestore.firestore()` is not caught, so review for it)
+Fetch a Firebase object (`Firestore.firestore()`, `Functions.europeWest1`, `Storage.storage()`) inside the method that uses it, in every Swift file under `TTB/`. Do not store it: a stored one is pinned to the actor of its type and cannot be sent out, and the SDK returns a cached instance, so fetching again costs nothing. (enforced by `ttb_firebase_handle_not_stored` for a stored or computed property with a type or an access modifier; a bare member `let db = Firestore.firestore()` is not caught, so review for it)
 
 ## Security & Configuration Tips
 - `TTB/Secrets.xcconfig` holds non-secret client configuration (see the template); the copy step is in the build section above.

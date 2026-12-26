@@ -32,7 +32,6 @@ that line, not a new one. If the lesson contradicts a line, propose the fix of t
 | One repo, every task | that repo's `AGENTS.md` (no copy step; Claude Code only lines go in `CLAUDE.md` below the `@AGENTS.md` import) |
 | One repo, one folder or file type | that repo's `.claude/rules/<topic>.md` with `paths:` |
 | A repeatable workflow | the skill that runs it (`~/.claude/skills/<name>/SKILL.md`), or a new skill |
-| Purrtine batch coordination | `docs/agents/coordinator.md` |
 | The story behind a lesson (date, PR, what went wrong) | `~/.claude/LESSONS.md`, never a rule file |
 | An owner preference for one project only | that repo's `AGENTS.md` (git-tracked, loads in every session; memory is per launch folder, so a session started elsewhere misses it) |
 
@@ -52,12 +51,3 @@ the preview. Write nothing before the answer.
 - Global files, memory and skills: edit in place.
 - Repo files: work in a worktree, commit, push, open a PR; the owner merges. One PR per repo.
 - Report: each lesson, where it went (path, PR link), and the lessons the owner skipped.
-
-## 5. Update STATUS.md
-
-Before the final report, update the project's `STATUS.md` at the repo root: last updated date,
-`## Focus` (the goal the owner agreed on, its plan file, its items as issue numbers; `/where` counts them),
-last session summary, next step, waits for the owner. Leave open PRs out: GitHub lists them (`/where` reads
-them live), and a copy here goes stale the moment a PR opens or merges.
-Commit it in the same PR as this session's work, or in a docs commit of its own. Done when
-the date is today and no next step names a closed issue or a merged PR.

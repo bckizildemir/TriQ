@@ -75,4 +75,4 @@ state. A sandbox test is not a fresh end-to-end result; no production rollback i
 | `SharedQuestionListViews.swift`, `QuestionListShareService.swift`, list stores | [Own lists](./question-lists.md), [share/accept/reply](./list-share-receive.md), link lifecycle and the immediate reply action after accepting |
 
 If a changed feature has no recipe, record it as not covered and name the affected user journey.
-This map is a selector for tests, not authority to change `STATUS.md`, operate on a live target, or deploy.
+This map is a selector for tests, not authority to operate on a live target, or deploy.

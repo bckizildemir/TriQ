@@ -353,8 +353,8 @@ deploy works, so say that in the report.
 4. **Verdict.** PASS only when every picked journey passed on each account kind and any required staging
    server evidence is available and clean. Otherwise FAIL with the journey, the step and the evidence path.
    A journey with no feature
-   file: drive it from the screens, then add its feature file in a PR or record the gap in
-   `STATUS.md`.
+   file: drive it from the screens, then add its feature file in a PR or open an
+   issue for the gap.
 5. **Report** to the owner in plain words: what changed, what was driven on which account kind, the
    verdict, the evidence folder, what could not be driven and why. `cleanup` after the last drive.
 

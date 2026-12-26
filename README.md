@@ -25,7 +25,7 @@ Pick the `TTB` scheme and an iOS simulator, then run.
 
 ### Use your own Firebase project
 
-`TTB/GoogleService-Info-Production.plist` points at the maintainer's Firebase project, and Debug builds use `TTB/GoogleService-Info-Staging.plist` (see `docs/adr/0014`). Its API key is a client identifier restricted to this app's bundle ID, not a secret. For a fork, create your own Firebase project, replace the plist, and deploy the rules and functions:
+`TTB/GoogleService-Info-Production.plist` points at the maintainer's Firebase project, and Debug builds use `TTB/GoogleService-Info-Staging.plist`. Its API key is a client identifier restricted to this app's bundle ID, not a secret. For a fork, create your own Firebase project, replace the plist, and deploy the rules and functions:
 
 ```bash
 firebase deploy --only firestore:rules,firestore:indexes,storage --project <your-project-id>
@@ -55,7 +55,7 @@ Unit tests use Swift Testing; UI tests use XCTest. CI builds the app and all tes
 | `Website/` | Firebase Hosting: landing, privacy, terms, share-link pages |
 | `Scripts/` | Build lock wrapper, seeding, model-impact checks |
 | `Documentation/` | Setup and deployment runbooks, flow statechart reports |
-| `GLOSSARY.md`, `docs/adr/` | Domain language and architecture decision records |
+| `GLOSSARY.md` | Domain language |
 
 ## Contributing
 
