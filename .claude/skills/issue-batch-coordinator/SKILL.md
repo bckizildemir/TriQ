@@ -16,8 +16,7 @@ Read the project's own coordinator doc first. It supplies the facts this skill l
 
 | Project | Doc |
 |---|---|
-| Purrtine | `docs/agents/coordinator.md` |
-| TriQ | none yet — ask the owner for the repo slug, simulators and lock path |
+| Purrtine, TriQ | none: ask the owner for the repo slug, simulators and lock path |
 
 The facts: GitHub repo slug, session name prefix, prompt template path, review brief path,
 simulator lock path, test simulators, and the project's standing rules. `gh` lives at

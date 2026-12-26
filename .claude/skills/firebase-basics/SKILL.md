@@ -36,7 +36,7 @@ Complete these setup steps before proceeding:
 
    > [!IMPORTANT]
    > **For Agents:** This repository has two Firebase projects and no other
-   > (`docs/adr/0014-separate-staging-firebase-project.md`). NEVER create a
+   > (`AGENTS.md`, "Firebase environments"). NEVER create a
    > Firebase project. Do NOT run `projects:create`. If a project appears to be
    > missing or inaccessible, stop and tell the user.
 
