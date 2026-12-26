@@ -81,6 +81,9 @@ actor AccountDeletionService {
             await operations.deleteLocalProfileImage(userId: currentUser.uid)
             await operations.signOut()
             return
+        } catch AccountDeletionError.sessionExpired where currentUser.isAnonymous {
+            // A guest cannot sign in again, and signing out would lose the uid this retry needs.
+            throw AccountDeletionError.dataDeletionFailed
         }
 
         // The server deleted the photo from Storage; drop the copies this device still holds.
