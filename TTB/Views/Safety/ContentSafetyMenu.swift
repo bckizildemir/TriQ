@@ -17,9 +17,13 @@ struct ContentSafetyMenu: View {
     @EnvironmentObject private var authModel: AuthModel
     @EnvironmentObject private var favoriteStore: FavoriteStore
     @Environment(ContentSafetyStore.self) private var contentSafety: ContentSafetyStore?
+    @EnvironmentObject private var questionModel: QuestionModel
+    @Environment(\.answerDraftStore) private var answerDraftStore
     @Environment(\.toastCenter) private var toastCenter
     @State private var reportRequest: ReportRequest?
     @State private var isConfirmingBlock = false
+    /// Decided at the tap on "Block": the answer on screen, or any other on this author's questions.
+    @State private var asksAboutAnswer = false
 
     private var options: ContentSafetyOptions {
         ContentSafetyOptions(
@@ -78,7 +82,7 @@ struct ContentSafetyMenu: View {
                 Text(authorHandle.map { .blockAlertTitleNamed($0) } ?? .blockAlertTitleUnnamed),
                 isPresented: $isConfirmingBlock
             ) {
-                if hasUnsavedAnswer {
+                if asksAboutAnswer {
                     Button(role: .destructive, action: dropAndBlock) {
                         Text(.blockAlertDropAndConfirm)
                     }
@@ -89,7 +93,7 @@ struct ContentSafetyMenu: View {
                 }
                 Button(String(localized: "common.cancel"), role: .cancel) {}
             } message: {
-                Text(hasUnsavedAnswer ? .blockAlertMessageUnsaved : .blockAlertMessage)
+                Text(asksAboutAnswer ? .blockAlertMessageUnsaved : .blockAlertMessage)
             }
         }
     }
@@ -103,6 +107,11 @@ struct ContentSafetyMenu: View {
     }
 
     private func confirmBlock() {
+        let authorQuestionIDs = questionModel.questions
+            .filter { $0.createdBy == question.createdBy }
+            .map(\.id)
+        asksAboutAnswer = hasUnsavedAnswer
+            || answerDraftStore.hasUnsafeAnswer(for: authorQuestionIDs + [question.id], in: questionModel)
         isConfirmingBlock = true
     }
 

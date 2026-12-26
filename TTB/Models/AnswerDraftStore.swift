@@ -123,6 +123,42 @@ final class AnswerDraftStore {
         return true
     }
 
+    /// Whether one of these questions has an answer that is not safely saved: its save still runs,
+    /// or it failed and only the kept draft holds it.
+    func hasUnsafeAnswer(for questionIds: [String], in host: any AnswerDraftHost) -> Bool {
+        questionIds.contains { questionId in
+            let key = AnswerSaveQueue.Key(
+                questionId: questionId,
+                session: host.answerSessionEpoch,
+                userID: host.currentUserID
+            )
+            return host.unsavedDraft(for: questionId) != nil || queues[key]?.isIdle == false
+        }
+    }
+
+    /// Saves and waits for the outcome. True only when nothing of the answer is left to try again.
+    func saveConfirmed(
+        _ draft: AnswerDraft,
+        baseline: NormalizedAnswer,
+        for questionId: String,
+        previewImages: [Int: UIImage] = [:],
+        in host: any AnswerDraftHost
+    ) async -> Bool {
+        guard let plan = plan(
+            for: draft,
+            baseline: baseline,
+            questionId: questionId,
+            previewImages: previewImages,
+            in: host
+        ) else {
+            return !hasUnsafeAnswer(for: [questionId], in: host)
+        }
+
+        applyOptimistically(plan, in: host)
+        queue(for: plan).start(plan)
+        return await finish(plan, in: host)
+    }
+
     /// Decides whether this draft is worth saving, and what saving it means.
     ///
     /// Two questions, both answered by comparing normalized values. Did the editor change anything
@@ -211,14 +247,18 @@ final class AnswerDraftStore {
     /// is addressed by question and slot, and the delete acts for the current user, so after a
     /// switch it would remove that user's file at the same path. A leftover file of the ended
     /// session is the lesser harm.
-    func finish(_ plan: AnswerSavePlan, in host: any AnswerDraftHost) async {
+    ///
+    /// Returns whether the text and every photo of this save were stored.
+    @discardableResult
+    func finish(_ plan: AnswerSavePlan, in host: any AnswerDraftHost) async -> Bool {
         let queue = queue(for: plan)
         queue.start(plan)
         defer { queue.end(plan) }
 
-        guard let emptied = await storeAnswer(plan, queue, in: host) else { return }
+        guard let emptied = await storeAnswer(plan, queue, in: host) else { return false }
         let unreferenced = await storeImages(plan, queue, emptied: emptied, in: host)
         await deleteImages(at: unreferenced, plan, queue, in: host)
+        return queue.lost.isEmpty
     }
 
     // MARK: - Phases

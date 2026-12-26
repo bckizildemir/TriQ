@@ -21,9 +21,13 @@ final class AnswerSaveQueue {
         let userID: String?
 
         init(_ plan: AnswerSavePlan) {
-            questionId = plan.questionId
-            session = plan.session
-            userID = plan.userID
+            self.init(questionId: plan.questionId, session: plan.session, userID: plan.userID)
+        }
+
+        init(questionId: String, session: Int, userID: String?) {
+            self.questionId = questionId
+            self.session = session
+            self.userID = userID
         }
     }
 

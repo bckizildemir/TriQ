@@ -5,6 +5,9 @@ import SwiftUI
 struct HiddenQuestionNotice: View {
     /// The reader's answer is still in the editor behind this notice.
     let hasUnsavedAnswer: Bool
+    var isSaving = false
+    /// Set after a save from here failed.
+    var onRetrySave: (() -> Void)?
 
     @Environment(ContentSafetyStore.self) private var contentSafety: ContentSafetyStore?
 
@@ -30,6 +33,14 @@ struct HiddenQuestionNotice: View {
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 24)
+            }
+
+            if isSaving {
+                ProgressView()
+                    .accessibilityLabel(String(localized: "common.loading"))
+            } else if hasUnsavedAnswer, let onRetrySave {
+                Button(String(localized: "common.retry"), action: onRetrySave)
+                    .buttonStyle(.bordered)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
