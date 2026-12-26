@@ -12,6 +12,9 @@ enum AccountDeletionError: LocalizedError, Equatable {
     /// the response was lost. Distinct from `.unauthenticated`, which also means "a different user
     /// is signed in" and must never sign anybody out. `AccountDeletionService` swallows this case.
     case accountAlreadyDeleted
+    /// The server refused the session (expired or revoked token, `unauthenticated`). The account
+    /// may still exist, so the user signs in again and retries.
+    case sessionExpired
 
     var errorDescription: String? {
         switch self {
@@ -33,6 +36,8 @@ enum AccountDeletionError: LocalizedError, Equatable {
             return AppLocalization.prefersEnglish
                 ? "This account was already deleted."
                 : "Bu hesap zaten silinmiş."
+        case .sessionExpired:
+            return String(localized: "safety.error.notSignedIn")
         }
     }
 }

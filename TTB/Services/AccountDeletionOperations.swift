@@ -123,35 +123,33 @@ actor LiveAccountDeletionOperations: AccountDeletionOperations {
         let nsError = error as NSError
         if nsError.domain == FunctionsErrorDomain,
            nsError.code == FunctionsErrorCode.unauthenticated.rawValue {
-            // The user passed reauthentication a moment ago, so the Auth user is gone: an earlier
-            // call deleted it and its response was lost.
-            return .accountAlreadyDeleted
+            // A refused token says nothing about the account, which may still exist.
+            return .sessionExpired
         }
-        // After the cached token expires, the SDK fails to refresh it for a deleted user and
-        // throws the Auth error unwrapped, then signs the user out.
-        if isMissingAuthUser(nsError) {
-            return .accountAlreadyDeleted
-        }
-        return .dataDeletionFailed
+        // After the cached token expires, the SDK fails to refresh it and throws the Auth error
+        // unwrapped, then signs the user out.
+        return accountError(forAuthError: nsError) ?? .dataDeletionFailed
     }
 
-    /// True for an Auth error that says the user no longer exists on the server.
-    private static func isMissingAuthUser(_ nsError: NSError) -> Bool {
-        guard nsError.domain == AuthErrorDomain else { return false }
+    /// Only `userNotFound` proves the account is gone. An expired or revoked token also comes
+    /// after a password change on another device, with the account and its data still there.
+    private static func accountError(forAuthError nsError: NSError) -> AccountDeletionError? {
+        guard nsError.domain == AuthErrorDomain else { return nil }
         switch AuthErrorCode(rawValue: nsError.code) {
-        case .userNotFound, .userTokenExpired, .invalidUserToken:
-            return true
+        case .userNotFound:
+            return .accountAlreadyDeleted
+        case .userTokenExpired, .invalidUserToken:
+            return .sessionExpired
         default:
-            return false
+            return nil
         }
     }
 
-    /// Maps a reauthentication failure. An Auth error that says the user no longer exists means an
-    /// earlier attempt already deleted the account; every other error (wrong password, network)
-    /// passes through unchanged. Pure, so a test needs no Firebase.
+    /// Maps a reauthentication failure. `userNotFound` means an earlier attempt already deleted
+    /// the account, a refused token asks for a new sign-in, and every other error (wrong password,
+    /// network) passes through unchanged. Pure, so a test needs no Firebase.
     static func deletionError(forReauthenticationError error: any Error) -> any Error {
-        let nsError = error as NSError
-        return isMissingAuthUser(nsError) ?AccountDeletionError.accountAlreadyDeleted : error
+        accountError(forAuthError: error as NSError) ?? error
     }
 
     /// Checks the callable's response. Anything but `success: true` counts as a failure, so the

@@ -33,26 +33,34 @@ struct AccountDeletionCallableMappingTests {
         #expect(error.localizedDescription != "Raw server text.")
     }
 
-    @Test func unauthenticatedCallableMeansTheAccountIsAlreadyDeleted() {
+    @Test func unauthenticatedCallableDoesNotMeanTheAccountIsDeleted() {
         let error = LiveAccountDeletionOperations.deletionError(
             forCallableError: Self.functionsError(.unauthenticated)
         )
 
-        #expect(error == .accountAlreadyDeleted)
+        #expect(error == .sessionExpired)
     }
 
     // After the cached token expires, the callable throws the SDK's Auth refresh error unwrapped.
-    @Test(arguments: [
-        AuthErrorCode.userNotFound.rawValue,
-        AuthErrorCode.userTokenExpired.rawValue,
-        AuthErrorCode.invalidUserToken.rawValue,
-    ])
-    func authRefreshErrorOutOfTheCallableMeansTheAccountIsAlreadyDeleted(code: Int) {
-        let authError = NSError(domain: AuthErrorDomain, code: code)
+    @Test func userNotFoundOutOfTheCallableMeansTheAccountIsAlreadyDeleted() {
+        let authError = NSError(domain: AuthErrorDomain, code: AuthErrorCode.userNotFound.rawValue)
 
         let error = LiveAccountDeletionOperations.deletionError(forCallableError: authError)
 
         #expect(error == .accountAlreadyDeleted)
+    }
+
+    @Test(arguments: [
+        AuthErrorCode.userTokenExpired.rawValue,
+        AuthErrorCode.invalidUserToken.rawValue,
+    ])
+    func refusedTokenOutOfTheCallableAsksToSignInAgain(code: Int) {
+        let authError = NSError(domain: AuthErrorDomain, code: code)
+
+        let error = LiveAccountDeletionOperations.deletionError(forCallableError: authError)
+
+        #expect(error == .sessionExpired)
+        #expect(error.localizedDescription == String(localized: "safety.error.notSignedIn"))
     }
 
     @Test func otherAuthErrorOutOfTheCallableMapsToTheRetryMessage() {
@@ -68,18 +76,25 @@ struct AccountDeletionCallableMappingTests {
         #expect(LiveAccountDeletionOperations.callableTimeout > 300)
     }
 
-    // Raw codes, because AuthErrorCode is not Sendable and test arguments must be.
-    @Test(arguments: [
-        AuthErrorCode.userNotFound.rawValue,
-        AuthErrorCode.userTokenExpired.rawValue,
-        AuthErrorCode.invalidUserToken.rawValue,
-    ])
-    func reauthenticationFailureForAMissingUserMeansAlreadyDeleted(code: Int) {
-        let authError = NSError(domain: AuthErrorDomain, code: code)
+    @Test func reauthenticationFailureForAMissingUserMeansAlreadyDeleted() {
+        let authError = NSError(domain: AuthErrorDomain, code: AuthErrorCode.userNotFound.rawValue)
 
         let mapped = LiveAccountDeletionOperations.deletionError(forReauthenticationError: authError)
 
         #expect(mapped as? AccountDeletionError == .accountAlreadyDeleted)
+    }
+
+    // Raw codes, because AuthErrorCode is not Sendable and test arguments must be.
+    @Test(arguments: [
+        AuthErrorCode.userTokenExpired.rawValue,
+        AuthErrorCode.invalidUserToken.rawValue,
+    ])
+    func reauthenticationWithARefusedTokenAsksToSignInAgain(code: Int) {
+        let authError = NSError(domain: AuthErrorDomain, code: code)
+
+        let mapped = LiveAccountDeletionOperations.deletionError(forReauthenticationError: authError)
+
+        #expect(mapped as? AccountDeletionError == .sessionExpired)
     }
 
     @Test func wrongPasswordReauthenticationErrorPassesThrough() {
