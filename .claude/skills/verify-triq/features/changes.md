@@ -5,7 +5,7 @@ function source changed in between; every `functions/index.js` export and every 
 affected journeys on an isolated target. [The feature index](./README.md) separates historical
 evidence from current gaps. A source match is not evidence that a journey passed.
 
-`functions/index.js` exports 32 functions: 31 HTTPS callables and one HTTP endpoint
+`functions/index.js` exports 34 functions: 33 HTTPS callables and one HTTP endpoint
 (`questionSharePage`). It exports no scheduled or Firestore-triggered functions.
 
 ## Server functions
@@ -24,12 +24,13 @@ evidence from current gaps. A source match is not evidence that a journey passed
 | `createQuestionList`, `updateQuestionList`, `deleteQuestionList`, `setQuestionInList` | [Own question list](./question-lists.md); after deleting a shared source list, recheck the [recipient link](./list-share-receive.md) | account; two accounts for shared deletion |
 | `createQuestionListShare`, `previewQuestionListShare`, `acceptQuestionListShare`, `sendQuestionListShareReply`, `markQuestionListShareReplySeen` | [A shares → B previews/accepts/replies → A sees/compares](./list-share-receive.md); verify preview without acceptance and App Check behavior separately | two accounts; guest preview |
 | `disableQuestionListShare`, `regenerateQuestionListShareLink`, `revokeQuestionListShare`, `leaveQuestionListShare` | Sender link controls in `SharedQuestionListViews.swift` and recipient Leave; verify resulting [app preview](./list-share-receive.md) and [web fallback](./deep-links.md); source-only coverage | two accounts |
+| `submitContentReport`, `blockUser` | No app journey yet: the app has no report or block button. Server tests only (`functions/contentReports.test.js`); document the gap instead of claiming an app pass. A block also closes preview and accept of the blocked person's [shared list](./list-share-receive.md) | guest and account |
 | `questionSharePage` | [Question/list deep links](./deep-links.md) plus browser fallback: canonical question/list routes, legacy list route, available and unavailable lists, and no closed-list content in the fallback | signed-out browser; two accounts for a real list |
 | `askAIQuestion` | No current user journey identified from the app source; document the gap instead of claiming an app pass | — |
 | `publishPendingContentRelease`, `sendTestContentReleaseNotification` | Admin-only entry points, not a normal user journey; use isolated service tests, not a live notification | — |
 
 For shared modules, follow the calls that actually use them: `aiProviderProxy.js` → card and Trio AI;
-`aiUsageLimit.js` → AI and list-share quotas; `appCheckReplay.js` → the callables that consume a token;
+`aiUsageLimit.js` → AI, list-share and report quotas; `appCheckReplay.js` → the callables that consume a token;
 `questionListShares.js` → app sharing and browser fallback; `shareRoutes.js` / `listSharePage.js` →
 in-app link and web results. `accountDeletion.js` → Delete Account; `questionMutations.js` → answer save;
 `questionLists.js` → own lists; `pexelsImageSuggestions.js` → Find Image; `contentRelease*.js` → the

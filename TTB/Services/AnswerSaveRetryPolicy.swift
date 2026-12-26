@@ -60,4 +60,21 @@ struct AnswerSaveRetryPolicy: Sendable {
             return false
         }
     }
+
+    /// Whether `error` says for certain that the server did not store the answer.
+    ///
+    /// Every other error leaves that open: the reply can get lost after the server has stored it.
+    /// `unavailable` and `internal` are among those: a gateway can send them after the function has run.
+    func isRefusal(_ error: Error) -> Bool {
+        let nsError = error as NSError
+        guard nsError.domain == FunctionsErrorDomain else { return false }
+
+        switch FunctionsErrorCode(rawValue: nsError.code) {
+        case .invalidArgument, .notFound, .alreadyExists, .permissionDenied, .resourceExhausted,
+             .failedPrecondition, .outOfRange, .unimplemented, .unauthenticated:
+            return true
+        default:
+            return false
+        }
+    }
 }

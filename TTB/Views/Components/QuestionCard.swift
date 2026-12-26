@@ -278,6 +278,7 @@ struct QuestionCard: View {
       }
       questionListButton
       favoriteButton
+      ContentSafetyMenu(question: question)
     }
     .padding(.horizontal, 7)
     .padding(.vertical, 5)
@@ -336,7 +337,7 @@ struct QuestionCard: View {
   }
 
   private var shareButton: some View {
-    ShareLink(item: question.shareURL) {
+    ShareLink(item: question.shareURL, preview: SharePreview(question.text)) {
       Label(String(localized: "common.share"), systemImage: "square.and.arrow.up")
         .labelStyle(.iconOnly)
         .foregroundStyle(.gray)

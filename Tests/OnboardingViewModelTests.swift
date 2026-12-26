@@ -1,16 +1,29 @@
+import Foundation
 import Testing
 @testable import TTB
 
 @MainActor
 struct OnboardingViewModelTests {
-    @Test func analyticsStepSitsBetweenSharingAndPermissions() {
-        #expect(OnboardingStep.sharing.next == .analytics)
+    @Test func introShowsFiveStepsWithoutTheSharingPage() {
+        let steps = Array(sequence(first: OnboardingStep.welcome, next: \.next))
+
+        #expect(steps == [.welcome, .example, .value, .analytics, .permissions])
+        #expect(steps.map(\.progressValue) == [0.2, 0.4, 0.6, 0.8, 1.0])
+    }
+
+    @Test func goingBackFromAnalyticsSkipsTheSharingPage() {
+        #expect(OnboardingStep.analytics.previous == .value)
+        #expect(OnboardingStep.welcome.previous == nil)
+    }
+
+    @Test func analyticsStepSitsBetweenValueAndPermissions() {
+        #expect(OnboardingStep.value.next == .analytics)
         #expect(OnboardingStep.analytics.next == .permissions)
         #expect(OnboardingStep.analytics.isFinalStep == false)
         #expect(OnboardingStep.analytics.canSkip)
     }
 
-    @Test(arguments: [OnboardingStep.welcome, .example, .value, .sharing, .analytics])
+    @Test(arguments: [OnboardingStep.welcome, .example, .value, .analytics])
     func continueIsEnabledOnEarlierStepsWithoutLegalAcceptance(step: OnboardingStep) {
         let viewModel = OnboardingViewModel()
         viewModel.currentStep = step
@@ -36,13 +49,13 @@ struct OnboardingViewModelTests {
 
         viewModel.goToNextStep()
 
-        #expect(viewModel.pendingStep == .sharing)
+        #expect(viewModel.pendingStep == .analytics)
         #expect(viewModel.isMovingBack == false)
         #expect(viewModel.currentStep == .value)
 
-        viewModel.commit(.sharing)
+        viewModel.commit(.analytics)
 
-        #expect(viewModel.currentStep == .sharing)
+        #expect(viewModel.currentStep == .analytics)
         #expect(viewModel.pendingStep == nil)
     }
 
@@ -73,11 +86,11 @@ struct OnboardingViewModelTests {
         viewModel.goToNextStep()
         viewModel.goBack()
 
-        #expect(viewModel.pendingStep == .sharing)
+        #expect(viewModel.pendingStep == .analytics)
         #expect(viewModel.isMovingBack == false)
 
         // Still dropped after the commit, until the slide ends.
-        viewModel.commit(.sharing)
+        viewModel.commit(.analytics)
         viewModel.goBack()
         #expect(viewModel.pendingStep == nil)
 
@@ -85,5 +98,33 @@ struct OnboardingViewModelTests {
         viewModel.goBack()
         #expect(viewModel.pendingStep == .value)
         #expect(viewModel.isMovingBack)
+    }
+
+    /// The answer belongs to the device, so a new guest can reach this step with an old one saved.
+    @Test(
+        "Not now takes back an Allow, and changes no other saved answer",
+        .bug("https://github.com/bckizildemir/TriQ/issues/372"),
+        arguments: [
+            (saved: AnalyticsConsent.granted, expected: AnalyticsConsent.undetermined, homeAsks: true),
+            (saved: .undetermined, expected: .undetermined, homeAsks: true),
+            (saved: .denied, expected: .denied, homeAsks: false)
+        ]
+    )
+    func notNowTakesBackOnlyAnAllow(saved: AnalyticsConsent, expected: AnalyticsConsent, homeAsks: Bool) throws {
+        let suite = "OnboardingViewModelTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = AnalyticsConsentStore(userDefaults: defaults)
+        let consentModel = AnalyticsConsentModel(store: store, service: NoOpAnalyticsService())
+        consentModel.set(saved)
+        let viewModel = OnboardingViewModel()
+        viewModel.currentStep = .analytics
+
+        viewModel.postponeAnalytics(consentModel)
+
+        #expect(store.consent == expected)
+        #expect(consentModel.isGranted == false)
+        #expect(consentModel.needsDecision == homeAsks)
+        #expect(viewModel.pendingStep == .permissions)
     }
 }

@@ -14,7 +14,10 @@ struct AppEnvironmentModifier: ViewModifier {
             .environment(\.answerImageSuggestionService, environment.answerImageSuggestionService)
             .environment(\.answerDraftStore, environment.answerDraftStore)
             .environment(\.sheetDismissDelay, environment.sheetDismissDelay)
+            .environment(\.isListSharingEnabled, environment.isListSharingEnabled)
             .environment(\.analytics, environment.analytics)
+            .environment(environment.aiConsent)
+            .environment(environment.contentSafety)
             .environmentObject(environment.analyticsConsent)
             .environmentObject(environment.authModel)
             .environmentObject(environment.questionModel)
@@ -57,6 +60,13 @@ extension EnvironmentValues {
     /// Zero is the app's answer, and the only reason the value exists is that a UI test can tap a
     /// dismiss button before the simulator finishes presenting the sheet. One harness raises it.
     @Entry var sheetDismissDelay: Duration = .zero
+}
+
+// MARK: - List sharing
+
+extension EnvironmentValues {
+    /// Whether the list screens offer sharing. `AppEnvironment` decides it.
+    @Entry var isListSharingEnabled: Bool = ListSharing.isEnabled
 }
 
 extension View {

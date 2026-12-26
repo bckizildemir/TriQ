@@ -5,11 +5,18 @@ service firebase.storage {
 
     // ImageService.uploadImage always sends JPEG. Refusing every other type keeps out SVG, which
     // can carry script.
+    // Same leftover-token block as firestore.rules: a deleted uid can still hold a valid ID token.
+    function accountIsDeleted(userId) {
+      return firestore.exists(/databases/(default)/documents/deletedAccounts/$(userId))
+             && firestore.get(/databases/(default)/documents/deletedAccounts/$(userId)).data.expiresAt > request.time;
+    }
+
     function isOwnJpegUpload(userId) {
       return request.auth != null
              && request.auth.uid == userId
              && request.resource.size < 5 * 1024 * 1024
-             && request.resource.contentType == 'image/jpeg';
+             && request.resource.contentType == 'image/jpeg'
+             && !accountIsDeleted(userId);
     }
 
     // Answer images: each user owns their own answer media. Shared question
@@ -24,8 +31,10 @@ service firebase.storage {
     }
 
     // Profile images: each user owns one profile photo, at ImageService.profileImagePath.
+    // Only the owner reads by path; anyone else needs the photo's download URL, whose token skips
+    // these rules. User ids are public (favoriteUserIds, createdBy), so a path is guessable.
     match /profiles/{userId}/{fileName} {
-      allow read: if request.auth != null;
+      allow read: if request.auth != null && request.auth.uid == userId;
       allow create, update: if isOwnJpegUpload(userId)
                             && fileName == 'profile.jpg';
       allow delete: if request.auth != null && request.auth.uid == userId;

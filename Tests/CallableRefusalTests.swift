@@ -28,6 +28,37 @@ struct CallableRefusalTests {
         #expect(CallableRefusal(Self.functionsError(code, reason: reason)) == expected)
     }
 
+    @Test func theDeletionBlockShowsTheAppsOwnText() throws {
+        let error = Self.functionsError(.unauthenticated, reason: "account-deletion")
+
+        let named = CallableRefusal.namingAccountDeletion(error) as NSError
+
+        #expect(CallableRefusal(error) == .accountDeletion)
+        #expect(named.localizedDescription == String(localized: "callable.error.accountDeletion"))
+        #expect(named.domain == FunctionsErrorDomain)
+        #expect(named.code == FunctionsErrorCode.unauthenticated.rawValue)
+        #expect(CallableRefusal(named) == .accountDeletion)
+    }
+
+    @Test func otherRefusalsKeepTheirError() {
+        let error = Self.functionsError(.unauthenticated, reason: "app-check-replay")
+
+        #expect(CallableRefusal.namingAccountDeletion(error) as NSError == error)
+    }
+
+    @Test(arguments: [
+        ("en", "Account deletion was started"),
+        ("tr", "Hesap silme başlatıldığı için"),
+    ])
+    func theDeletionTextSaysStartedNotDeleted(language: String, start: String) throws {
+        let path = try #require(Bundle.main.path(forResource: language, ofType: "lproj"))
+        let bundle = try #require(Bundle(path: path))
+
+        let message = bundle.localizedString(forKey: "callable.error.accountDeletion", value: nil, table: nil)
+
+        #expect(message.hasPrefix(start))
+    }
+
     @Test func unnamedResourceExhaustedAsksTheUserToWait() {
         #expect(CallableRefusal(Self.functionsError(.resourceExhausted)) == .tryAgainShortly)
     }
@@ -50,7 +81,7 @@ struct CallableRefusalTests {
 
     @Test func messagesNeverShowTheServerText() {
         let now = Date(timeIntervalSince1970: 1_785_484_800) // 2026-07-31T08:00:00Z
-        for refusal in [CallableRefusal.dailyLimit, .serviceBusyToday, .tryAgainShortly, .appVerification] {
+        for refusal in [CallableRefusal.dailyLimit, .serviceBusyToday, .tryAgainShortly, .appVerification, .accountDeletion] {
             let message = refusal.message(now: now)
             #expect(!message.isEmpty)
             #expect(!message.contains("Server text."))

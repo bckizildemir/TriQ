@@ -68,6 +68,8 @@ final class ImageLoadRetryModel {
     private(set) var attempt = 0
 
     private var failureCount = 0
+    /// A fresh set of retries invalidates any suspended wait from the previous set.
+    private var generation = 0
     /// The newest failure already counted. A view that appears again re-runs its `.task` for a
     /// failure it has already handled; that must not count a second time.
     private var handledFailureToken = 0
@@ -90,6 +92,7 @@ final class ImageLoadRetryModel {
     /// so the view handles it once when it comes back.
     func loadFailed(token: Int) async {
         guard token > handledFailureToken else { return }
+        let waitingGeneration = generation
         let previousToken = handledFailureToken
         handledFailureToken = token
         failureCount += 1
@@ -102,27 +105,29 @@ final class ImageLoadRetryModel {
         do {
             try await sleep(delay)
         } catch {
+            // Only the wait that still owns this failure can give its retry back.
+            guard waitingGeneration == generation, handledFailureToken == token else { return }
             failureCount -= 1
             handledFailureToken = previousToken
             return
         }
+        guard waitingGeneration == generation, handledFailureToken == token else { return }
         attempt += 1
     }
 
     func loadSucceeded() {
-        failureCount = 0
-        status = .loading
+        reset()
     }
 
     /// The user's button: a full set of automatic retries again.
     func retryNow() {
-        failureCount = 0
-        status = .loading
+        reset()
         attempt += 1
     }
 
-    /// The image the view shows changed, so what happened to the old one no longer counts.
+    /// Start a fresh set of retries without forgetting which failure tokens were already handled.
     func reset() {
+        generation += 1
         failureCount = 0
         status = .loading
     }

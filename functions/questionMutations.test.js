@@ -31,6 +31,73 @@ test("toggleQuestionFavorite updates only the authenticated user's membership", 
   assert.deepEqual(db.getDocument("questions/q1").favoriteUserIds, ["user-2"]);
 });
 
+test("toggleQuestionFavorite keeps the caller's private copy in step with the question", async () => {
+  const db = createFakeDb({ "questions/q1": { source: "seeded", favoriteUserIds: ["user-2"] } });
+  const toggle = () => toggleQuestionFavorite({ db, user: { uid: "user-1" }, data: { questionId: "q1" } });
+
+  await toggle();
+  assert.deepEqual(db.getDocument("users/user-1/favorites/q1"), { questionId: "q1" });
+  assert.equal(db.getDocument("users/user-2/favorites/q1"), undefined);
+
+  await toggle();
+  assert.equal(db.getDocument("users/user-1/favorites/q1"), undefined);
+});
+
+test("addQuestionFavorites gives every accepted question a private copy, also one that was already a favorite", async () => {
+  const db = createFakeDb({
+    "questions/new": { source: "seeded", favoriteUserIds: [] },
+    "questions/old": { source: "seeded", favoriteUserIds: ["user-1"] },
+    "questions/pending": { source: "userCreated", moderationStatus: "pending" },
+  });
+
+  await addQuestionFavorites({
+    db,
+    user: { uid: "user-1", isAnonymous: false },
+    data: { questionIds: ["new", "old", "pending"] },
+  });
+
+  assert.deepEqual(db.getDocument("users/user-1/favorites/new"), { questionId: "new" });
+  assert.deepEqual(db.getDocument("users/user-1/favorites/old"), { questionId: "old" });
+  assert.equal(db.getDocument("users/user-1/favorites/pending"), undefined);
+});
+
+test("toggleQuestionFavorite with isFavorite false takes the star off and never adds one", async () => {
+  const db = createFakeDb({ "questions/q1": { source: "seeded", favoriteUserIds: ["user-1", "user-2"] } });
+  const remove = () => toggleQuestionFavorite({
+    db,
+    user: { uid: "user-1" },
+    data: { questionId: "q1", isFavorite: false, userId: "user-1" },
+  });
+
+  assert.deepEqual(await remove(), { isFavorite: false, favoriteCount: 1 });
+  assert.deepEqual(await remove(), { isFavorite: false, favoriteCount: 1 });
+  assert.deepEqual(db.getDocument("questions/q1").favoriteUserIds, ["user-2"]);
+  assert.equal(db.getDocument("users/user-1/favorites/q1"), undefined);
+});
+
+test("toggleQuestionFavorite refuses a call meant for another account", async () => {
+  const db = createFakeDb({ "questions/q1": { source: "seeded", favoriteUserIds: ["user-2"] } });
+
+  await assert.rejects(
+    () => toggleQuestionFavorite({
+      db,
+      user: { uid: "user-2" },
+      data: { questionId: "q1", isFavorite: false, userId: "user-1" },
+    }),
+    (error) => error.code === "failed-precondition"
+  );
+  assert.deepEqual(db.getDocument("questions/q1").favoriteUserIds, ["user-2"]);
+});
+
+test("toggleQuestionFavorite refuses an isFavorite that is not true or false", async () => {
+  const db = createFakeDb({ "questions/q1": { source: "seeded", favoriteUserIds: [] } });
+
+  await assert.rejects(
+    () => toggleQuestionFavorite({ db, user: { uid: "user-1" }, data: { questionId: "q1", isFavorite: "no" } }),
+    (error) => error.code === "invalid-argument"
+  );
+});
+
 test("toggleQuestionFavorite rejects unavailable community questions", async () => {
   const db = createFakeDb({
     "questions/q1": {
@@ -144,6 +211,24 @@ test("addQuestionFavorites requires a permanent account", async () => {
   assert.deepEqual(db.getDocument("questions/q1").favoriteUserIds, []);
 });
 
+test("addQuestionFavorites refuses a padded id and does not favorite the trimmed one", async () => {
+  const db = createFakeDb({
+    "questions/q1": { source: "seeded", favoriteUserIds: [] },
+    "questions/ q1 ": { source: "seeded", favoriteUserIds: [] },
+  });
+
+  await assert.rejects(
+    () => addQuestionFavorites({
+      db,
+      user: { uid: "user-1", isAnonymous: false },
+      data: { questionIds: [" q1 "] },
+    }),
+    (error) => error.code === "invalid-argument"
+  );
+  assert.deepEqual(db.getDocument("questions/q1").favoriteUserIds, []);
+  assert.deepEqual(db.getDocument("questions/ q1 ").favoriteUserIds, []);
+});
+
 test("addQuestionFavorites validates the id list", async () => {
   const db = createFakeDb({});
 
@@ -207,7 +292,7 @@ test("saveQuestionAnswers writes per-user answers and aggregate stats", async ()
   });
 
   assert.deepEqual(result, { didWrite: true });
-  assert.deepEqual(db.getDocument("questions/q1").answerStats, {
+  assert.deepEqual(db.getDocument("questions/q1/serverState/answerStats").slots, {
     0: { One: 1 },
     1: { Two: 1 },
     2: { Three: 1 },
@@ -258,7 +343,7 @@ test("saveQuestionAnswers edits previous answers without double-counting complet
     createTimestampFromDate: (date) => date,
   });
 
-  assert.deepEqual(db.getDocument("questions/q1").answerStats, {
+  assert.deepEqual(db.getDocument("questions/q1/serverState/answerStats").slots, {
     0: { New: 1 },
     1: { Two: 1 },
     2: { Three: 1 },
@@ -266,6 +351,72 @@ test("saveQuestionAnswers edits previous answers without double-counting complet
   assert.equal(db.getDocument("questions/q1").totalRespondents, 1);
   assert.equal(db.getDocument("questions/q1").todayRespondents, 1);
   assert.equal(db.getDocument("users/user-1").totalAnswered, 1);
+});
+
+test("saveQuestionAnswers publishes an answer only once three people gave it", async () => {
+  const db = createFakeDb({
+    "questions/q1": { source: "seeded", category: "Daily", answerStats: {}, totalRespondents: 0 },
+  });
+  const save = (uid, answers) => saveQuestionAnswers({
+    db,
+    user: { uid, isAnonymous: true },
+    data: { questionId: "q1", answers },
+    createTimestampFromDate: (date) => date,
+  });
+  const published = () => db.getDocument("questions/q1").answerStats;
+
+  await save("user-1", ["Tea", "My name is Ada", ""]);
+  assert.deepEqual(published(), {});
+  await save("user-2", ["Tea", "", ""]);
+  assert.deepEqual(published(), {});
+  await save("user-3", ["Tea", "", ""]);
+  assert.deepEqual(published(), { 0: { Tea: 3 } });
+  await save("user-3", ["Coffee", "", ""]);
+  assert.deepEqual(published(), {});
+});
+
+test("saveQuestionAnswers saves a blocked word for its writer and never publishes it", async () => {
+  const db = createFakeDb({
+    "questions/q1": { source: "seeded", category: "Daily", answerStats: {}, totalRespondents: 0 },
+  });
+  for (const uid of ["user-1", "user-2", "user-3"]) {
+    await saveQuestionAnswers({
+      db,
+      user: { uid, isAnonymous: true },
+      data: { questionId: "q1", answers: ["siktir", "Tea", ""] },
+      createTimestampFromDate: (date) => date,
+    });
+  }
+
+  assert.deepEqual(db.getDocument("questions/q1/userAnswers/user-1").answers, ["siktir", "Tea", ""]);
+  assert.deepEqual(db.getDocument("questions/q1").answerStats, { 1: { Tea: 3 } });
+  assert.deepEqual(db.getDocument("questions/q1/serverState/answerStats").slots, {
+    0: { siktir: 3 },
+    1: { Tea: 3 },
+  });
+});
+
+test("saveQuestionAnswers keeps the counts a question published before the threshold", async () => {
+  const db = createFakeDb({
+    "questions/q1": {
+      source: "seeded",
+      category: "Daily",
+      answerStats: { 0: { Tea: 2, "My name is Ada": 1 } },
+      totalRespondents: 3,
+    },
+  });
+
+  await saveQuestionAnswers({
+    db,
+    user: { uid: "user-4", isAnonymous: true },
+    data: { questionId: "q1", answers: ["Tea", "", ""] },
+    createTimestampFromDate: (date) => date,
+  });
+
+  assert.deepEqual(db.getDocument("questions/q1").answerStats, { 0: { Tea: 3 } });
+  assert.deepEqual(db.getDocument("questions/q1/serverState/answerStats").slots, {
+    0: { Tea: 3, "My name is Ada": 1 },
+  });
 });
 
 function createFakeDb(initialDocuments) {
@@ -279,6 +430,9 @@ function createFakeDb(initialDocuments) {
     },
     getDocument(path) {
       return structuredClone(documents.get(path));
+    },
+    setDocument(path, data) {
+      documents.set(path, structuredClone(data));
     },
     async runTransaction(callback) {
       const operations = [];
@@ -297,11 +451,18 @@ function createFakeDb(initialDocuments) {
             merge: options.merge === true,
           });
         },
+        delete(ref) {
+          operations.push({ type: "delete", ref });
+        },
       };
 
       const result = await callback(transaction);
 
       for (const operation of operations) {
+        if (operation.type === "delete") {
+          documents.delete(operation.ref.path);
+          continue;
+        }
         const current = documents.get(operation.ref.path) || {};
         if (operation.type === "update" || operation.merge) {
           documents.set(operation.ref.path, { ...current, ...operation.data });
@@ -420,6 +581,86 @@ test("saveQuestionAnswers refuses a new image URL outside Firebase Storage", asy
     }),
     /Firebase Storage download URLs/
   );
+});
+
+const liveMarker = () => ({ expiresAt: new Date(Date.now() + 60 * 60 * 1000) });
+
+test("toggleQuestionFavorite refuses a leftover token and leaves the favorite list unchanged", async () => {
+  const db = createFakeDb({
+    "questions/q1": { source: "seeded", favoriteUserIds: [] },
+    "deletedAccounts/user-1": liveMarker(),
+  });
+
+  await assert.rejects(
+    () => toggleQuestionFavorite({
+      db,
+      user: { uid: "user-1" },
+      data: { questionId: "q1" },
+    }),
+    (error) => error.code === "unauthenticated"
+  );
+  assert.deepEqual(db.getDocument("questions/q1").favoriteUserIds, []);
+});
+
+test("addQuestionFavorites refuses a leftover token and leaves the favorite list unchanged", async () => {
+  const db = createFakeDb({
+    "questions/q1": { source: "seeded", favoriteUserIds: [] },
+    "deletedAccounts/user-1": liveMarker(),
+  });
+
+  await assert.rejects(
+    () => addQuestionFavorites({
+      db,
+      user: { uid: "user-1", isAnonymous: false },
+      data: { questionIds: ["q1"] },
+    }),
+    (error) => error.code === "unauthenticated"
+  );
+  assert.deepEqual(db.getDocument("questions/q1").favoriteUserIds, []);
+});
+
+test("saveQuestionAnswers refuses a leftover token and writes no answer", async () => {
+  const db = createFakeDb({
+    "questions/q1": { source: "seeded", answerStats: {}, totalRespondents: 0 },
+    "deletedAccounts/user-1": liveMarker(),
+  });
+
+  await assert.rejects(
+    () => saveQuestionAnswers({
+      db,
+      user: { uid: "user-1", isAnonymous: true },
+      data: {
+        questionId: "q1",
+        answers: ["One", "Two", "Three"],
+        imageURLs: ["", "", ""],
+        imageAttributions: [{}, {}, {}],
+      },
+      createTimestampFromDate: (date) => date,
+    }),
+    (error) => error.code === "unauthenticated"
+  );
+  assert.equal(db.getDocument("questions/q1/userAnswers/user-1"), undefined);
+});
+
+test("a favorite toggle whose transaction starts after the marker is written does not land", async () => {
+  const db = createFakeDb({
+    "questions/q1": { source: "seeded", favoriteUserIds: [] },
+  });
+  const original = db.runTransaction.bind(db);
+  db.runTransaction = async (callback) => {
+    db.setDocument("deletedAccounts/user-1", liveMarker());
+    return original(callback);
+  };
+
+  await assert.rejects(
+    () => toggleQuestionFavorite({
+      db,
+      user: { uid: "user-1" },
+      data: { questionId: "q1" },
+    }),
+    (error) => error.code === "unauthenticated"
+  );
+  assert.deepEqual(db.getDocument("questions/q1").favoriteUserIds, []);
 });
 
 test("toggleQuestionFavorite refuses a path-walking id", async () => {

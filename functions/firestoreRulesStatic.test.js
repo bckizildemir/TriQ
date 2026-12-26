@@ -41,6 +41,17 @@ test("AI config is admin-only, because anonymous sign-in makes any signed-in che
   assert.match(rules, /match \/aiConfig\/\{configId\} \{ allow read, write: if isAdmin\(\); \}/);
 });
 
+test("a deleted account cannot create a question or upload a JPEG", () => {
+  const firestore = compact(fs.readFileSync(rulesPath, "utf8"));
+  const storage = compact(fs.readFileSync(path.join(__dirname, "..", "storage.rules"), "utf8"));
+  const questionCreate = firestore.match(/match \/questions\/\{questionId\} \{.*?allow create: if .*?;/);
+
+  assert.ok(questionCreate, "question create rule exists");
+  assert.match(questionCreate[0], /!accountIsDeleted\(request\.auth\.uid\)/);
+  assert.match(storage, /function accountIsDeleted\(userId\)/);
+  assert.match(storage, /function isOwnJpegUpload\(userId\) \{ return .*!accountIsDeleted\(userId\)/);
+});
+
 test("question list share rules deny all direct client writes", () => {
   const rules = compact(fs.readFileSync(rulesPath, "utf8"));
 

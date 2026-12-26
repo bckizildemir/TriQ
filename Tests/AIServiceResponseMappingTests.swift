@@ -33,6 +33,7 @@ struct AIServiceResponseMappingTests {
         case .parsingError: return "parsingError"
         case .insufficientResponses(let count): return "insufficientResponses(\(count))"
         case .refused: return "refused"
+        case .consentRequired: return "consentRequired"
         }
     }
 

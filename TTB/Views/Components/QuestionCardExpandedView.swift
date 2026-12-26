@@ -39,6 +39,8 @@ struct QuestionCardExpandedView: View {
     /// the app's no-AI mode, and it still comes from whoever wired the app.
     @Environment(\.aiService) private var aiService
     @Environment(\.answerImageSuggestionService) private var answerImageSuggestionService
+    @Environment(AIConsentModel.self) private var aiConsent: AIConsentModel?
+    @Environment(ContentSafetyStore.self) private var contentSafety: ContentSafetyStore?
     @EnvironmentObject private var authModel: AuthModel
     @EnvironmentObject private var favoriteStore: FavoriteStore
     @EnvironmentObject private var guestFavoriteModel: GuestFavoriteModel
@@ -46,6 +48,9 @@ struct QuestionCardExpandedView: View {
     /// The answer being edited. One value, three slots, each slot's image in exactly one state.
     @State private var draft: AnswerDraft
     @State private var aiLoadingIndex: Int? = nil
+    @State private var isAskingAIConsent = false
+    /// The answer whose AI button raised the permission sheet; a yes fills it.
+    @State private var slotAwaitingAIConsent: Int?
     @State private var aiError: String?
     @State private var quickAnswerSuggestions: [String] = []
     @State private var quickSuggestionsIncludeAI = false
@@ -64,6 +69,9 @@ struct QuestionCardExpandedView: View {
     @State private var uploadError: String?
     /// Raised when X is tapped with unsaved changes; drives the save-or-drop dialog on X.
     @State private var isConfirmingClose = false
+    /// The draft at the moment the reader chose to block without saving it.
+    @State private var givenUpDraft: AnswerDraft?
+    @State private var noticeSave = BehindNoticeSave()
 
     @State private var presentedAnswerImage: PresentedAnswerImage?
     /// Previews of Pexels suggestions that finished loading, by suggestion id. Handed to Save so the
@@ -73,8 +81,12 @@ struct QuestionCardExpandedView: View {
     @State private var isShowingQuestionLists = false
     @State private var dismissedGuestWarningQuestionID: String?
 
-    /// What the editor opened with, for deciding whether anything changed and which images went away.
-    private let baseline: NormalizedAnswer
+    /// The stored answer when the editor opened, for deciding whether anything changed and which
+    /// images went away. State, so a photo that lands while the editor is open does not read as one
+    /// the user removed. A recovered draft moves it to what is stored after the failed save.
+    @State private var openedAnswer: NormalizedAnswer
+    /// A save started or the user closed. A draft whose save fails now is for the next editor.
+    @State private var isClosing = false
 
     private var question: Question { expandedState.question }
     private var currentQuestion: Question {
@@ -83,6 +95,17 @@ struct QuestionCardExpandedView: View {
 
     private var currentQuestionLanguageCode: String {
         AppLocalization.languageCode(forText: currentQuestion.text) ?? AppLocalization.currentLanguageCode
+    }
+
+    /// True when the author is blocked, on this phone or another one, also while the editor is open.
+    /// The editor itself stays, because it holds the draft.
+    private var isQuestionHidden: Bool {
+        contentSafety.visible([currentQuestion]).isEmpty
+    }
+
+    /// No AI button and no AI request on another person's question.
+    private var mayUseAI: Bool {
+        currentQuestion.mayGoToAI(readerID: authModel.currentUserId)
     }
 
     private var preferredAnswerLanguageCode: String {
@@ -158,12 +181,12 @@ struct QuestionCardExpandedView: View {
 
     /// Whether closing now would drop an edit. The same rule the store uses to skip a no-op save.
     private var hasUnsavedChanges: Bool {
-        draft.hasChanges(against: baseline)
+        draft.hasChanges(against: openedAnswer)
     }
 
     /// A Complete Answer that saving would change. Its false-to-true edge replays the save tick.
     private var isReadyToSave: Bool {
-        draft.isReadyToSave(against: baseline)
+        draft.isReadyToSave(against: openedAnswer)
     }
 
     private var visibleQuickAnswerSuggestions: [String] {
@@ -192,17 +215,203 @@ struct QuestionCardExpandedView: View {
 
         // One normalizer, not three local copies of the same padding and trimming.
         let questionId = expandedState.question.id
-        let opened = NormalizedAnswer(
+        let opened = Self.storedAnswer(for: questionId, in: model)
+
+        _openedAnswer = State(initialValue: opened)
+        // Over the stored answer, so a draft whose save failed counts as unsaved changes.
+        _draft = State(initialValue: model.unsavedDraft(for: questionId) ?? AnswerDraft(opened))
+    }
+
+    private static func storedAnswer(for questionId: String, in model: QuestionModel) -> NormalizedAnswer {
+        NormalizedAnswer(
             texts: model.myAnswers(for: questionId),
             urls: model.myImageURLs(for: questionId),
             attributions: model.myImageAttributions(for: questionId)
         )
-
-        baseline = opened
-        _draft = State(initialValue: AnswerDraft(opened))
     }
 
     var body: some View {
+        Group {
+            if showsNotice {
+                HiddenQuestionNotice(
+                    hasUnsavedAnswer: holdsAnswer,
+                    isQuestionHidden: isQuestionHidden,
+                    isSaving: noticeSave.state == .saving,
+                    onRetrySave: retryBehindNotice,
+                    onBackToEditor: backToEditor
+                )
+            } else {
+                editor
+            }
+        }
+        .sheet(isPresented: $showingImagePicker) {
+            ImagePicker(
+                image: Binding(
+                    get: { draft[activeImageSlot].image.pendingLocalImage },
+                    // Picking an image replaces whatever the slot held. No need to clear a
+                    // suggestion or its attribution by hand — one slot cannot hold both.
+                    set: { newImage in
+                        draft[activeImageSlot].image = newImage.map(SlotImage.pendingLocal) ?? .none
+                        if newImage != nil { analytics.capture(.answerImageAdded) }
+                    }
+                )
+            )
+        }
+        .sheet(isPresented: $isShowingQuestionLists) {
+            QuestionListSelectionSheet(question: currentQuestion)
+        }
+        .sheet(isPresented: $isAskingAIConsent, onDismiss: continueAfterAIConsent) {
+            AIConsentSheet()
+        }
+        .fullScreenCover(item: $presentedAnswerImage) { presentedImage in
+            AnswerImageFullscreenView(presentedImage: presentedImage)
+                .modifier(AnswerImageZoomTransition(
+                    sourceID: presentedImage.slotIndex,
+                    namespace: answerImageZoomNamespace
+                ))
+        }
+        .overlay { savingOverlay }
+        .draftDismissalGuard(
+            hasUnsavedChanges: holdsAnswer,
+            // The swipe's own "save" closes before the result, so a hidden question does not offer it.
+            offersSave: !showsNotice,
+            onSave: { _ = commitDraft() }
+        )
+        .modifier(UnsavedDraftRecovery(
+            model: model,
+            questionId: question.id,
+            isEditing: !isClosing,
+            onRecover: {
+                draft = draft.recovering($0, openedWith: openedAnswer)
+                openedAnswer = Self.storedAnswer(for: question.id, in: model)
+            }
+        ))
+        .onChange(of: isQuestionHidden) { _, isHidden in
+            guard isHidden else { return }
+            // These show the question over the notice.
+            isShowingQuestionLists = false
+            isAskingAIConsent = false
+            presentedAnswerImage = nil
+            focusedField = nil
+        }
+        .task(id: isQuestionHidden) {
+            guard !isQuestionHidden else { return }
+            analytics.capture(.questionCardOpened)
+            await loadQuickAnswerSuggestions()
+        }
+        .onChange(of: isReadyToSave) { wasReady, isReady in
+            if !wasReady && isReady {
+                saveTickReplayCount += 1
+            }
+        }
+        // Light impact, not `.success`: nothing is saved yet.
+        .sensoryFeedback(.impact(weight: .light), trigger: saveTickReplayCount)
+        .navigationBarBackButtonHidden(true)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button(action: requestClose) {
+                    Label(String(localized: "common.close"), systemImage: "xmark")
+                        .labelStyle(.iconOnly)
+                }
+                .accessibilityIdentifier("question-card-fullscreen-close")
+                .accessibilityLabel(String(localized: "common.close"))
+                // On the X itself, so iOS 26 anchors the dialog to it like Mail's draft menu.
+                .confirmationDialog(
+                    String(localized: "question.expanded.unsavedChangesTitle"),
+                    isPresented: $isConfirmingClose,
+                    titleVisibility: .hidden
+                ) {
+                    Button(String(localized: "question.expanded.saveAndClose"), action: saveAndClose)
+                    Button(
+                        String(localized: "question.expanded.closeWithoutSaving"),
+                        role: .destructive,
+                        action: dismissFullscreen
+                    )
+                }
+            }
+
+            // Behind the notice the tick is there only while an answer still has to be saved.
+            if !showsNotice || holdsAnswer {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Group {
+                        if isUploading {
+                            ProgressView()
+                        } else {
+                            Label(
+                                String(localized: "question.expanded.saveAccessibility"),
+                                systemImage: "checkmark"
+                            )
+                            .labelStyle(.iconOnly)
+                        }
+                    }
+                    .saveTickButton(replayCount: saveTickReplayCount, action: saveAndClose)
+                    .disabled(isUploading)
+                    .accessibilityIdentifier("question-card-fullscreen-save")
+                    .accessibilityLabel(String(localized: "question.expanded.saveAccessibility"))
+                    .accessibilityHint(String(localized: "question.expanded.saveHint"))
+                }
+            }
+
+            if !showsNotice {
+                ToolbarItemGroup(placement: .bottomBar) {
+                    QuestionCreatorAttributionView(question: currentQuestion, textAlignment: .center)
+                        .frame(maxWidth: .infinity, alignment: .center)
+
+                    Spacer()
+
+                    HStack(spacing: 14) {
+                        ShareLink(item: currentQuestion.shareURL, preview: SharePreview(currentQuestion.text)) {
+                            Label(String(localized: "common.share"), systemImage: "square.and.arrow.up")
+                                .labelStyle(.iconOnly)
+                        }
+                        .accessibilityIdentifier("question-card-fullscreen-share")
+                        .accessibilityLabel(String(localized: "common.share"))
+                        // ShareLink reports no completion, so this counts the tap that opens the share sheet.
+                        .simultaneousGesture(TapGesture().onEnded { analytics.capture(.cardShared) })
+
+                        questionListButton
+
+                        favoriteButton
+
+                        ContentSafetyMenu(
+                            question: currentQuestion,
+                            shownAnswers: shouldShowQuickSuggestions ? visibleQuickAnswerSuggestions : [],
+                            hasUnsavedAnswer: hasUnsavedChanges,
+                            onGiveUpAnswer: { givenUpDraft = draft },
+                            onBlocked: closeAfterBlock
+                        )
+                    }
+                }
+            }
+
+            ToolbarItemGroup(placement: .keyboard) {
+                Button {
+                    moveFocus(by: -1)
+                } label: {
+                    Image(systemName: "chevron.up")
+                }
+                .disabled(focusedField == .slot(0))
+
+                Button {
+                    moveFocus(by: 1)
+                } label: {
+                    Image(systemName: "chevron.down")
+                }
+                .disabled(focusedField == .slot(2))
+
+                Spacer()
+
+                Button(String(localized: "common.done")) {
+                    setFocusedField(nil)
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    private var editor: some View {
         GeometryReader { geometry in
             ZStack {
                 Color.theme.background
@@ -246,6 +455,9 @@ struct QuestionCardExpandedView: View {
                         .padding(.horizontal, 24)
                         .padding(.top, 20)
                         .padding(.bottom, 28)
+                        // Keeps the page at the height its rows ask for. The stretch below otherwise
+                        // takes height from an answer row on a page about as tall as the screen.
+                        .fixedSize(horizontal: false, vertical: true)
                         .frame(
                             maxWidth: .infinity,
                             minHeight: geometry.size.height,
@@ -271,135 +483,6 @@ struct QuestionCardExpandedView: View {
                 }
             }
         }
-        .sheet(isPresented: $showingImagePicker) {
-            ImagePicker(
-                image: Binding(
-                    get: { draft[activeImageSlot].image.pendingLocalImage },
-                    // Picking an image replaces whatever the slot held. No need to clear a
-                    // suggestion or its attribution by hand — one slot cannot hold both.
-                    set: { newImage in
-                        draft[activeImageSlot].image = newImage.map(SlotImage.pendingLocal) ?? .none
-                        if newImage != nil { analytics.capture(.answerImageAdded) }
-                    }
-                )
-            )
-        }
-        .sheet(isPresented: $isShowingQuestionLists) {
-            QuestionListSelectionSheet(question: currentQuestion)
-        }
-        .fullScreenCover(item: $presentedAnswerImage) { presentedImage in
-            AnswerImageFullscreenView(presentedImage: presentedImage)
-                .modifier(AnswerImageZoomTransition(
-                    sourceID: presentedImage.slotIndex,
-                    namespace: answerImageZoomNamespace
-                ))
-        }
-        .overlay { savingOverlay }
-        .draftDismissalGuard(
-            hasUnsavedChanges: hasUnsavedChanges,
-            onSave: { _ = commitDraft() }
-        )
-        .task(id: question.id) {
-            analytics.capture(.questionCardOpened)
-            await loadQuickAnswerSuggestions()
-        }
-        .onChange(of: isReadyToSave) { wasReady, isReady in
-            if !wasReady && isReady {
-                saveTickReplayCount += 1
-            }
-        }
-        // Light impact, not `.success`: nothing is saved yet.
-        .sensoryFeedback(.impact(weight: .light), trigger: saveTickReplayCount)
-        .navigationBarBackButtonHidden(true)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.hidden, for: .tabBar)
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button(action: requestClose) {
-                    Label(String(localized: "common.close"), systemImage: "xmark")
-                        .labelStyle(.iconOnly)
-                }
-                .accessibilityIdentifier("question-card-fullscreen-close")
-                .accessibilityLabel(String(localized: "common.close"))
-                // On the X itself, so iOS 26 anchors the dialog to it like Mail's draft menu.
-                .confirmationDialog(
-                    String(localized: "question.expanded.unsavedChangesTitle"),
-                    isPresented: $isConfirmingClose,
-                    titleVisibility: .hidden
-                ) {
-                    Button(String(localized: "question.expanded.saveAndClose"), action: saveAndClose)
-                    Button(
-                        String(localized: "question.expanded.closeWithoutSaving"),
-                        role: .destructive,
-                        action: dismissFullscreen
-                    )
-                }
-            }
-
-            ToolbarItem(placement: .topBarTrailing) {
-                Group {
-                    if isUploading {
-                        ProgressView()
-                    } else {
-                        Label(
-                            String(localized: "question.expanded.saveAccessibility"),
-                            systemImage: "checkmark"
-                        )
-                        .labelStyle(.iconOnly)
-                    }
-                }
-                .saveTickButton(replayCount: saveTickReplayCount, action: saveAndClose)
-                .disabled(isUploading)
-                .accessibilityIdentifier("question-card-fullscreen-save")
-                .accessibilityLabel(String(localized: "question.expanded.saveAccessibility"))
-                .accessibilityHint(String(localized: "question.expanded.saveHint"))
-            }
-
-            ToolbarItemGroup(placement: .bottomBar) {
-                QuestionCreatorAttributionView(question: currentQuestion, textAlignment: .center)
-                    .frame(maxWidth: .infinity, alignment: .center)
-
-                Spacer()
-
-                HStack(spacing: 14) {
-                    ShareLink(item: currentQuestion.shareURL) {
-                        Label(String(localized: "common.share"), systemImage: "square.and.arrow.up")
-                            .labelStyle(.iconOnly)
-                    }
-                    .accessibilityIdentifier("question-card-fullscreen-share")
-                    .accessibilityLabel(String(localized: "common.share"))
-                    // ShareLink reports no completion, so this counts the tap that opens the share sheet.
-                    .simultaneousGesture(TapGesture().onEnded { analytics.capture(.cardShared) })
-
-                    questionListButton
-
-                    favoriteButton
-                }
-            }
-
-            ToolbarItemGroup(placement: .keyboard) {
-                Button {
-                    moveFocus(by: -1)
-                } label: {
-                    Image(systemName: "chevron.up")
-                }
-                .disabled(focusedField == .slot(0))
-
-                Button {
-                    moveFocus(by: 1)
-                } label: {
-                    Image(systemName: "chevron.down")
-                }
-                .disabled(focusedField == .slot(2))
-
-                Spacer()
-
-                Button(String(localized: "common.done")) {
-                    setFocusedField(nil)
-                }
-            }
-        }
-        .accessibilityElement(children: .contain)
     }
 
     private var fullscreenAccessibilityMarker: some View {
@@ -527,7 +610,7 @@ struct QuestionCardExpandedView: View {
             case .none:
                 // The card was reopened while this slot's upload still runs: show the held image,
                 // read-only. It is not a draft image, so saving never uploads it a second time.
-                if baseline.urls[index] == nil,
+                if openedAnswer.urls[index] == nil,
                    let held = model.myPendingImages(for: question.id)[index] {
                     heldImagePreview(held)
                 }
@@ -627,7 +710,7 @@ struct QuestionCardExpandedView: View {
                     .accessibilityLabel(String(localized: "question.ai.fill"))
             } else if shouldShowAIAction(for: index) {
                 Button {
-                    Task { await fillWithAI(at: index) }
+                    requestAIFill(at: index)
                 } label: {
                     slotActionIcon("wand.and.sparkles")
                 }
@@ -720,7 +803,7 @@ struct QuestionCardExpandedView: View {
     }
 
     private func shouldShowAIAction(for index: Int) -> Bool {
-        guard draft.indices.contains(index) else { return false }
+        guard mayUseAI, draft.indices.contains(index) else { return false }
         return draft[index].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
@@ -1030,8 +1113,27 @@ struct QuestionCardExpandedView: View {
         analytics.capture(.answerImageRemoved)
     }
 
+    private func requestAIFill(at index: Int) {
+        guard aiConsent?.isAllowed == true else {
+            slotAwaitingAIConsent = index
+            isAskingAIConsent = true
+            return
+        }
+        Task { await fillWithAI(at: index) }
+    }
+
+    private func continueAfterAIConsent() {
+        guard let index = slotAwaitingAIConsent else { return }
+        slotAwaitingAIConsent = nil
+        guard aiConsent?.isAllowed == true else { return }
+        Task {
+            await fillWithAI(at: index)
+            await loadQuickAnswerSuggestions()
+        }
+    }
+
     private func fillWithAI(at index: Int) async {
-        guard let aiService else { return }
+        guard let aiService, mayUseAI else { return }
 
         aiError = nil
         aiLoadingIndex = index
@@ -1064,7 +1166,7 @@ struct QuestionCardExpandedView: View {
         let existingAnswers = currentAnswers.filter { !$0.isEmpty }
         let answerLanguageCode = preferredAnswerLanguageCode
         let localCandidates = currentQuestion.quickAnswerCandidates(
-            limit: 5,
+            limit: QuickAnswerSuggestions.limit,
             excluding: existingAnswers,
             preferredLanguageCode: answerLanguageCode
         )
@@ -1072,17 +1174,19 @@ struct QuestionCardExpandedView: View {
         await MainActor.run {
             quickAnswerSuggestions = localCandidates
             quickSuggestionsIncludeAI = false
-            isLoadingQuickSuggestions = localCandidates.count < 5
+            isLoadingQuickSuggestions = localCandidates.count < QuickAnswerSuggestions.limit
         }
 
-        guard localCandidates.count < 5 else {
+        guard localCandidates.count < QuickAnswerSuggestions.limit else {
             await MainActor.run {
                 isLoadingQuickSuggestions = false
             }
             return
         }
 
-        guard let aiService else {
+        // Before a yes the card shows only the local suggestions and does not ask: the sheet belongs
+        // to a tap on an AI button.
+        guard mayUseAI, let aiService, aiConsent?.isAllowed == true else {
             await MainActor.run {
                 isLoadingQuickSuggestions = false
             }
@@ -1091,22 +1195,17 @@ struct QuestionCardExpandedView: View {
 
         analytics.capture(.aiQuickAnswersRequested)
         do {
-            let aiCandidates = try await aiService.suggestQuickAnswers(
-                for: currentQuestion.text,
-                category: currentQuestion.category,
-                excluding: existingAnswers + localCandidates,
+            let suggestions = try await QuickAnswerSuggestions.addingAI(
+                to: localCandidates,
+                ownAnswers: existingAnswers,
+                question: currentQuestion,
                 languageName: AppLocalization.promptLanguageName(forLanguageCode: answerLanguageCode),
-                limit: 5 - localCandidates.count
+                service: aiService
             )
 
             await MainActor.run {
-                quickAnswerSuggestions = QuickAnswerSuggestionResolver.merge(
-                    localCandidates: localCandidates,
-                    aiCandidates: aiCandidates,
-                    excluding: existingAnswers,
-                    limit: 5
-                )
-                quickSuggestionsIncludeAI = !aiCandidates.isEmpty
+                quickAnswerSuggestions = suggestions.answers
+                quickSuggestionsIncludeAI = suggestions.includesAI
                 isLoadingQuickSuggestions = false
             }
         } catch {
@@ -1120,16 +1219,30 @@ struct QuestionCardExpandedView: View {
 
     /// Closes at once when nothing changed; otherwise asks whether to save or drop the draft.
     private func requestClose() {
-        if hasUnsavedChanges {
+        if holdsAnswer {
             isConfirmingClose = true
         } else {
             dismissFullscreen()
         }
     }
 
+    /// The question is hidden by now. Anything the reader did not give up in the alert, also what was
+    /// typed while the block was on its way, still gets the save-or-drop question.
+    private func closeAfterBlock(dropsAnswer: Bool) {
+        if dropsAnswer && draft.isStillGivenUp(givenUpDraft) {
+            dismissFullscreen()
+        } else {
+            requestClose()
+        }
+    }
+
     /// Saves the draft, then closes once.
     private func saveAndClose() {
         guard !isUploading else { return }
+        guard !showsNotice else {
+            saveBehindNotice()
+            return
+        }
 
         // `.success` belongs to a save that really started (#56); a tap with nothing changed stays
         // silent. A UIKit generator, because this view is dismissed in the same call.
@@ -1137,6 +1250,54 @@ struct QuestionCardExpandedView: View {
             Haptics.playSuccess(for: "save-success")
         }
         dismissFullscreen()
+    }
+
+    /// The notice covers the editor: the question is hidden, or a save from the notice is not over.
+    private var showsNotice: Bool {
+        noticeSave.showsNotice(isQuestionHidden: isQuestionHidden)
+    }
+
+    /// The "try again" of the notice, only after a save from there failed.
+    private var retryBehindNotice: (() -> Void)? {
+        guard noticeSave.state == .failed else { return nil }
+        return { saveBehindNotice() }
+    }
+
+    /// The way back to the editor, once the question shows again after a failed save.
+    private var backToEditor: (() -> Void)? {
+        guard noticeSave.state == .failed, !isQuestionHidden else { return nil }
+        return { noticeSave.keepEditing() }
+    }
+
+    /// Whether closing could lose an answer. Behind the notice a save that is still running counts:
+    /// if it fails after the close, nobody can reach the question to try again.
+    private var holdsAnswer: Bool {
+        hasUnsavedChanges
+            || (showsNotice && answerDraftStore.hasUnsafeAnswer(for: [question.id], in: model))
+    }
+
+    /// The editor is behind the notice and is the only way to the answer: it closes once the save is
+    /// confirmed, and otherwise stays, with the draft handed back by `UnsavedDraftRecovery`.
+    private func saveBehindNotice() {
+        uploadError = nil
+
+        Task {
+            let submitted = draft
+            let closes = await noticeSave.run(submitted, current: { draft }) {
+                await answerDraftStore.saveConfirmed(
+                    submitted,
+                    baseline: openedAnswer,
+                    for: question.id,
+                    previewImages: loadedPreviewImages(),
+                    authorID: question.createdBy,
+                    in: model
+                )
+            }
+            // The reader can have discarded the answer meanwhile.
+            guard closes, !isClosing else { return }
+            Haptics.playSuccess(for: "save-success")
+            dismissFullscreen()
+        }
     }
 
     /// Hands the draft to `AnswerDraftStore` without closing.
@@ -1151,13 +1312,15 @@ struct QuestionCardExpandedView: View {
 
         let started = answerDraftStore.save(
             draft,
-            baseline: baseline,
+            baseline: openedAnswer,
             for: question.id,
             previewImages: loadedPreviewImages(),
+            authorID: question.createdBy,
             in: model
         )
 
         if started {
+            isClosing = true
             analytics.capture(.answerSaved(hasImage: draft.indices.contains { draft[$0].image.isPresent }))
         }
 
@@ -1181,6 +1344,7 @@ struct QuestionCardExpandedView: View {
     }
 
     private func dismissFullscreen() {
+        isClosing = true
         if let onClose {
             onClose()
         } else {

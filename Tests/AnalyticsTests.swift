@@ -21,6 +21,7 @@ private final class FakeAnalyticsBackend: AnalyticsBackend {
 private struct Harness {
     let backend = FakeAnalyticsBackend()
     let store: AnalyticsConsentStore
+    let configuration: AnalyticsConfiguration
     let service: PostHogAnalyticsService
     let model: AnalyticsConsentModel
 
@@ -28,7 +29,7 @@ private struct Harness {
         let suite = "AnalyticsTests-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         store = AnalyticsConsentStore(userDefaults: defaults)
-        let configuration = try #require(
+        configuration = try #require(
             AnalyticsConfiguration(info: ["POSTHOG_API_KEY": "phc_test", "POSTHOG_HOST": "https://eu.i.posthog.com"])
         )
         service = PostHogAnalyticsService(configuration: configuration, consentStore: store, backend: backend)
@@ -80,6 +81,27 @@ struct AnalyticsTests {
         #expect(Array(harness.backend.calls.dropFirst(callsBefore.count)) == ["optOut"])
         #expect(harness.backend.captured.map(\.name) == ["analytics_consent_changed"])
         #expect(harness.backend.captured.first?.properties == ["granted": .bool(true)])
+    }
+
+    @Test func notNowAfterAllowSendsNothingElseEvenAfterARelaunch() throws {
+        let harness = try Harness()
+        harness.model.allow()
+        let callsBefore = harness.backend.calls
+
+        harness.model.postpone()
+        harness.service.capture(.logout)
+        harness.service.resetIdentity()
+        #expect(Array(harness.backend.calls.dropFirst(callsBefore.count)) == ["optOut"])
+
+        let relaunchedBackend = FakeAnalyticsBackend()
+        let relaunched = PostHogAnalyticsService(
+            configuration: harness.configuration,
+            consentStore: harness.store,
+            backend: relaunchedBackend
+        )
+        relaunched.startIfConsented()
+        relaunched.capture(.logout)
+        #expect(relaunchedBackend.calls.isEmpty)
     }
 
     @Test func resetIdentityAfterWithdrawalSendsNothing() throws {

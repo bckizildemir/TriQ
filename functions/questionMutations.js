@@ -1,11 +1,14 @@
 const { HttpsError } = require("firebase-functions/v2/https");
+const { fullAnswerStatsRef, fullAnswerStatsValue, publishedAnswerStats } = require("./answerStats");
+const { assertLiveAccountInTransaction } = require("./deletedAccounts");
+const { favoriteRef, favoriteUserIdsOf, favoriteValue } = require("./favorites");
 const { isDocId, requiredDocId } = require("./firestoreIds");
 
 // A guest can hold at most 10 favorites, so this only has to cover migration plus headroom.
 const MAX_FAVORITE_ADDITIONS = 50;
 
-// Answers become keys of the public answerStats map on the question doc, which every reader
-// downloads and which must stay under Firestore's 1 MiB document limit.
+// Answers become keys of the answer counts (answerStats.js), which must stay under Firestore's
+// 1 MiB document limit; the common ones are also downloaded by every reader of the question.
 const MAX_ANSWER_LENGTH = 200;
 const MAX_ANSWER_STATS_KEYS_PER_SLOT = 300;
 const MAX_IMAGE_URL_LENGTH = 2048;
@@ -15,12 +18,21 @@ const ANSWER_IMAGE_URL_PREFIX = "https://firebasestorage.googleapis.com/";
 const ATTRIBUTION_FIELDS = ["provider", "photoId", "photographer", "photographerURL", "photoURL"];
 const MAX_ATTRIBUTION_FIELD_LENGTH = 512;
 
+// Without `isFavorite` it flips the star. With it, the call asks for that state and may be repeated:
+// a star that another device already took off is not put back. `userId` is who the app meant.
 async function toggleQuestionFavorite({ db, user, data }) {
   const uid = authenticatedUID(user);
+  if (data?.userId !== undefined && data.userId !== uid) {
+    throw new HttpsError("failed-precondition", "Another account is signed in.");
+  }
+  if (data?.isFavorite !== undefined && typeof data.isFavorite !== "boolean") {
+    throw new HttpsError("invalid-argument", "isFavorite must be true or false.");
+  }
   const questionId = requiredDocId(data?.questionId, "questionId");
   const questionRef = db.collection("questions").doc(questionId);
 
   return db.runTransaction(async (transaction) => {
+    await assertLiveAccountInTransaction(transaction, db, uid);
     const snapshot = await transaction.get(questionRef);
     if (!snapshot.exists) {
       throw new HttpsError("not-found", "Question not found.");
@@ -31,20 +43,22 @@ async function toggleQuestionFavorite({ db, user, data }) {
       throw new HttpsError("permission-denied", "Question is not available.");
     }
 
-    const favoriteUserIds = Array.isArray(question.favoriteUserIds)
-      ? question.favoriteUserIds.filter((value) => typeof value === "string")
-      : [];
-    const isFavorite = favoriteUserIds.includes(uid);
-    const updatedFavorites = isFavorite
-      ? favoriteUserIds.filter((value) => value !== uid)
-      : [...favoriteUserIds, uid];
+    const favoriteUserIds = favoriteUserIdsOf(question);
+    const isFavorite = data?.isFavorite ?? !favoriteUserIds.includes(uid);
+    const others = favoriteUserIds.filter((value) => value !== uid);
+    const updatedFavorites = isFavorite ? [...others, uid] : others;
 
     transaction.update(questionRef, {
       favoriteUserIds: updatedFavorites,
     });
+    if (isFavorite) {
+      transaction.set(favoriteRef(db, uid, questionId), favoriteValue(questionId));
+    } else {
+      transaction.delete(favoriteRef(db, uid, questionId));
+    }
 
     return {
-      isFavorite: !isFavorite,
+      isFavorite,
       favoriteCount: updatedFavorites.length,
     };
   });
@@ -63,6 +77,7 @@ async function addQuestionFavorites({ db, user, data }) {
   const questionIds = requiredIDList(data?.questionIds, "questionIds", MAX_FAVORITE_ADDITIONS);
 
   return db.runTransaction(async (transaction) => {
+    await assertLiveAccountInTransaction(transaction, db, uid);
     const questionRefs = questionIds.map((questionId) => db.collection("questions").doc(questionId));
     const snapshots = await Promise.all(questionRefs.map((ref) => transaction.get(ref)));
 
@@ -82,9 +97,9 @@ async function addQuestionFavorites({ db, user, data }) {
         return;
       }
 
-      const favoriteUserIds = Array.isArray(question.favoriteUserIds)
-        ? question.favoriteUserIds.filter((value) => typeof value === "string")
-        : [];
+      const favoriteUserIds = favoriteUserIdsOf(question);
+      const questionId = questionIds[index];
+      transaction.set(favoriteRef(db, uid, questionId), favoriteValue(questionId));
       if (favoriteUserIds.includes(uid)) {
         alreadyFavorite += 1;
         return;
@@ -129,9 +144,11 @@ async function saveQuestionAnswers({
 
   const questionRef = db.collection("questions").doc(questionId);
   const userAnswerRef = questionRef.collection("userAnswers").doc(uid);
+  const fullStatsRef = fullAnswerStatsRef(questionRef);
   const userRef = db.collection("users").doc(uid);
 
   return db.runTransaction(async (transaction) => {
+    await assertLiveAccountInTransaction(transaction, db, uid);
     const userAnswerSnapshot = await transaction.get(userAnswerRef);
     if (!userAnswerSnapshot.exists && !requestContainsContent) {
       return { didWrite: false };
@@ -170,7 +187,8 @@ async function saveQuestionAnswers({
     const answeredToday = answeredAt ? sameUTCDate(answeredAt, new Date()) : false;
     const isExistingUser = userAnswerSnapshot.exists;
 
-    const answerStats = answerStatsFromFirestore(question.answerStats);
+    const fullStatsSnapshot = await transaction.get(fullStatsRef);
+    const answerStats = answerStatsFromFirestore(fullAnswerStatsValue(fullStatsSnapshot, question));
     decrementAnswerStats(answerStats, previousAnswers);
     incrementAnswerStats(answerStats, answers);
 
@@ -246,11 +264,12 @@ async function saveQuestionAnswers({
 
     transaction.update(questionRef, {
       lastAnsweredAt: now,
-      answerStats: answerStatsForFirestore(answerStats),
+      answerStats: publishedAnswerStats(answerStats),
       totalRespondents,
       todayRespondents,
       todayDate: today,
     });
+    transaction.set(fullStatsRef, { slots: answerStatsForFirestore(answerStats) });
 
     transaction.set(userAnswerRef, {
       answers,
@@ -297,17 +316,12 @@ function requiredIDList(value, field, maximumCount) {
     throw new HttpsError("invalid-argument", `${field} must be an array.`);
   }
 
-  const ids = [...new Set(
-    value
-      .filter((item) => typeof item === "string")
-      .map((item) => item.trim())
-      .filter((item) => item.length > 0)
-  )];
+  const ids = [...new Set(value.filter((item) => typeof item === "string" && item.length > 0))];
 
   if (ids.length === 0) {
     throw new HttpsError("invalid-argument", `${field} must contain at least one id.`);
   }
-  if (!ids.every(isDocId)) {
+  if (!ids.every((id) => id === id.trim() && isDocId(id))) {
     throw new HttpsError("invalid-argument", `${field} contains an invalid id.`);
   }
   if (ids.length > maximumCount) {

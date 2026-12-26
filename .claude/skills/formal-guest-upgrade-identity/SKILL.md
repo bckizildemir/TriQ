@@ -35,7 +35,7 @@ STATECHART=<the /statechart script> .claude/skills/formal-guest-upgrade-identity
 STATECHART=<the /statechart script> .claude/skills/formal-guest-upgrade-identity/check.sh --save   # also refresh charts/
 ```
 
-About 20 seconds, 85 model states. Exit 0: no rule breaks and every replay path holds on the server. Exit 1: something changed (read below).
+A few seconds. Over 500 model states, so the chart draws only the bug paths. Exit 0: exactly the known findings break and every replay gives its expected result. Exit 1: something changed (read below).
 Exit 2: the tools did not finish; TLC killed with exit 143 under machine load is a reason to run
 again, not a result.
 
@@ -51,8 +51,34 @@ where a "saving fails" or "answer lost" arrow already lands); the model still ch
 | `NoOrphanAfterUpgrade` | A name on a Guest nobody can reach again (signed out) can be taken over by the next claim. | holds |
 | `FailedUpgradeLeavesNoName` | An upgrade that did not finish leaves the Guest holding no name; after a kill between claim and link the name stays reclaimable. | holds |
 | `ShownNameIsHeld` | A profile shows a name only while its account holds it. | holds |
-| `UpgradedAccountKeepsItsName` | An account that became permanent holds the name it chose. | holds |
+| `FinishedUpgradeHasItsName` | An upgrade the app treats as finished leaves the account holding its name. | **breaks** (open finding A) |
+| `LostNameIsRemembered` | A permanent account without a name is remembered, so the form can ask again. | **breaks** (open finding B) |
+| `HeldNameIsShown` | A permanent account holds no name its profile does not show (reserved for nobody). | **breaks** (open finding C) |
+| `LinkOnlyAGuest` | A retry never links again. | holds |
+| `OneAccountPerForm` | The upgrade form never makes a second account. | holds |
+| `FormCanBeLeft` | The form can be closed in every state. | holds |
 | `NoOrphanAfterSignUp` | A failed sign-up never leaves its name on a deleted account for good. | holds |
+
+## Open findings (2026-12-26, not repaired; the owner decides)
+
+A. **Silent success without a name.** The app sleeps over 10 minutes between claim 1 and the link, someone
+   takes the name, and both final claims then fail for a network reason. `finishLinkedAccount` returns true,
+   so the form closes as a success. The account shows the placeholder; a name can be set in Edit Profile.
+B. **The app forgets a missing name.** The "unfinished" marker is in memory only. After the app is killed
+   past the link (with the name already lost), or when the link's answer is lost and the client releases the
+   name, the account is permanent without a name and nothing asks again. Edit Profile still works. The lost
+   link answer assumes Firebase keeps the local user anonymous; not proven.
+C. **A late release reserves a name for nobody.** `releaseUsername` of an earlier attempt arrives after a
+   later name was saved: it writes "Guest User" over the profile while the later name stays registered to the
+   account, and no later claim frees it (replay). Server code. That a call really arrives this late is not proven.
+
+`GuestUpgradeIdentity.cfg` holds only the passing rules, so `Scripts/formal.sh` stays green; `check.sh` adds A, B
+and C from `KNOWN_FINDINGS`: it passes while they break. A green run does not mean they are fixed.
+
+## Mutants
+
+`mutants.sh` (needs only `TLA2TOOLS` and Java) shows each rule added on 2026-12-26 can fail, and that A, B
+and C go away when their cause is taken out of a copy of the model.
 
 ## Findings (issue #151, fixed; the replay checks each fix on the real server code)
 
@@ -73,4 +99,4 @@ until someone reclaims it or the Guest tries again.
 
 ## Coverage record
 
-Sync commit: `75ae1f2385a360b86b9a1f9c65d7545892a20839` (2026-12-20; re-read #173, #183, #268 and #269 against the model: `AuthModel` lost the badge backfill before sign-in completes, `resolveUsername` reads the current Auth email for username sign-in, the views gained analytics; `linkAnonymousAccount`, `signUp`, `claimUsername` and `releaseUsername` are unchanged, so the model still describes the code). The covered files are listed in `covered.txt`. Move the sync commit only after you re-read every change to them since it.
+Sync commit: `7d50509` (2026-12-26, report-screens: 7d50509 changes only the message `deleteAccount` shows, which the model does not cover. Earlier: the model gained the upgrade form, Cancel, the retry of a lost name for the same account, the app sleeping before the link, a lost link answer and late releases; `UpgradedAccountKeepsItsName` was replaced by `FinishedUpgradeHasItsName` and `LostNameIsRemembered`. Signup steps are unchanged; `functions/usernameRegistry.js` is unchanged. Not modelled: two devices on one account, Edit Profile, guest favorites.) The covered files are listed in `covered.txt`. Move the sync commit only after you re-read every change to them since it.

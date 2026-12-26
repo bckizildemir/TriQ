@@ -5,6 +5,7 @@ struct QuestionListsContentView: View {
     @EnvironmentObject private var questionListStore: QuestionListStore
     @EnvironmentObject private var sharedQuestionListStore: SharedQuestionListStore
     @EnvironmentObject private var questionModel: QuestionModel
+    @Environment(\.isListSharingEnabled) private var isListSharingEnabled
 
     private enum ListScope: String, CaseIterable, Identifiable {
         case mine
@@ -37,7 +38,7 @@ struct QuestionListsContentView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if canManageLists {
+            if canManageLists && isListSharingEnabled {
                 Picker("Question list scope", selection: $selectedScope) {
                     ForEach(ListScope.allCases) { scope in
                         Text(scope.title).tag(scope)
@@ -149,7 +150,7 @@ struct QuestionListsContentView: View {
     private var listsView: some View {
         List {
             if !questionListStore.lists.isEmpty || !questionListStore.pendingCreations.isEmpty {
-                Section("Question Lists") {
+                Section(String(localized: .questionListsTitle)) {
                     ForEach(questionListStore.pendingCreations) { pending in
                         PendingListRowView(
                             pending: pending,
@@ -269,6 +270,8 @@ struct QuestionListDetailView: View {
     @EnvironmentObject private var questionListStore: QuestionListStore
     @EnvironmentObject private var sharedQuestionListStore: SharedQuestionListStore
     @EnvironmentObject private var questionModel: QuestionModel
+    @Environment(ContentSafetyStore.self) private var contentSafety: ContentSafetyStore?
+    @Environment(\.isListSharingEnabled) private var isListSharingEnabled
 
     let listID: String
     let presentSheet: (QuestionListDetailSheet) -> Void
@@ -281,7 +284,7 @@ struct QuestionListDetailView: View {
 
     private var questions: [Question] {
         guard let list else { return [] }
-        return questionListStore.questions(in: list, using: questionModel)
+        return contentSafety.visible(questionListStore.questions(in: list, using: questionModel))
     }
 
     var body: some View {
@@ -291,14 +294,16 @@ struct QuestionListDetailView: View {
             .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button {
-                        guard let list else { return }
-                        presentSheet(.share(listID: list.id))
-                    } label: {
-                        Label("Share List", systemImage: "square.and.arrow.up")
+                    if isListSharingEnabled {
+                        Button {
+                            guard let list else { return }
+                            presentSheet(.share(listID: list.id))
+                        } label: {
+                            Label("Share List", systemImage: "square.and.arrow.up")
+                        }
+                        .accessibilityIdentifier("question-list-detail-share-button")
+                        .disabled(list == nil || questions.isEmpty)
                     }
-                    .accessibilityIdentifier("question-list-detail-share-button")
-                    .disabled(list == nil || questions.isEmpty)
 
                     Button {
                         guard let list else { return }
@@ -629,6 +634,7 @@ struct QuestionListQuestionPickerView: View {
     @EnvironmentObject private var categoryModel: CategoryModel
     @EnvironmentObject private var questionListStore: QuestionListStore
     @EnvironmentObject private var questionModel: QuestionModel
+    @Environment(ContentSafetyStore.self) private var contentSafety: ContentSafetyStore?
 
     let list: QuestionList
 
@@ -649,7 +655,7 @@ struct QuestionListQuestionPickerView: View {
 
     private var filteredQuestions: [Question] {
         let trimmedSearch = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        return questionModel.questions.filter { question in
+        return contentSafety.visible(questionModel.questions).filter { question in
             let matchesCategory = selectedCategory == nil || question.category == selectedCategory
             guard matchesCategory else { return false }
             return trimmedSearch.isEmpty || question.text.localizedCaseInsensitiveContains(trimmedSearch)
@@ -683,6 +689,7 @@ struct QuestionListQuestionPickerView: View {
                                 .font(.title3)
                                 .foregroundStyle(currentList.questionIds.contains(question.id) ? Color.green : Color.accentColor)
                         }
+                        .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
                 }
@@ -820,6 +827,7 @@ struct QuestionListSelectionSheet: View {
                                     Image(systemName: list.questionIds.contains(question.id) ? "checkmark.circle.fill" : "circle")
                                         .foregroundStyle(list.questionIds.contains(question.id) ? Color.green : Color.secondary)
                                 }
+                                .contentShape(.rect)
                             }
                             .buttonStyle(.plain)
                         }

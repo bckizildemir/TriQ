@@ -21,8 +21,15 @@ enum FavoriteToggleOutcome: Equatable {
 /// only thing that decides which. Callers never branch on it: they ask `state(of:)`.
 enum FavoriteIdentity: Equatable {
     case signedOut
-    case guest
+    case guest(userId: String)
     case account(userId: String)
+
+    var userID: String? {
+        switch self {
+        case .signedOut: nil
+        case .guest(let userID), .account(let userID): userID
+        }
+    }
 
     /// The single rule for deriving who favorites belong to from auth state, so the app root and
     /// every UI-test harness agree. A harness that skips this leaves the store signed out, and
@@ -33,7 +40,7 @@ enum FavoriteIdentity: Equatable {
         userId: String?
     ) -> FavoriteIdentity {
         guard isAuthenticated, let userId, !userId.isEmpty else { return .signedOut }
-        return isAnonymous ? .guest : .account(userId: userId)
+        return isAnonymous ? .guest(userId: userId) : .account(userId: userId)
     }
 }
 
@@ -90,6 +97,9 @@ final class FavoriteStore: ObservableObject {
         category: "FavoriteStore")
 
     private var identity: FavoriteIdentity = .signedOut
+    /// Counts identity changes, so a reply can tell that it left before a sign-out, also when the
+    /// same user is back by the time it arrives.
+    private var identityGeneration = 0
     private var listener: FavoriteListenerHandle?
 
     /// The backend's answer, before optimistic states are layered on.
@@ -151,7 +161,14 @@ final class FavoriteStore: ObservableObject {
     func setIdentity(_ newIdentity: FavoriteIdentity) async {
         guard newIdentity != identity else { return }
 
+        // A leaving guest loses the list. Launch starts signed out while auth is still
+        // checking, and that must not wipe an owned list the same guest still needs.
+        if case .guest = identity, newIdentity == .signedOut {
+            guestFavorites.releaseOwner()
+        }
+
         identity = newIdentity
+        identityGeneration += 1
         listener?.cancel()
         listener = nil
         snapshotQuestions = []
@@ -162,10 +179,15 @@ final class FavoriteStore: ObservableObject {
         error = nil
 
         switch newIdentity {
-        case .signedOut, .guest:
+        case .signedOut:
+            isLoading = false
+            refreshFavorites()
+        case .guest(let userId):
+            guestFavorites.bindOwner(userId)
             isLoading = false
             refreshFavorites()
         case .account(let userId):
+            guestFavorites.retainIfOwned(by: userId)
             favorites = []
             isLoading = true
             await startListener(userId: userId)
@@ -173,11 +195,12 @@ final class FavoriteStore: ObservableObject {
     }
 
     private func startListener(userId: String) async {
+        let generation = identityGeneration
         let handle = await service.favoritesListener(userId: userId) { [weak self] result in
             self?.applySnapshot(result, for: userId)
         }
 
-        guard identity == .account(userId: userId) else {
+        guard generation == identityGeneration else {
             handle.cancel()
             return
         }
@@ -251,6 +274,7 @@ final class FavoriteStore: ObservableObject {
     ) async -> FavoriteToggleOutcome {
         let previousState = state(of: question)
         let desiredState = !previousState
+        let generation = identityGeneration
         applyPendingState(desiredState, for: question)
 
         do {
@@ -259,7 +283,7 @@ final class FavoriteStore: ObservableObject {
                 userId: userId,
                 currentState: previousState
             )
-            guard identity == .account(userId: userId) else { return .failed }
+            guard generation == identityGeneration else { return .failed }
 
             if settledState != desiredState {
                 logger.debug("Favorite toggle settled on \(settledState) for question \(question.id)")
@@ -268,10 +292,41 @@ final class FavoriteStore: ObservableObject {
             error = nil
             return settledState ? .added : .removed
         } catch {
-            guard identity == .account(userId: userId) else { return .failed }
+            guard generation == identityGeneration else { return .failed }
             clearPendingState(for: question.id)
             self.error = error.localizedDescription
             return .failed
+        }
+    }
+
+    /// Takes the star off every question this person wrote, after the user blocked them. Those
+    /// questions are hidden, so a guest could not free the place by hand. An unblock does not bring
+    /// the stars back.
+    ///
+    /// - Parameter userID: Who blocked. The work stops when another account is on screen by then.
+    func removeFavorites(writtenBy authorID: String, for userID: String) async {
+        let owner = identity
+        guard owner.userID == userID else { return }
+
+        let theirs = favorites.filter { $0.isUserCreated && $0.createdBy == authorID }
+        if case .guest = owner {
+            for question in theirs {
+                guestFavorites.removeFavorite(questionId: question.id)
+            }
+            refreshFavorites()
+            return
+        }
+
+        for question in theirs {
+            applyPendingState(false, for: question)
+            do {
+                try await service.remove(questionId: question.id, userId: userID)
+                guard identity == owner else { return }
+            } catch {
+                guard identity == owner else { return }
+                clearPendingState(for: question.id)
+                self.error = error.localizedDescription
+            }
         }
     }
 
@@ -287,10 +342,20 @@ final class FavoriteStore: ObservableObject {
     func migrateGuestFavorites(to userId: String) async {
         let questionIds = guestFavorites.guestFavorites
         guard !userId.isEmpty, !questionIds.isEmpty else { return }
+        guard guestFavorites.belongs(to: userId) else { return }
 
+        let generation = guestFavorites.ownerGeneration
         do {
             let unavailableIds = try await service.addFavorites(questionIds: questionIds)
-            guestFavorites.completeMigration(unavailableQuestionIds: unavailableIds)
+            // Somebody else may own the device's list by now.
+            guard identity.userID == userId,
+                  guestFavorites.belongs(to: userId),
+                  guestFavorites.ownerGeneration == generation
+            else { return }
+            guestFavorites.completeMigration(
+                submittedQuestionIds: questionIds,
+                unavailableQuestionIds: unavailableIds
+            )
             refreshFavorites()
         } catch {
             logger.error("Guest favorite migration failed: \(error.localizedDescription)")
@@ -349,6 +414,10 @@ private struct UnavailableFavoriteService: FavoriteServicing {
     }
 
     func toggle(questionId: String, userId: String, currentState: Bool?) async throws -> Bool {
+        throw FavoriteStoreError.notSignedIn
+    }
+
+    func remove(questionId: String, userId: String) async throws {
         throw FavoriteStoreError.notSignedIn
     }
 

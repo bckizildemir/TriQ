@@ -63,6 +63,11 @@ class QuestionModel: ObservableObject {
     /// switch to another account), so an answer save that started for the earlier user can tell and
     /// write nothing more (see `AnswerCaching.answerSessionEpoch`). Not published: nothing renders it.
     private(set) var answerSessionEpoch = 0
+    /// Holds back answers the listener delivers from before this device's last save.
+    private var answerSnapshotFilter = AnswerSnapshotFilter()
+    /// Drafts whose save failed, by question id. In memory only. Published for the editor that is
+    /// already open again when the save fails.
+    @Published private var unsavedAnswerDrafts: [String: AnswerDraft] = [:]
     /// The uid the auth listener saw last, to tell an account switch from a repeated sign-in event.
     private var signedInUserID: String?
     private var seededQuestions: [Question] = []
@@ -200,7 +205,9 @@ class QuestionModel: ObservableObject {
         todaysQuestions = []
         trioQuestions = []
         currentUserAnswers = [:]
+        answerSnapshotFilter = AnswerSnapshotFilter()
         pendingAnswerImages = [:]
+        unsavedAnswerDrafts = [:]
         isLoading = false
         // An error from the old session must not carry into the next one.
         error = nil
@@ -215,7 +222,7 @@ class QuestionModel: ObservableObject {
         userAnswersListener = nil
         let handle = await listenerService.setupUserAnswersListener { [weak self] answers in
             guard let self, userAnswersListenerGeneration == generation else { return }
-            currentUserAnswers = answers
+            currentUserAnswers = answerSnapshotFilter.merge(answers, into: currentUserAnswers)
         }
         guard userAnswersListenerGeneration == generation else {
             handle?.cancel()
@@ -252,6 +259,11 @@ class QuestionModel: ObservableObject {
     func myPendingImages(for questionId: String) -> [UIImage?] {
         let held = pendingAnswerImages[questionId] ?? [:]
         return (0 ..< AnswerDraft.slotCount).map { held[$0] }
+    }
+
+    /// The draft of this question whose save failed, if there is one.
+    func unsavedDraft(for questionId: String) -> AnswerDraft? {
+        unsavedAnswerDrafts[questionId]
     }
 
     func myImageAttributions(for questionId: String) -> [AnswerImageAttribution?] {
@@ -557,6 +569,14 @@ extension QuestionModel: AnswerCaching {
         }
     }
 
+    func didStore(_ answer: NormalizedAnswer, for questionId: String) {
+        answerSnapshotFilter.didStore(answer, for: questionId)
+    }
+
+    func didFailToStore(for questionId: String) {
+        answerSnapshotFilter.didFailToStore(for: questionId)
+    }
+
     func setPendingImages(_ images: [Int: UIImage], for questionId: String) {
         if images.isEmpty {
             pendingAnswerImages.removeValue(forKey: questionId)
@@ -570,6 +590,14 @@ extension QuestionModel: AnswerCaching {
             return
         }
         setPendingImages(held, for: questionId)
+    }
+
+    func keepUnsavedDraft(_ draft: AnswerDraft?, for questionId: String) {
+        unsavedAnswerDrafts[questionId] = draft
+    }
+
+    func pendingImage(slotIndex: Int, for questionId: String) -> UIImage? {
+        pendingAnswerImages[questionId]?[slotIndex]
     }
 }
 

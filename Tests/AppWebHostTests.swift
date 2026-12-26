@@ -27,6 +27,7 @@ struct AppWebHostTests {
         #expect(AppWebHost.current == AppWebHost.stagingHost)
         #expect(try #require(AppConfig.termsURL).host == AppWebHost.stagingHost)
         #expect(try #require(AppConfig.privacyURL).host == AppWebHost.stagingHost)
+        #expect(AppConfig.supportURL?.absoluteString == "https://triq-staging-20261217.web.app/support")
         #expect(try #require(QuestionListShare.shareURL(for: "code")).host == AppWebHost.stagingHost)
         #endif
     }

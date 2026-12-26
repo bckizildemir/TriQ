@@ -105,7 +105,23 @@ test("username sign-in reads the current Auth email and claimUsername prefers th
   const source = readIndex().replace(/\s+/g, " ");
 
   assert.match(source, /getAuthEmail: async \(uid\) => \(await admin\.auth\(\)\.getUser\(uid\)\)\.email/);
-  assert.match(source, /email: request\.auth\?\.token\?\.email \|\| request\.data\?\.email \|\| ""/);
+  for (const name of ["claimUsername", "releaseUsername"]) {
+    assert.match(
+      source,
+      new RegExp(`exports\\.${name} = onCall\\([^;]*usernameIdentityFromAuth\\(\\{[^;]*getAuthUser: \\(uid\\) => admin\\.auth\\(\\)\\.getUser\\(uid\\), \\}\\);[^;]*emailIsFromToken: identity\\.emailIsFromToken,`),
+      `${name} must take the e-mail from Auth and pass on when only the token named it`
+    );
+  }
+});
+
+test("claimUsername and releaseUsername ignore email and guest flags sent by the app", () => {
+  const source = readIndex().replace(/\s+/g, " ");
+
+  assert.doesNotMatch(source, /request\.data\?\.email/);
+  assert.doesNotMatch(source, /request\.data\?\.isAnonymous/);
+  assert.doesNotMatch(source, /request\.data\?\.restoreEmail/);
+  assert.doesNotMatch(source, /request\.data\?\.restoreIsAnonymous/);
+  assert.match(source, /admin\.auth\(\)\.getUser/);
 });
 
 test("username and list-share write callables require App Check", () => {
@@ -135,7 +151,7 @@ test("accept enforces App Check and shares the create and reply daily quota (#29
   ]) {
     assert.match(
       source,
-      new RegExp(`exports\\.${name} = onCall\\(\\{ region: REGION, enforceAppCheck: true \\}, withDailyQuota\\(\\{ db, group: SHARE_WRITE_GROUP \\}, `),
+      new RegExp(`exports\\.${name} = onCall\\(\\{ region: REGION, enforceAppCheck: true \\}, withLiveAccount\\(\\{ db \\}, withDailyQuota\\(\\{ db, group: SHARE_WRITE_GROUP \\}, `),
       `${name} must enforce App Check and use the SHARE_WRITE_GROUP daily quota`
     );
   }

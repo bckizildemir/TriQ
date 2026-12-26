@@ -7,7 +7,7 @@ import UIKit
 /// was re-established by hand at every mutation site (`QuestionCardExpandedView` cleared the other
 /// two each time one was set) and whose precedence, a local pick beating a suggestion beating a
 /// saved URL, was implied by the order of an `if`/`else if` chain in the save path.
-enum SlotImage {
+enum SlotImage: Equatable {
     case none
 
     /// Already on the backend.
@@ -74,7 +74,7 @@ enum SlotImage {
 }
 
 /// One answer: its text and its image.
-struct AnswerSlot {
+struct AnswerSlot: Equatable {
     var text: String
     var image: SlotImage
 
@@ -102,7 +102,7 @@ struct AnswerSlot {
 /// Text is stored raw so it can be bound straight to a `TextField`. Trimming happens in
 /// ``normalized()`` and nowhere else: normalizing on the way in would eat a space the moment the
 /// user typed one mid-word.
-struct AnswerDraft {
+struct AnswerDraft: Equatable {
     static let slotCount = 3
 
     /// Pads and truncates any per-slot array to exactly ``slotCount``, so a short or over-long
@@ -166,6 +166,12 @@ struct AnswerDraft {
         indices.compactMap { slots[$0].image.pendingUpload(slotIndex: $0) }
     }
 
+    /// Whether a screen may drop this draft without asking: only while it is still the one the
+    /// reader gave up.
+    func isStillGivenUp(_ givenUp: AnswerDraft?) -> Bool {
+        givenUp == self
+    }
+
     var hasPendingUploads: Bool {
         slots.contains { $0.image.isPending }
     }
@@ -186,6 +192,36 @@ struct AnswerDraft {
     /// this value's false-to-true edge.
     func isReadyToSave(against baseline: NormalizedAnswer) -> Bool {
         isComplete && hasChanges(against: baseline)
+    }
+
+    /// This draft with what `kept`, a draft whose save failed, still holds and this one lacks.
+    ///
+    /// For an editor reopened while that save ran: it opened from the optimistic answer, which has
+    /// the text but not the picked images. A text or image changed since opening stays as it is.
+    func recovering(_ kept: AnswerDraft, openedWith opened: NormalizedAnswer) -> AnswerDraft {
+        var recovered = self
+        for index in indices {
+            if slots[index].text == opened.texts[index] {
+                recovered[index].text = kept[index].text
+            }
+            if !slots[index].image.isPending, slots[index].image.savedURL == opened.urls[index] {
+                recovered[index].image = kept[index].image
+            }
+        }
+        return recovered
+    }
+
+    /// This draft with `answer`'s stored images in the given slots, where it shows none itself.
+    ///
+    /// For a draft kept after a failed save: its editor never saw a photo that was still uploading.
+    func fillingEmptyImages(at filled: [Int], from answer: NormalizedAnswer?) -> AnswerDraft {
+        guard let answer else { return self }
+        var draft = self
+        for index in filled where !slots[index].image.isPresent {
+            guard let url = answer.urls[index] else { continue }
+            draft[index].image = .saved(url: url, attribution: answer.attributions[index])
+        }
+        return draft
     }
 
     /// The draft as it stands once pending uploads have been handed off.

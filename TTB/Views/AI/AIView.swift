@@ -5,6 +5,7 @@ struct AIView: View {
     @EnvironmentObject private var authModel: AuthModel
     @EnvironmentObject private var guestFavoriteModel: GuestFavoriteModel
     @Environment(\.analytics) private var analytics
+    @Environment(ContentSafetyStore.self) private var contentSafety: ContentSafetyStore?
     @StateObject private var trioModel: TrioPromptModel
     @State private var showingCreateQuestion = false
     @State private var presentedQuestion: ExpandedQuestionState?
@@ -74,7 +75,9 @@ struct AIView: View {
     }
 
     private var feedSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        let questions = contentSafety.visible(questionModel.trioQuestions)
+
+        return VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(String(localized: "ai.trio.feedTitle"))
                     .font(.title3.bold())
@@ -85,7 +88,15 @@ struct AIView: View {
             }
             .padding(.horizontal, 20)
 
-            if questionModel.trioQuestions.isEmpty {
+            BlockListRetryNotice()
+
+            if questions.isEmpty, contentSafety?.isBlockListPending == true {
+                if contentSafety?.needsRetry == false {
+                    ProgressView(String(localized: "common.loading"))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 24)
+                }
+            } else if questions.isEmpty {
                 ContentUnavailableView {
                     Label(String(localized: "ai.trio.emptyTitle"), systemImage: "square.and.pencil")
                 } description: {
@@ -95,7 +106,7 @@ struct AIView: View {
                 .padding(.vertical, 24)
             } else {
                 LazyVStack(spacing: 16) {
-                    ForEach(questionModel.trioQuestions) { question in
+                    ForEach(questions) { question in
                         QuestionCard(
                             question: question,
                             model: questionModel,

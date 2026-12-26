@@ -31,6 +31,38 @@ struct ImageLoadRetryModelTests {
         }
     }
 
+    /// Only the first delay suspends; the test decides exactly when (and how) it completes.
+    private actor ControlledFirstWait {
+        private(set) var durations: [Duration] = []
+        private var firstWait: CheckedContinuation<Void, any Error>?
+        private var firstStarted: CheckedContinuation<Void, Never>?
+
+        func sleep(_ duration: Duration) async throws {
+            durations.append(duration)
+            guard durations.count == 1 else { return }
+            try await withCheckedThrowingContinuation { continuation in
+                firstWait = continuation
+                firstStarted?.resume()
+                firstStarted = nil
+            }
+        }
+
+        func waitForFirstSleep() async {
+            guard firstWait == nil else { return }
+            await withCheckedContinuation { firstStarted = $0 }
+        }
+
+        func finishFirstSleep(cancelled: Bool) {
+            let continuation = firstWait
+            firstWait = nil
+            if cancelled {
+                continuation?.resume(throwing: CancellationError())
+            } else {
+                continuation?.resume()
+            }
+        }
+    }
+
     private func model(log: SleepLog = SleepLog()) -> ImageLoadRetryModel {
         ImageLoadRetryModel(policy: .standard, sleep: { log.record($0) })
     }
@@ -111,6 +143,79 @@ struct ImageLoadRetryModelTests {
 
         #expect(log.durations.count == 2)
         #expect(model.status == .failed)
+    }
+
+    @Test func oldCancellationBeforeReplacementFailureKeepsFirstDelay() async {
+        let wait = ControlledFirstWait()
+        let model = ImageLoadRetryModel(sleep: { try await wait.sleep($0) })
+        let old = Task { await model.loadFailed(token: 1) }
+        await wait.waitForFirstSleep()
+
+        model.reset()
+        old.cancel()
+        await wait.finishFirstSleep(cancelled: true)
+        await old.value
+        await model.loadFailed(token: 2)
+
+        let durations = await wait.durations
+        #expect(durations == [.seconds(1), .seconds(1)])
+        #expect(model.attempt == 1)
+        #expect(model.status == .loading)
+    }
+
+    @Test func oldCancellationAfterReplacementFailureDoesNotCountItAgain() async {
+        let wait = ControlledFirstWait()
+        let model = ImageLoadRetryModel(sleep: { try await wait.sleep($0) })
+        let old = Task { await model.loadFailed(token: 1) }
+        await wait.waitForFirstSleep()
+
+        model.reset()
+        await model.loadFailed(token: 2)
+        old.cancel()
+        await wait.finishFirstSleep(cancelled: true)
+        await old.value
+
+        await model.loadFailed(token: 2) // the replacement image reappeared
+        await model.loadFailed(token: 3) // its next distinct failure
+
+        let durations = await wait.durations
+        #expect(durations == [.seconds(1), .seconds(1), .seconds(3)])
+        #expect(model.attempt == 2)
+        #expect(model.status == .loading)
+    }
+
+    @Test func oldWaitFinishingAfterURLChangeDoesNotReloadReplacement() async {
+        let wait = ControlledFirstWait()
+        let model = ImageLoadRetryModel(sleep: { try await wait.sleep($0) })
+        let old = Task { await model.loadFailed(token: 1) }
+        await wait.waitForFirstSleep()
+
+        model.reset()
+        await wait.finishFirstSleep(cancelled: false)
+        await old.value
+
+        #expect(model.attempt == 0)
+        await model.loadFailed(token: 2)
+        let durations = await wait.durations
+        #expect(durations == [.seconds(1), .seconds(1)])
+        #expect(model.attempt == 1)
+    }
+
+    @Test func supersededWaitCannotRollBackNewerTokenInSameGeneration() async {
+        let wait = ControlledFirstWait()
+        let model = ImageLoadRetryModel(sleep: { try await wait.sleep($0) })
+        let old = Task { await model.loadFailed(token: 1) }
+        await wait.waitForFirstSleep()
+
+        await model.loadFailed(token: 2)
+        old.cancel()
+        await wait.finishFirstSleep(cancelled: true)
+        await old.value
+        await model.loadFailed(token: 2)
+
+        let durations = await wait.durations
+        #expect(durations == [.seconds(1), .seconds(3)])
+        #expect(model.attempt == 1)
     }
 
     @Test func cancelledWaitDoesNotReload() async {

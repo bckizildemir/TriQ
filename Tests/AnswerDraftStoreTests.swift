@@ -1,3 +1,4 @@
+import FirebaseFunctions
 import UIKit
 import XCTest
 @testable import TTB
@@ -218,7 +219,7 @@ final class AnswerDraftStoreTests: XCTestCase {
         XCTAssertTrue(host.reported.isEmpty)
     }
 
-    func testNewerSaveSkipsTheImageURLWrite() async throws {
+    func testNewerTextOnlySaveKeepsTheUploadedPhoto() async throws {
         let persister = FakeAnswerPersister()
         let host = FakeAnswerHost()
         let subject = store(persister: persister)
@@ -241,9 +242,10 @@ final class AnswerDraftStoreTests: XCTestCase {
 
         await subject.finish(plan, in: host)
 
-        let saveCount = await persister.saveCount
-        XCTAssertEqual(saveCount, 1, "the stale image URLs must not be written")
+        let saved = await persister.saved
+        XCTAssertEqual(saved.last?.urls, ["https://example.com/slot-0.jpg", nil, nil])
         XCTAssertEqual(host.stored[questionId]?.answers, ["Newer", "", ""])
+        XCTAssertEqual(host.normalized(questionId)?.urls[0], "https://example.com/slot-0.jpg")
     }
 
     func testPartialUploadFailureKeepsTheSuccessfulSlotAndReportsTheFailedOne() async throws {
@@ -303,7 +305,9 @@ final class AnswerDraftStoreTests: XCTestCase {
     func testImageURLPersistFailureKeepsTheTextAndReportsIt() async throws {
         let host = FakeAnswerHost()
         let images = FakeAnswerImageStore()
-        let subject = store(persister: FakeAnswerPersister(failingCalls: [2]), images: images)
+        // A clear refusal: after any other error the server may hold the URL, and the file stays.
+        let refusal = NSError(domain: FunctionsErrorDomain, code: FunctionsErrorCode.permissionDenied.rawValue)
+        let subject = store(persister: FakeAnswerPersister(failingCalls: [2], failure: refusal), images: images)
         let plan = try XCTUnwrap(
             subject.plan(
                 for: .fixture(["One", "", ""], images: [0: .pendingLocal(UIImage())]),

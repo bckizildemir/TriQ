@@ -1,5 +1,7 @@
 const { HttpsError } = require("firebase-functions/v2/https");
+const { readProfileAndMarkDeleted } = require("./deletedAccounts");
 const { USAGE_COLLECTION, dayKeyFor } = require("./aiUsageLimit");
+const { fullAnswerStatsRef, fullAnswerStatsValue, publishedAnswerStats } = require("./answerStats");
 const { FieldPath, FieldValue, Timestamp } = require("firebase-admin/firestore");
 
 // Firestore allows 500 writes in one batch. Stay under it.
@@ -15,8 +17,8 @@ const RECIPIENT_STATUSES = ["accepted", "left", "revoked"];
  *
  * Safe to run again: every step finds its work with a query or ignores a missing document or
  * file, and an Auth user that is already gone counts as deleted, so a retry after a partial
- * failure finishes the job. `users/<uid>` goes last of the Firestore data, so a failed run still
- * leaves the profile for the retry to read.
+ * failure finishes the job. Reports are swept after `users/<uid>` is gone, so a late report
+ * cannot outlive the account; a retry still finds leftover reports by uid.
  *
  * Other users' data is touched only where the owner allowed it: their answers, answer images and
  * favorites on the caller's own community questions go with those questions; the caller's
@@ -28,8 +30,11 @@ async function deleteOwnAccountData({ db, bucket, auth, uid }) {
     throw new HttpsError("unauthenticated", "Authentication is required.");
   }
 
+  // First, so nothing the user's other devices still send can come back behind the deletion.
+  // The profile read and the marker share one transaction: a failed read writes nothing, so a
+  // first attempt leaves a live account unblocked and a later attempt cannot lift another run's marker.
   const userRef = db.collection("users").doc(uid);
-  const userSnapshot = await userRef.get();
+  const userSnapshot = await readProfileAndMarkDeleted({ db, uid });
   const profileImageURL = stringOrNull(userSnapshot.data()?.profileImageURL);
 
   const counts = {
@@ -62,8 +67,16 @@ async function deleteOwnAccountData({ db, bucket, auth, uid }) {
   for (const name of ["aiQueries", "aiUsage", "notificationDevices"]) {
     await db.recursiveDelete(userRef.collection(name));
   }
-  // Last: removes any other subcollection, then the user document itself.
+  // User document goes before the report sweep, so a report that committed while the
+  // profile still existed is removed too. A retry still finds leftover reports by uid.
   await db.recursiveDelete(userRef);
+  // A block checks the profile, which is still there while its subcollections are being deleted.
+  await deleteQueryResults(db, userRef.collection("blockedUsers"));
+  await deleteReports(db, uid);
+
+  // An upload that started before the marker can finish after the first prefix delete.
+  await deleteFilesWithPrefix(bucket, `answers/${uid}/`);
+  await deleteFilesWithPrefix(bucket, `profiles/${uid}/`);
 
   // The very last step: a failure anywhere above leaves the account, so the user can retry.
   const authUserDeleted = await deleteAuthUser(auth, uid);
@@ -94,6 +107,15 @@ async function deleteAiUsageCounter({ db, uid, now = new Date() }) {
     }
     transaction.delete(reference);
   });
+}
+
+// MARK: - Reports and blocks
+
+// The caller's own reports, and the reports about the caller's content, which goes in this same
+// run. The caller's block list goes with the user document.
+async function deleteReports(db, uid) {
+  await deleteQueryResults(db, db.collection("contentReports").where("reporterId", "==", uid));
+  await deleteQueryResults(db, db.collection("contentReports").where("contentOwnerId", "==", uid));
 }
 
 // MARK: - Auth
@@ -134,22 +156,55 @@ async function deleteOwnQuestions({ db, bucket, uid }) {
     .where("source", "==", "userCreated")
     .get();
 
-  for (const questionSnapshot of snapshot.docs) {
-    const questionRef = questionSnapshot.ref;
+  // One small document per question that is being deleted, so a retry still finds a question that
+  // is already gone, and no account has too many questions to delete.
+  const pendingCollection = db.collection("users").doc(uid).collection("pendingQuestionDeletions");
+  const pendingSnapshot = await pendingCollection.get();
+  const questionIds = new Set([...pendingSnapshot.docs, ...snapshot.docs].map((document) => document.id));
+
+  for (const questionId of questionIds) {
+    const pendingRef = pendingCollection.doc(questionId);
+    await pendingRef.set({});
+    await deleteOwnQuestion({ db, bucket, uid, questionId });
+    await pendingRef.delete();
+  }
+
+  return snapshot.size;
+}
+
+async function deleteOwnQuestion({ db, bucket, uid, questionId }) {
+  const questionRef = db.collection("questions").doc(questionId);
+  const questionSnapshot = await questionRef.get();
+  // A live question that is not the caller's is someone else's content. A missing question is
+  // swept because a retry only still has the pending id.
+  if (questionSnapshot.exists && questionSnapshot.data()?.createdBy !== uid) {
+    return;
+  }
+  await deleteReportsForQuestion(db, questionId);
+  if (questionSnapshot.exists) {
     // Lists and shares first: once the question is gone these queries cannot find it again on
     // a retry.
-    await removeQuestionFromLists(db, questionRef.id);
-    await removeQuestionFromShares(db, questionRef.id, uid);
+    await removeQuestionFromLists(db, questionId);
+    await removeQuestionFromShares(db, questionId, uid);
     const answers = await questionRef.collection("userAnswers").get();
     for (const answer of answers.docs) {
-      await deleteFilesWithPrefix(bucket, `answers/${answer.id}/${questionRef.id}/`);
+      await deleteFilesWithPrefix(bucket, `answers/${answer.id}/${questionId}/`);
     }
 
     // Deleting a document does not delete its subcollections; recursiveDelete does.
     await db.recursiveDelete(questionRef);
   }
+  // Sweep after the question is gone, so a copy or a report that landed during the delete is
+  // included.
+  await deleteQueryResults(db, db.collectionGroup("favorites").where("questionId", "==", questionId));
+  await deleteReportsForQuestion(db, questionId);
+}
 
-  return snapshot.size;
+async function deleteReportsForQuestion(db, questionId) {
+  await deleteQueryResults(
+    db,
+    db.collection("contentReports").where("questionId", "==", questionId)
+  );
 }
 
 async function removeQuestionFromLists(db, questionId) {
@@ -178,25 +233,23 @@ async function removeQuestionFromShares(db, questionId, ownerId) {
     if (shareSnapshot.data()?.ownerId === ownerId) {
       continue;
     }
-    // Recipients before the share: a retry finds the share again only while it still lists the
-    // question.
-    const recipients = await shareSnapshot.ref.collection("recipients").get();
-    const repliedRecipients = recipients.docs.filter((recipient) =>
-      Object.hasOwn(recipient.data()?.latestReplyAnswerSnapshots || {}, questionId)
-    );
-    await commitInBatches(db, repliedRecipients, (batch, recipient) => {
-      batch.update(
-        recipient.ref,
-        new FieldPath("latestReplyAnswerSnapshots", questionId),
-        FieldValue.delete()
+    // One transaction, because a reply reads the share before it writes a recipient: a reply that
+    // overlaps this either loses the question or is cleaned here.
+    await db.runTransaction(async (transaction) => {
+      const recipients = await transaction.get(shareSnapshot.ref.collection("recipients"));
+      const replySnapshot = new FieldPath("latestReplyAnswerSnapshots", questionId);
+      for (const recipient of recipients.docs) {
+        if (Object.hasOwn(recipient.data()?.latestReplyAnswerSnapshots || {}, questionId)) {
+          transaction.update(recipient.ref, replySnapshot, FieldValue.delete());
+        }
+      }
+      transaction.update(
+        shareSnapshot.ref,
+        "questionIds", FieldValue.arrayRemove(questionId),
+        new FieldPath("ownerAnswerSnapshots", questionId), FieldValue.delete(),
+        "updatedAt", FieldValue.serverTimestamp()
       );
     });
-
-    await shareSnapshot.ref.update(
-      "questionIds", FieldValue.arrayRemove(questionId),
-      new FieldPath("ownerAnswerSnapshots", questionId), FieldValue.delete(),
-      "updatedAt", FieldValue.serverTimestamp()
-    );
   }
 }
 
@@ -295,12 +348,14 @@ async function deleteAnswerImagesIfPresent(bucket, userId, questionId) {
 
 async function deleteAnswerForAccountDeletion(db, questionRef, userId) {
   const userAnswerRef = questionRef.collection("userAnswers").doc(userId);
+  const fullStatsRef = fullAnswerStatsRef(questionRef);
   const replacementLastAnsweredAt = await latestRemainingAnsweredAt(questionRef, userId);
 
   return db.runTransaction(async (transaction) => {
-    const [questionSnapshot, userAnswerSnapshot] = await Promise.all([
+    const [questionSnapshot, userAnswerSnapshot, fullStatsSnapshot] = await Promise.all([
       transaction.get(questionRef),
       transaction.get(userAnswerRef),
+      transaction.get(fullStatsRef),
     ]);
 
     if (!userAnswerSnapshot.exists) {
@@ -308,6 +363,9 @@ async function deleteAnswerForAccountDeletion(db, questionRef, userId) {
     }
 
     if (!questionSnapshot.exists) {
+      // Deleting a question document (admin screen, seed script) leaves its subcollections, and
+      // the counts hold this user's text.
+      transaction.delete(fullStatsRef);
       transaction.delete(userAnswerRef);
       return true;
     }
@@ -319,7 +377,7 @@ async function deleteAnswerForAccountDeletion(db, questionRef, userId) {
 
     const updatedState = applyQuestionAnswerDeletion(
       {
-        answerStats: answerStatsFromFirestore(questionData.answerStats),
+        answerStats: answerStatsFromFirestore(fullAnswerStatsValue(fullStatsSnapshot, questionData)),
         totalRespondents: numberOrZero(questionData.totalRespondents),
         todayRespondents: numberOrZero(questionData.todayRespondents),
         todayDate: typeof questionData.todayDate === "string" ? questionData.todayDate : "",
@@ -331,7 +389,7 @@ async function deleteAnswerForAccountDeletion(db, questionRef, userId) {
     );
 
     transaction.update(questionRef, {
-      answerStats: answerStatsForFirestore(updatedState.answerStats),
+      answerStats: publishedAnswerStats(updatedState.answerStats),
       totalRespondents: updatedState.totalRespondents,
       todayRespondents: updatedState.todayRespondents,
       todayDate: updatedState.todayDate,
@@ -339,6 +397,7 @@ async function deleteAnswerForAccountDeletion(db, questionRef, userId) {
         ? Timestamp.fromDate(updatedState.lastAnsweredAt)
         : FieldValue.delete(),
     });
+    transaction.set(fullStatsRef, { slots: answerStatsForFirestore(updatedState.answerStats) });
     transaction.delete(userAnswerRef);
     return true;
   });

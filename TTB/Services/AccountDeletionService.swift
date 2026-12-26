@@ -12,6 +12,9 @@ enum AccountDeletionError: LocalizedError, Equatable {
     /// the response was lost. Distinct from `.unauthenticated`, which also means "a different user
     /// is signed in" and must never sign anybody out. `AccountDeletionService` swallows this case.
     case accountAlreadyDeleted
+    /// The server refused the session (expired or revoked token, `unauthenticated`). The account
+    /// may still exist, so the user signs in again and retries.
+    case sessionExpired
 
     var errorDescription: String? {
         switch self {
@@ -33,6 +36,8 @@ enum AccountDeletionError: LocalizedError, Equatable {
             return AppLocalization.prefersEnglish
                 ? "This account was already deleted."
                 : "Bu hesap zaten silinmiş."
+        case .sessionExpired:
+            return String(localized: "safety.error.notSignedIn")
         }
     }
 }
@@ -76,6 +81,9 @@ actor AccountDeletionService {
             await operations.deleteLocalProfileImage(userId: currentUser.uid)
             await operations.signOut()
             return
+        } catch AccountDeletionError.sessionExpired where currentUser.isAnonymous {
+            // A guest cannot sign in again, and signing out would lose the uid this retry needs.
+            throw AccountDeletionError.dataDeletionFailed
         }
 
         // The server deleted the photo from Storage; drop the copies this device still holds.
@@ -87,29 +95,30 @@ actor AccountDeletionService {
         await operations.signOut()
     }
 
+    @discardableResult
     static func validatePermanentUserReauthentication(
         user: any AccountDeletionAuthUser,
         password: String?
-    ) throws {
+    ) throws -> String {
         guard let email = user.email, !email.isEmpty else {
             throw AccountDeletionError.missingEmail
         }
 
-        let trimmedPassword = password?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        guard !trimmedPassword.isEmpty else {
+        // Never trimmed: Sign Up keeps the spaces, so they are part of the password.
+        guard let password, !password.isEmpty else {
             throw AccountDeletionError.missingPassword
         }
+        return password
     }
 
     nonisolated(nonsending) static func reauthenticatePermanentUser(user: User, password: String?) async throws {
-        try validatePermanentUserReauthentication(
+        let password = try validatePermanentUserReauthentication(
             user: AccountDeletionUserSnapshot(user),
             password: password
         )
 
         let email = user.email ?? ""
-        let trimmedPassword = password?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let credential = EmailAuthProvider.credential(withEmail: email, password: trimmedPassword)
+        let credential = EmailAuthProvider.credential(withEmail: email, password: password)
         try await user.reauthenticateAsync(with: credential)
     }
 }

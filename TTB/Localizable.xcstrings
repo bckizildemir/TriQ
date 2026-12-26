@@ -324,7 +324,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "İlk rozetini oluşturmak icin + dugmesine dokun."
+            "value" : "İlk rozetini oluşturmak için + düğmesine dokun."
           }
         }
       }
@@ -460,7 +460,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ikon (SF Symbol)"
+            "value" : "İkon (SF Symbol)"
           }
         }
       }
@@ -477,7 +477,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rozet Kimligi"
+            "value" : "Rozet Kimliği"
           }
         }
       }
@@ -545,7 +545,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hedef Sayi"
+            "value" : "Hedef Sayı"
           }
         }
       }
@@ -562,7 +562,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Baslik"
+            "value" : "Başlık"
           }
         }
       }
@@ -579,7 +579,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tur"
+            "value" : "Tür"
           }
         }
       }
@@ -664,7 +664,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ornek Rozetleri Yukle"
+            "value" : "Örnek Rozetleri Yükle"
           }
         }
       }
@@ -1190,7 +1190,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kategori secimi"
+            "value" : "Kategori seçimi"
           }
         }
       }
@@ -1973,7 +1973,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Başarılı olmak icin 3 tavsiye"
+            "value" : "Başarılı olmak için 3 tavsiye"
           }
         }
       }
@@ -1990,7 +1990,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stresle bas etme yolları"
+            "value" : "Stresle baş etme yolları"
           }
         }
       }
@@ -2126,7 +2126,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yaratıcılık ve sanat konulari"
+            "value" : "Yaratıcılık ve sanat konuları"
           }
         }
       }
@@ -2143,7 +2143,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yaratıcılık becerilerini gelistirme"
+            "value" : "Yaratıcılık becerilerini geliştirme"
           }
         }
       }
@@ -2211,7 +2211,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eğlence ve bos zaman aktiviteleri"
+            "value" : "Eğlence ve boş zaman aktiviteleri"
           }
         }
       }
@@ -2228,7 +2228,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ev yapımı eglence aktiviteleri"
+            "value" : "Ev yapımı eğlence aktiviteleri"
           }
         }
       }
@@ -2245,7 +2245,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Arkadaşlarla yapilaçak oyunlar"
+            "value" : "Arkadaşlarla yapılacak oyunlar"
           }
         }
       }
@@ -2262,7 +2262,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hafta sonu etkinlik onerileri"
+            "value" : "Hafta sonu etkinlik önerileri"
           }
         }
       }
@@ -2313,7 +2313,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sağlıkli yasam tavsiyeleri"
+            "value" : "Sağlıklı yaşam tavsiyeleri"
           }
         }
       }
@@ -2381,7 +2381,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Öğrenme ve gelişim konulari"
+            "value" : "Öğrenme ve gelişim konuları"
           }
         }
       }
@@ -2432,7 +2432,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yaraticiligi gelistirme yolları"
+            "value" : "Yaratıcılığı geliştirme yolları"
           }
         }
       }
@@ -2517,7 +2517,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Merak ettiginiz konular"
+            "value" : "Merak ettiğiniz konular"
           }
         }
       }
@@ -2551,7 +2551,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kisisel gelişim ve farkındalık"
+            "value" : "Kişisel gelişim ve farkındalık"
           }
         }
       }
@@ -2585,7 +2585,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Özgüvenimi artırmak icin 3 yol"
+            "value" : "Özgüvenimi artırmak için 3 yol"
           }
         }
       }
@@ -2721,7 +2721,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En iyi seçenekler icin oneriler"
+            "value" : "En iyi seçenekler için öneriler"
           }
         }
       }
@@ -2738,7 +2738,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En iyi 3 kitap onerisi"
+            "value" : "En iyi 3 kitap önerisi"
           }
         }
       }
@@ -2772,7 +2772,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En populer 3 muzik turu"
+            "value" : "En popüler 3 müzik türü"
           }
         }
       }
@@ -2857,7 +2857,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yurt dışı seyahat onerileri"
+            "value" : "Yurt dışı seyahat önerileri"
           }
         }
       }
@@ -2875,6 +2875,203 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Seyahat"
+          }
+        }
+      }
+    },
+    "ai.consent.allow" : {
+      "comment" : "Button that allows sending text to the AI company.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İzin ver"
+          }
+        }
+      }
+    },
+    "ai.consent.body" : {
+      "comment" : "%@ is the name of the AI company.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To suggest questions and answers, the text you write is sent to an AI company called %@."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soru ve cevap önerileri için yazdığın metin, %@ adlı AI şirketine gönderilir."
+          }
+        }
+      }
+    },
+    "ai.consent.footer" : {
+      "comment" : "Last line of the AI permission sheet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If you don’t allow it, you can still write and share your own question. You can turn this off any time in Profile."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İzin vermezsen soruyu kendin yazıp paylaşabilirsin. İzni istediğin zaman Profil’den kapatabilirsin."
+          }
+        }
+      }
+    },
+    "ai.consent.notNow" : {
+      "comment" : "Button that refuses sending text to the AI company.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not now"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şimdi değil"
+          }
+        }
+      }
+    },
+    "ai.consent.notSent.detail" : {
+      "comment" : "What does not go to the AI company.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your name, email, photos"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adın, e-postan, fotoğrafların"
+          }
+        }
+      }
+    },
+    "ai.consent.notSent.title" : {
+      "comment" : "Heading of the list of data that does not go to the AI company.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not sent"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gönderilmeyen"
+          }
+        }
+      }
+    },
+    "ai.consent.pictures" : {
+      "comment" : "Find Image must match question.image.find.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When you tap Find Image, that answer goes to Pexels, a photo site. This choice does not change that."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Görsel Bul” dediğinde o cevap, fotoğraf sitesi Pexels’e gider. Buradaki seçimin bunu değiştirmez."
+          }
+        }
+      }
+    },
+    "ai.consent.sent.detail" : {
+      "comment" : "What goes to the AI company.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app’s questions and your own; ideas you write; the category you pick"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulamanın ve senin soruların; yazdığın fikirler; seçtiğin kategori"
+          }
+        }
+      }
+    },
+    "ai.consent.sent.title" : {
+      "comment" : "Heading of the list of data that goes to the AI company.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sent"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gönderilen"
+          }
+        }
+      }
+    },
+    "ai.consent.title" : {
+      "comment" : "Title of the AI permission sheet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send what you write to an AI service?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yazdıkların AI servisine gitsin mi?"
+          }
+        }
+      }
+    },
+    "ai.error.consentRequired" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This needs your permission to send text to AI."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bunun için metnini AI'a göndermemize izin vermen gerekir."
           }
         }
       }
@@ -5968,7 +6165,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "İlk paylaşımı sen yap. Sorular burada en yeniden en eskiye akaçak."
+            "value" : "İlk paylaşımı sen yap. Sorular burada en yeniden en eskiye akacak."
           }
         }
       }
@@ -6053,7 +6250,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Misafir hesaplarda gunluk %lld AI taslak hakkın var. Yarin tekrar deneyebilirsin."
+            "value" : "Misafir hesaplarda günlük %lld AI taslak hakkın var. Yarın tekrar deneyebilirsin."
           }
         }
       }
@@ -6104,7 +6301,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sorun onaylanırsa Community'de görünür."
+            "value" : "Sorun onaylanırsa Topluluk'ta görünür."
           }
         }
       }
@@ -6138,7 +6335,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Misafir hesaplar AI taslağıni günde %lld kez kullanabilir."
+            "value" : "Misafir hesaplar AI taslağını günde %lld kez kullanabilir."
           }
         }
       }
@@ -7096,7 +7293,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lutfen e-posta adresini gir."
+            "value" : "Lütfen e-posta adresini gir."
           }
         }
       }
@@ -7147,7 +7344,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Şifre en az 6 karakter olmali."
+            "value" : "Şifre en az 6 karakter olmalı."
           }
         }
       }
@@ -7203,6 +7400,23 @@
         }
       }
     },
+    "auth.error.usernameNotAllowed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This name cannot be used. Pick another one."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu ad kullanılamaz. Başka bir ad seç."
+          }
+        }
+      }
+    },
     "auth.error.usernameServiceUnavailable" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7250,6 +7464,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kullanıcı bulunamadı."
+          }
+        }
+      }
+    },
+    "auth.error.wrongCredentials" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wrong username or password."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kullanıcı adı veya şifre yanlış."
           }
         }
       }
@@ -7368,7 +7599,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cevaplarini, favorilerini ve AI geçmişini korumak icin hesap oluştur."
+            "value" : "Cevaplarını, favorilerini ve AI geçmişini korumak için hesap oluştur."
           }
         }
       }
@@ -7453,7 +7684,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uygulamayi hesap oluşturmadan dene."
+            "value" : "Uygulamayı hesap oluşturmadan dene."
           }
         }
       }
@@ -7487,7 +7718,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kullanıcı adi veya e-posta alanı"
+            "value" : "Kullanıcı adı veya e-posta alanı"
           }
         }
       }
@@ -7504,7 +7735,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kullanıcı adi veya e-posta"
+            "value" : "Kullanıcı adı veya e-posta"
           }
         }
       }
@@ -7589,7 +7820,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kayit ol"
+            "value" : "Kayıt ol"
           }
         }
       }
@@ -7878,7 +8109,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kullanıcı adi alanı"
+            "value" : "Kullanıcı adı alanı"
           }
         }
       }
@@ -7929,7 +8160,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ rozet detayi"
+            "value" : "%@ rozet detayı"
           }
         }
       }
@@ -7997,7 +8228,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rozet Detayi"
+            "value" : "Rozet Detayı"
           }
         }
       }
@@ -8082,7 +8313,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kazanildi!"
+            "value" : "Kazanıldı!"
           }
         }
       }
@@ -8099,7 +8330,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kazanildi"
+            "value" : "Kazanıldı"
           }
         }
       }
@@ -8184,7 +8415,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Senin cevabın: görsel yanit"
+            "value" : "Senin cevabın: görsel yanıt"
           }
         }
       }
@@ -8456,7 +8687,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bu soruyu cevaplamak veya düzenlemek icin çift dokun."
+            "value" : "Bu soruyu cevaplamak veya düzenlemek için çift dokun."
           }
         }
       }
@@ -8495,6 +8726,167 @@
         }
       }
     },
+    "block.alert.confirm" : {
+      "comment" : "Alert button that blocks the person.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Block"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engelle"
+          }
+        }
+      }
+    },
+    "block.alert.dropAndConfirm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Block without saving"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaydetmeden engelle"
+          }
+        }
+      }
+    },
+    "block.alert.message" : {
+      "comment" : "Alert text before a block.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You will no longer see their questions, and they leave your favorites. They are not told."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sorularını artık görmezsin, favorilerinden de çıkarlar. Kendisine haber verilmez."
+          }
+        }
+      }
+    },
+    "block.alert.messageUnsaved" : {
+      "comment" : "Alert text before a block while the answer on screen is not saved.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your answer is not saved. To keep it, save it first. You will no longer see their questions, and they leave your favorites. They are not told."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cevabın kaydedilmedi. Kalsın istiyorsan önce kaydet. Sorularını artık görmezsin, favorilerinden de çıkarlar. Kendisine haber verilmez."
+          }
+        }
+      }
+    },
+    "block.alert.titleNamed" : {
+      "comment" : "Alert title. %@ is the handle, such as @berk.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Block %@?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ engellensin mi?"
+          }
+        }
+      }
+    },
+    "block.alert.titleUnnamed" : {
+      "comment" : "Alert title when the question shows no name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Block this person?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu kişi engellensin mi?"
+          }
+        }
+      }
+    },
+    "block.done" : {
+      "comment" : "Toast after a block.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You blocked this person"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu kişiyi engelledin"
+          }
+        }
+      }
+    },
+    "block.menu.named" : {
+      "comment" : "Menu item. %@ is the handle, such as @berk.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Block %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kişisini engelle"
+          }
+        }
+      }
+    },
+    "block.menu.unnamed" : {
+      "comment" : "Menu item when the question shows no name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Block this person"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu kişiyi engelle"
+          }
+        }
+      }
+    },
     "blocked" : {
 
     },
@@ -8503,6 +8895,186 @@
     },
     "Categories" : {
 
+    },
+    "blockedPeople.date" : {
+      "comment" : "%@ is a long date, such as 25 December 2026.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blocked on %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ tarihinde engelledin"
+          }
+        }
+      }
+    },
+    "blockedPeople.empty.body" : {
+      "comment" : "Empty list text.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To block someone, tap the three dots on their question."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Birini engellemek için sorusundaki üç noktaya dokun."
+          }
+        }
+      }
+    },
+    "blockedPeople.empty.title" : {
+      "comment" : "Empty list title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No one is blocked"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kimseyi engellemedin"
+          }
+        }
+      }
+    },
+    "blockedPeople.failed.title" : {
+      "comment" : "Error state title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The list could not be loaded"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liste yüklenemedi"
+          }
+        }
+      }
+    },
+    "blockedPeople.footer" : {
+      "comment" : "Under the list.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When you unblock someone, their questions show up again."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engeli kaldırınca o kişinin soruları yeniden görünür."
+          }
+        }
+      }
+    },
+    "blockedPeople.title" : {
+      "comment" : "Profile row and screen title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blocked people"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engellenen kişiler"
+          }
+        }
+      }
+    },
+    "blockedPeople.unblock" : {
+      "comment" : "Button on a row.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unblock"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engeli kaldır"
+          }
+        }
+      }
+    },
+    "blockedPeople.unblock.accessibility" : {
+      "comment" : "VoiceOver name of the button. %@ is the handle or the unnamed text.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unblock %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ için engeli kaldır"
+          }
+        }
+      }
+    },
+    "blockedPeople.unnamed" : {
+      "comment" : "Shown for a block that kept no name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Person without a name"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adı görünmeyen kişi"
+          }
+        }
+      }
+    },
+    "callable.error.accountDeletion" : {
+      "comment" : "A change was refused because the account's deletion was started and is not confirmed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account deletion was started, so this can’t be changed now. Delete the account again to finish, or try again in 2 hours."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hesap silme başlatıldığı için bu şu an değiştirilemiyor. Bitirmek için hesabı yeniden sil ya da 2 saat sonra tekrar dene."
+          }
+        }
+      }
     },
     "callable.error.appVerification" : {
       "extractionState" : "manual",
@@ -8776,6 +9348,42 @@
         }
       }
     },
+    "profile.ai.allow" : {
+      "comment" : "Profile switch for the AI permission.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send what I write to AI"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yazdıklarım AI’a gönderilsin"
+          }
+        }
+      }
+    },
+    "profile.ai.footer" : {
+      "comment" : "%@ is the name of the AI company.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For question and answer suggestions, your text goes to an AI company called %@. Turning this off stops sending right away."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soru ve cevap önerileri için metnin %@ adlı AI şirketine gider. Kapatınca gönderim hemen durur."
+          }
+        }
+      }
+    },
     "profile.analytics.footer" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8806,6 +9414,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Anonim kullanım verisi paylaş"
+          }
+        }
+      }
+    },
+    "profile.section.ai" : {
+      "comment" : "Profile section title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI"
           }
         }
       }
@@ -9163,6 +9789,401 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Çıkış yapıp verilerini kaybet?"
+          }
+        }
+      }
+    },
+    "profile.section.safety" : {
+      "comment" : "Profile section title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Safety"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Güvenlik"
+          }
+        }
+      }
+    },
+    "report.answer.footer" : {
+      "comment" : "Under the reasons, for an answer.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Our team reviews your report. The person who wrote the answer is not told who reported it."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bildirimini ekibimiz inceler. Kimin bildirdiği cevabı yazana söylenmez."
+          }
+        }
+      }
+    },
+    "report.answer.title" : {
+      "comment" : "Title of the report sheet and the menu item for an answer.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Report answer"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cevabı bildir"
+          }
+        }
+      }
+    },
+    "report.prompt" : {
+      "comment" : "Heading over the reasons.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Why are you reporting this?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neden bildiriyorsun?"
+          }
+        }
+      }
+    },
+    "report.question.footer" : {
+      "comment" : "Under the reasons, for a question.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Our team reviews your report. The person who wrote the question is not told who reported it."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bildirimini ekibimiz inceler. Kimin bildirdiği soruyu yazana söylenmez."
+          }
+        }
+      }
+    },
+    "report.question.title" : {
+      "comment" : "Title of the report sheet and the menu item for a question.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Report question"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soruyu bildir"
+          }
+        }
+      }
+    },
+    "report.reason.harassment" : {
+      "comment" : "Report reason.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Harassment or bullying"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taciz veya zorbalık"
+          }
+        }
+      }
+    },
+    "report.reason.hate" : {
+      "comment" : "Report reason.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hate speech"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nefret söylemi"
+          }
+        }
+      }
+    },
+    "report.reason.other" : {
+      "comment" : "Report reason.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Something else"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Başka bir neden"
+          }
+        }
+      }
+    },
+    "report.reason.selfHarm" : {
+      "comment" : "Report reason.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Self-harm"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kendine zarar verme"
+          }
+        }
+      }
+    },
+    "report.reason.sexual" : {
+      "comment" : "Report reason.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sexual content"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cinsel içerik"
+          }
+        }
+      }
+    },
+    "report.reason.spam" : {
+      "comment" : "Report reason.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spam"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spam"
+          }
+        }
+      }
+    },
+    "report.reason.violence" : {
+      "comment" : "Report reason.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Violence"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şiddet"
+          }
+        }
+      }
+    },
+    "report.send" : {
+      "comment" : "Button that sends the report.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gönder"
+          }
+        }
+      }
+    },
+    "report.sent" : {
+      "comment" : "Toast after a report was sent.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Report sent"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bildirimin gönderildi"
+          }
+        }
+      }
+    },
+    "safety.blockList.failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other people’s questions are hidden, because the list of people you blocked could not be loaded."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engellediğin kişilerin listesi yüklenemedi. Bu yüzden başkalarının soruları şimdilik gizli."
+          }
+        }
+      }
+    },
+    "safety.error.contentCannotOpen" : {
+      "comment" : "A read was refused: the content may or may not exist.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can’t open this content."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu içerik açılamıyor."
+          }
+        }
+      }
+    },
+    "safety.error.contentUnavailable" : {
+      "comment" : "Report or block failed: the content is gone.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This content is no longer here."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu içerik artık burada değil."
+          }
+        }
+      }
+    },
+    "safety.error.failed" : {
+      "comment" : "Report, block or unblock failed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That didn’t go through. Check your connection and try again."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İşlem tamamlanamadı. Bağlantını kontrol edip tekrar dene."
+          }
+        }
+      }
+    },
+    "safety.error.notAllowed" : {
+      "comment" : "Report or block failed: the server does not allow it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This can’t be done for this content."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu içerik için bu yapılamaz."
+          }
+        }
+      }
+    },
+    "safety.error.notSignedIn" : {
+      "comment" : "Report or block failed: no user.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in again, then try once more."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yeniden giriş yapıp tekrar dene."
+          }
+        }
+      }
+    },
+    "safety.menu.title" : {
+      "comment" : "VoiceOver name of the ... menu on a question.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More options"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diğer seçenekler"
           }
         }
       }
@@ -9590,7 +10611,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Merhaba, dunya!"
+            "value" : "Merhaba, dünya!"
           }
         }
       }
@@ -9895,7 +10916,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bir soruyu cevapladiginda burada görünür."
+            "value" : "Bir soruyu cevapladığında burada görünür."
           }
         }
       }
@@ -9963,7 +10984,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ kategorisinde henuz soru yok."
+            "value" : "%@ kategorisinde henüz soru yok."
           }
         }
       }
@@ -9997,7 +11018,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bu kategorideki sorulari yeniden yukler."
+            "value" : "Bu kategorideki soruları yeniden yükler."
           }
         }
       }
@@ -10014,7 +11035,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sorulari yenile"
+            "value" : "Soruları yenile"
           }
         }
       }
@@ -10133,7 +11154,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tümunu Gor"
+            "value" : "Tümünü Gör"
           }
         }
       }
@@ -10150,7 +11171,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En Iyiler"
+            "value" : "En İyiler"
           }
         }
       }
@@ -10454,7 +11475,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yasal kosullari kabul et"
+            "value" : "Yasal koşulları kabul et"
           }
         }
       }
@@ -10488,7 +11509,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gec"
+            "value" : "Geç"
           }
         }
       }
@@ -10499,13 +11520,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enable these to get your daily prompts on time and personalize your answers with photos. You can always change this later in Settings."
+            "value" : "Enable these to hear about new questions and add photos to your answers. You can always change this later in Settings."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Günlük sorularını zamanında almak ve cevaplarına fotoğraf eklemek için bunları aç. İstediğin zaman Ayarlar'dan değiştirebilirsin."
+            "value" : "Yeni sorulardan haberdar olmak ve cevaplarına fotoğraf eklemek için bunları aç. İstediğin zaman Ayarlar'dan değiştirebilirsin."
           }
         }
       }
@@ -10516,13 +11537,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Get reminders so you don't miss the questions of the day."
+            "value" : "Find out when new questions and categories arrive."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Günün sorularını kaçırmamak için hatırlatma al."
+            "value" : "Yeni sorular ve kategoriler çıkınca haber al."
           }
         }
       }
@@ -11344,7 +12365,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tümunu Göster"
+            "value" : "Tümünü Göster"
           }
         }
       }
@@ -11361,7 +12382,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Profil sayfasini kapatir."
+            "value" : "Profil sayfasını kapatır."
           }
         }
       }
@@ -11491,13 +12512,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your profile, answers, favorites, AI history, AI usage data, and uploaded images will be deleted. Questions you published stay visible."
+            "value" : "Your profile, answers, favorites, question lists, AI history, AI usage data, and uploaded images will be deleted. Questions you published are deleted too, with everyone's answers to them."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Profilin, cevapların, favorilerin, AI geçmişin, AI kullanım verilerin ve yüklediğin görseller silinir. Yayınladığın sorular görünür kalir."
+            "value" : "Profilin, cevapların, favorilerin, soru listelerin, AI geçmişin, AI kullanım verilerin ve yüklediğin görseller silinir. Yayınladığın sorular da herkesin verdiği cevaplarla birlikte silinir."
           }
         }
       }
@@ -11593,13 +12614,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Re-enter your password to permanently delete your profile, answers, favorites, AI history, AI usage data, and uploaded images."
+            "value" : "Re-enter your password to permanently delete your profile, answers, favorites, question lists, AI history, AI usage data, and uploaded images."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Şifreni yeniden girerek profilini, cevaplarını, favorilerini, AI geçmişini, AI kullanım verilerini ve yüklediğin görselleri kalıcı olarak sileceksin."
+            "value" : "Şifreni yeniden girerek profilini, cevaplarını, favorilerini, soru listelerini, AI geçmişini, AI kullanım verilerini ve yüklediğin görselleri kalıcı olarak sileceksin."
           }
         }
       }
@@ -11610,13 +12631,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Questions you published stay visible."
+            "value" : "Questions you published are deleted too, with everyone's answers to them."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yayınladığın sorular görünür kalir."
+            "value" : "Yayınladığın sorular da herkesin verdiği cevaplarla birlikte silinir."
           }
         }
       }
@@ -11633,7 +12654,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bu islem geri alinamaz."
+            "value" : "Bu işlem geri alınamaz."
           }
         }
       }
@@ -11667,7 +12688,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Profil Fotoğrafıni Değiştir"
+            "value" : "Profil Fotoğrafını Değiştir"
           }
         }
       }
@@ -11684,7 +12705,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Profil fotoğrafıni değiştir"
+            "value" : "Profil fotoğrafını değiştir"
           }
         }
       }
@@ -11701,7 +12722,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yeni bir profil fotoğrafı secmek icin dokun."
+            "value" : "Yeni bir profil fotoğrafı seçmek için dokun."
           }
         }
       }
@@ -11820,7 +12841,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Profil degisikliklerini kaydet"
+            "value" : "Profil değişikliklerini kaydet"
           }
         }
       }
@@ -11854,7 +12875,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kullanıcı adi alanı"
+            "value" : "Kullanıcı adı alanı"
           }
         }
       }
@@ -11888,7 +12909,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kullanici adi sorularina eszamanlanamadi cunku tek seferde guncellenecek cok fazla soru var."
+            "value" : "Kullanıcı adı sorularına eşzamanlanamadı çünkü tek seferde güncellenecek çok fazla soru var."
           }
         }
       }
@@ -12092,7 +13113,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rozetler, istatistikler, profil fotoğrafı ve daha genis AI kullanımi hesabınla açılır."
+            "value" : "Rozetler, istatistikler, profil fotoğrafı ve daha geniş AI kullanımı hesabınla açılır."
           }
         }
       }
@@ -12126,7 +13147,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Oturum açilmadi"
+            "value" : "Oturum açılmadı"
           }
         }
       }
@@ -12211,7 +13232,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hesap oluşturma ekranini açar."
+            "value" : "Hesap oluşturma ekranını açar."
           }
         }
       }
@@ -12279,7 +13300,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Icerik guncellemeleri"
+            "value" : "İçerik güncellemeleri"
           }
         }
       }
@@ -12296,7 +13317,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iOS bildirim ayarlarini ac"
+            "value" : "iOS bildirim ayarlarını aç"
           }
         }
       }
@@ -12313,7 +13334,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bildirim izni verildi. Bu anahtar, bu cihaz icin icerik duyurusu bildirimlerini kontrol eder."
+            "value" : "Bildirim izni verildi. Bu anahtar, bu cihaz için içerik duyurusu bildirimlerini kontrol eder."
           }
         }
       }
@@ -12330,7 +13351,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bildirim izni iOS Ayarlarinda kapali."
+            "value" : "Bildirim izni iOS Ayarlarında kapalı."
           }
         }
       }
@@ -12347,7 +13368,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yeni kategoriler veya secilmis sorular yayinlandiginda bildirim almak icin bunu etkinlestir."
+            "value" : "Yeni kategoriler veya seçilmiş sorular yayınlandığında bildirim almak için bunu etkinleştir."
           }
         }
       }
@@ -12381,7 +13402,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Profil fotoğrafıni görüntülemek icin dokun."
+            "value" : "Profil fotoğrafını görüntülemek için dokun."
           }
         }
       }
@@ -12551,7 +13572,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "İstatistikler ekranini kapatir."
+            "value" : "İstatistikler ekranını kapatır."
           }
         }
       }
@@ -12568,7 +13589,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Soru çözerek istatistiklerini oluşturmaya basla."
+            "value" : "Soru çözerek istatistiklerini oluşturmaya başla."
           }
         }
       }
@@ -12664,9 +13685,6 @@
     "Question list scope" : {
 
     },
-    "Question Lists" : {
-
-    },
     "Question status" : {
 
     },
@@ -12682,7 +13700,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yapay zekadan oneri al"
+            "value" : "Yapay zekâdan öneri al"
           }
         }
       }
@@ -12699,7 +13717,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bu cevabi yapay zeka ile doldur."
+            "value" : "Bu cevabı yapay zekâ ile doldur."
           }
         }
       }
@@ -12801,7 +13819,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Soru karti: %@"
+            "value" : "Soru kartı: %@"
           }
         }
       }
@@ -12912,15 +13930,39 @@
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld people answered"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld person answered"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld people answered"
+                }
+              }
+            }
           }
         },
         "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld kisi cevap verdi"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld kişi cevap verdi"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld kişi cevap verdi"
+                }
+              }
+            }
           }
         }
       }
@@ -12937,7 +13979,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "@%@ tarafindan eklendi"
+            "value" : "@%@ tarafından eklendi"
           }
         }
       }
@@ -12954,7 +13996,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ tarafindan eklendi"
+            "value" : "%@ tarafından eklendi"
           }
         }
       }
@@ -13039,7 +14081,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Genisletilmis soruyu kapatmak icin çift dokun."
+            "value" : "Genişletilmiş soruyu kapatmak için çift dokun."
           }
         }
       }
@@ -13090,7 +14132,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cevaplari kaydet"
+            "value" : "Cevapları kaydet"
           }
         }
       }
@@ -13124,7 +14166,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cevaplarini kaydedip bu karti kapatir."
+            "value" : "Cevaplarını kaydedip bu kartı kapatır."
           }
         }
       }
@@ -13282,6 +14324,41 @@
         }
       }
     },
+    "question.hidden.backToAnswer" : {
+      "comment" : "Button on the notice over the answer editor, after a failed save.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back to my answer"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cevabıma dön"
+          }
+        }
+      }
+    },
+    "question.hidden.unsavedAnswer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your unsaved answer is still here. Tap the check mark to save it, or close."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaydedilmemiş cevabın duruyor. Kaydetmek için onay işaretine dokun ya da kapat."
+          }
+        }
+      }
+    },
     "question.image.closeHint" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13294,7 +14371,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tam ekran görseli kapatir."
+            "value" : "Tam ekran görseli kapatır."
           }
         }
       }
@@ -13379,7 +14456,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kapatmak icin Kapat dugmesini kullan. Yakinlastirmak icin VoiceOver zum rotorunu kullan."
+            "value" : "Kapatmak için Kapat düğmesini kullan. Yakınlaştırmak için VoiceOver zum rotorunu kullan."
           }
         }
       }
@@ -13430,7 +14507,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Görseli buyut"
+            "value" : "Görseli büyüt"
           }
         }
       }
@@ -13481,7 +14558,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bu cevap icin galeriden görsel sec."
+            "value" : "Bu cevap için galeriden görsel seç."
           }
         }
       }
@@ -13730,13 +14807,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Add questions to build a list you can share later."
+            "value" : "Add questions to build your list."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Daha sonra paylaşabileceğin bir liste oluşturmak için sorular ekle."
+            "value" : "Listeni oluşturmak için sorular ekle."
           }
         }
       }
@@ -13815,13 +14892,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Create a new list for sharing with your beloved ones."
+            "value" : "Create a list to keep the questions you like together."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sevdiklerinle paylaşmak için yeni bir liste oluştur."
+            "value" : "Sevdiğin soruları bir arada tutmak için bir liste oluştur."
           }
         }
       }
@@ -13866,13 +14943,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Create an account to save question lists and share them later."
+            "value" : "Create an account to save question lists."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Soru listeleri kaydetmek ve daha sonra paylaşmak için hesap oluştur."
+            "value" : "Soru listeleri kaydetmek için hesap oluştur."
           }
         }
       }
@@ -14058,7 +15135,14 @@
 
     },
     "Release Unavailable" : {
-
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duyuru Açılamıyor"
+          }
+        }
+      }
     },
     "Remove from Home" : {
 
@@ -14101,6 +15185,42 @@
     },
     "Share Options" : {
 
+    },
+    "sharedList.answersIncluded" : {
+      "comment" : "Sent and Received list row: answers-included sharing mode, not a count of available answers.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sender’s answer sharing enabled"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gönderenin yanıt paylaşımı açık"
+          }
+        }
+      }
+    },
+    "sharedList.questionsOnly" : {
+      "comment" : "Sent and Received list row: only the questions were shared, without the sender’s answers.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questions only"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yalnızca sorular"
+          }
+        }
+      }
     },
     "share.answerLine" : {
       "extractionState" : "manual",
@@ -14221,7 +15341,14 @@
 
     },
     "What’s New" : {
-
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yenilikler"
+          }
+        }
+      }
     },
     "Your current answers for this shared list will be sent back to the list owner." : {
 

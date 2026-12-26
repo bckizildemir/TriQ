@@ -1,3 +1,4 @@
+import FirebaseFirestore
 import Foundation
 import Testing
 @testable import TTB
@@ -58,6 +59,54 @@ struct ContentReleaseClientFlowTests {
         #expect(viewModel.categories.isEmpty)
         #expect(viewModel.questions.isEmpty)
         #expect(viewModel.errorMessage == failingError.localizedDescription)
+    }
+
+    /// The rules answer "permission denied" both for a release that does not exist and for one that
+    /// cannot be read, so a denial must not claim that the content was removed.
+    @Test func aDeniedReadDoesNotClaimRemoval() async {
+        let viewModel = viewModel(failingWith: .permissionDenied)
+
+        await viewModel.load()
+
+        let expected = AppLocalization.prefersEnglish ? "Can’t open this content." : "Bu içerik açılamıyor."
+        #expect(viewModel.errorMessage == expected)
+    }
+
+    @Test func aNotFoundReleaseShowsItIsGone() async {
+        let viewModel = viewModel(failingWith: .notFound)
+
+        await viewModel.load()
+
+        #expect(viewModel.errorMessage == expectedGoneMessage)
+    }
+
+    private func viewModel(failingWith code: FirestoreErrorCode.Code) -> ContentReleaseDetailViewModel {
+        let error = NSError(
+            domain: FirestoreErrorDomain,
+            code: code.rawValue,
+            userInfo: [NSLocalizedDescriptionKey: "Missing or insufficient permissions."]
+        )
+        return ContentReleaseDetailViewModel(
+            releaseID: "no-such-release",
+            releaseService: MockContentReleaseReader(releaseError: error),
+            categoryService: MockCategoryReader()
+        )
+    }
+
+    @Test func aMissingReleaseShowsCalmWords() async {
+        let viewModel = ContentReleaseDetailViewModel(
+            releaseID: "no-such-release",
+            releaseService: MockContentReleaseReader(),
+            categoryService: MockCategoryReader()
+        )
+
+        await viewModel.load()
+
+        #expect(viewModel.errorMessage == expectedGoneMessage)
+    }
+
+    private var expectedGoneMessage: String {
+        AppLocalization.prefersEnglish ? "This content is no longer here." : "Bu içerik artık burada değil."
     }
 
     private func sampleRelease(categoryIDs: [String], questionIDs: [String]) -> ContentRelease {

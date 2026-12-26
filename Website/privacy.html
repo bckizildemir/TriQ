@@ -3,93 +3,12 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>TriQ - Gizlilik Politikasi</title>
-    <meta name="theme-color" content="#F7F1E8">
+    <title>TriQ - Gizlilik Politikası</title>
+    <meta name="theme-color" content="#F7F1E8" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#050506" media="(prefers-color-scheme: dark)">
     <link rel="icon" href="/assets/launch-logo.png">
-    <style>
-      :root {
-        --paper: #f7f1e8;
-        --ink: #202124;
-        --muted: #65625d;
-        --line: #ddd4c7;
-        --accent: #326a5f;
-      }
-
-      * {
-        box-sizing: border-box;
-      }
-
-      body {
-        margin: 0;
-        background: var(--paper);
-        color: var(--ink);
-        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-        font-size: 1rem;
-        letter-spacing: 0;
-      }
-
-      main,
-      header,
-      footer {
-        width: min(760px, calc(100% - 32px));
-        margin: 0 auto;
-      }
-
-      header,
-      footer {
-        padding: 24px 0;
-      }
-
-      a {
-        color: var(--accent);
-        font-weight: 750;
-      }
-
-      .brand {
-        display: inline-flex;
-        align-items: center;
-        gap: 10px;
-        min-height: 44px;
-        color: var(--ink);
-        text-decoration: none;
-      }
-
-      .brand img {
-        width: 36px;
-        height: 36px;
-        border-radius: 8px;
-      }
-
-      .notice {
-        padding: 16px;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        background: rgb(255 250 242 / 0.66);
-        color: var(--muted);
-      }
-
-      h1 {
-        margin: 34px 0 14px;
-        font-size: clamp(2.3rem, 12vw, 4.2rem);
-        line-height: 1;
-        letter-spacing: 0;
-      }
-
-      h2 {
-        margin: 32px 0 10px;
-        font-size: 1.25rem;
-      }
-
-      p,
-      li {
-        color: var(--muted);
-        line-height: 1.65;
-      }
-
-      footer {
-        color: var(--muted);
-      }
-    </style>
+    <link rel="stylesheet" href="/assets/legal.css">
+    <script src="/assets/legal.js" defer></script>
   </head>
   <body>
     <header>
@@ -97,53 +16,186 @@
         <img src="/assets/launch-logo.png" alt="">
         <strong>TriQ</strong>
       </a>
+      <nav class="languages" aria-label="Dil / Language">
+        <a href="#tr" lang="tr" hreflang="tr">Türkçe</a>
+        <a href="#en" lang="en" hreflang="en">English</a>
+      </nav>
     </header>
     <main>
-      <p class="notice" data-i18n="notice">Bu metin yayın öncesi hazırlanmış hafif bir taslaktır. Nihai gizlilik politikası App Store yayını öncesi güncellenecektir.</p>
-      <h1 data-i18n="title">Gizlilik Politikası</h1>
-      <p data-i18n="intro">TriQ, kişisel cevaplarını kısa ve düzenli tutmak için tasarlanır. Bu sayfa, beta döneminde temel gizlilik yaklaşımını açıklar.</p>
-
-      <h2 data-i18n="sectionDataTitle">Toplanan bilgiler</h2>
-      <p data-i18n="sectionDataBody">Uygulama; hesap bilgileri, verdiğin cevaplar, favoriler ve uygulama deneyimi için gerekli teknik verileri kullanabilir.</p>
-
-      <h2 data-i18n="sectionUseTitle">Kullanım amacı</h2>
-      <p data-i18n="sectionUseBody">Veriler; hesabını çalıştırmak, cevaplarını saklamak, favorilerini göstermek ve beta geri bildirimlerini değerlendirmek için kullanılır.</p>
-
-      <h2 data-i18n="sectionAnalyticsTitle">Anonim kullanım verisi</h2>
-      <p data-i18n="sectionAnalyticsBody">Sadece sen izin verirsen (ilk açılışta veya sonradan sorulur) uygulamanın nasıl kullanıldığını anlamak için anonim kullanım verisi toplarız: hangi ekranları açtığın, nelere dokunduğun, uygulama sürümü, cihaz türü, iOS sürümü ve karşılaşılan hatalar. Yazdığın cevaplar, liste adları, fotoğraflar, adın veya e-postan toplanmaz; veri hesabınla ilişkilendirilmez ve konumun saklanmaz. Veriler PostHog (Avrupa Birliği sunucuları) üzerinde işlenir. Bunu istediğin zaman Profil ekranından kapatabilirsin; kapattığında gönderim hemen durur.</p>
-
-      <h2 data-i18n="sectionContactTitle">İletişim</h2>
-      <p>
-        <span data-i18n="sectionContactBody">Gizlilik soruları için mail gönderebilirsin:</span>
-        <a href="mailto:bckizildemir@icloud.com?subject=TTB%20Privacy">bckizildemir@icloud.com</a>
-      </p>
+      <article id="tr" lang="tr" data-title="TriQ - Gizlilik Politikası">
+        <h1>TriQ Gizlilik Politikası</h1>
+        <p>Yürürlük tarihi: <mark class="todo">[YÜRÜRLÜK_TARİHİ]</mark></p>
+        <p>TriQ, her soruya üç cevap verdiğin bir uygulamadır. Bu sayfa hangi verileri aldığımızı, neden aldığımızı, kimlerle paylaştığımızı ve nasıl silebileceğini anlatır.</p>
+        <p>Veri sorumlusu: <mark class="todo">[ŞİRKET_VEYA_KİŞİ_ADI]</mark>. İletişim: <mark class="todo">[DESTEK_EPOSTA]</mark>.</p>
+        <h2>Kısaca</h2>
+        <ul>
+          <li>Aynı cevabı en az üç kişi yazdıysa, o cevap adsız olarak başkalarına görünebilir. Kişisel bilgi yazma.</li>
+          <li>Yazdıkların, yalnızca izin verirsen dışarıdaki bir yapay zekâ şirketine gider.</li>
+          <li>Reklam yok. Verini satmıyoruz. Seni başka uygulamalarda izlemiyoruz.</li>
+          <li>Kullanım ölçümü yalnızca izin verirsen çalışır.</li>
+          <li>Hesabını uygulamanın içinden silebilirsin.</li>
+        </ul>
+        <h2>Hangi verileri alıyoruz</h2>
+        <p><strong>Hesap.</strong> Misafir olarak başlarsan sana rastgele bir kullanıcı kimliği verilir. Hesap açarsan e-posta adresini, şifreni ve kullanıcı adını alırız. Şifreni Firebase Authentication işler; biz göremeyiz. Kullanım koşullarını ve bu metni hangi sürümde, ne zaman kabul ettiğini de saklarız.</p>
+        <p><strong>Cevaplar.</strong> Yazdığın cevapları, tarihini ve cevabına eklediğin fotoğrafları saklarız.</p>
+        <p><strong>Fotoğraflar.</strong> Yalnızca senin seçtiğin fotoğrafı yükleriz. Profil fotoğrafının bir kopyası telefonunda da durur.</p>
+        <p><strong>Favoriler, listeler ve istatistikler.</strong> Favori soruların, soru listelerin, cevap sayıların, serin ve rozetlerin hesabınla birlikte saklanır. Misafirsen favorilerin yalnızca telefonunda durur.</p>
+        <p><strong>Topluluk soruları.</strong> Trio bölümünde gönderdiğin soruyu, kullanıcı adını ve kullanıcı kimliğini saklarız. Soru, biz onayladıktan sonra yayımlanır.</p>
+        <p><strong>Şikâyetler ve engellemeler.</strong> Bir soruyu veya cevabı bildirirsen içeriğin metnini, seçtiğin nedeni, tarihi ve kullanıcı kimliğini saklarız. Birini engellersen o kişinin kimliğini, görünen adını ve engelleme tarihini saklarız.</p>
+        <p><strong>Bildirimler.</strong> Cihazın için bir bildirim adresi (token), dil, uygulama sürümü, bildirim izninin durumu ve rastgele bir kurulum kimliği saklarız. Bu kayıt, bildirim izni vermesen de oluşur. İzin vermeden sana bildirim göndermeyiz.</p>
+        <p><strong>Günlük kullanım sayıları.</strong> Yapay zekâ, görsel arama, paylaşım ve şikâyet için günlük sınırlar var. Bunun için kaç istek yaptığını sayarız.</p>
+        <p><strong>Teknik kayıtlar.</strong> Sunucularımız IP adresi ve hata bilgisi gibi teknik kayıtlar tutabilir. Bir yapay zekâ isteği yeterli sonuç vermezse yazdığın konu ve gelen yanıtın bir bölümü hata kaydına girebilir.</p>
+        <p><strong>Kullanım ölçümü (isteğe bağlı).</strong> İzin verirsen dokunmalar, ekran adları, uygulama sürümü, cihaz türü, iOS sürümü ve hatalar rastgele bir kimlikle PostHog'a gider. Yazdığın metinler, fotoğrafların, e-postan ve kullanıcı kimliğin bu ölçüme gönderilmez. İznini Profil ekranından istediğin zaman kapatabilirsin.</p>
+        <p>Konumunu, rehberini, mikrofonunu veya reklam kimliğini istemiyoruz.</p>
+        <h2>Başkaları neyi görebilir</h2>
+        <ul>
+          <li><strong>Cevap metinlerin:</strong> Bir soruya verdiğin cevaplar o sorunun ortak sayımına eklenir. Aynı cevabı en az üç kişi yazdıysa, diğer kullanıcılar onu "en çok verilen cevap" veya öneri olarak görebilir. Yanında adın yazmaz. Bu, misafirler için de geçerlidir.</li>
+          <li><strong>Topluluk soruların:</strong> Onaylanan sorun uygulamada ve web'deki soru sayfasında herkese açılır. Uygulamada yanında kullanıcı adın görünür.</li>
+          <li><strong>Kullanıcı adın:</strong> Topluluk sorunun yanında görünür. Liste paylaştığında, listeyi açan kişiler de görür.</li>
+          <li><strong>Profil fotoğrafın:</strong> Uygulama onu başkalarına göstermez.</li>
+          <li><strong>Favorilerin:</strong> Hesabın varken bir soruyu favorilediğinde kullanıcı kimliğin o sorunun kaydına eklenir. Uygulama bunu başkalarına göstermez, ancak kayıt oturum açmış kullanıcılarca teknik olarak okunabilir.</li>
+          <li><strong>Cevap fotoğrafların:</strong> Diğer kullanıcılara gösterilmez.</li>
+          <li><strong>Şikâyetlerin ve engellediklerin:</strong> Kimin bildirdiğini veya engellediğini karşı tarafa söylemeyiz. Şikâyetleri yalnızca ekibimiz okur.</li>
+        </ul>
+        <h2>Liste paylaşımı</h2>
+        <p>Liste paylaşımı 1.0 sürümünde kapalıdır. Daha önceki deneme sürümlerinde açılan paylaşımlar sunucuda durur. Bu bölüm onlar için geçerlidir.</p>
+        <p>Hesabın varsa bir soru listesini bağlantıyla paylaşabilirsin. Bağlantıyı bilen herkes web sayfasında liste adını, kullanıcı adını, soru sayısını ve en fazla üç soruyu görebilir. Bu sayfada cevap bulunmaz.</p>
+        <p>Metin cevaplarını da eklemeyi seçersen, listeyi kabul edenler onları görür. Alıcı isterse kendi metin cevaplarını sana gönderir. Alıcılar birbirinin cevaplarını görmez.</p>
+        <p>Bağlantıyı kapatabilir veya paylaşımı iptal edebilirsin. İptal edince erişim kapanır. Kayıt ise sunucuda kalır. Liste sahibi hesabını silince paylaşımın tamamı, alıcı hesabını silince alıcının kaydı silinir.</p>
+        <h2>Yapay zekâ</h2>
+        <p>Yapay zekâ önerileri için Groq kullanıyoruz. Önce sana sorarız. İzin vermezsen Groq'a hiçbir şey göndermeyiz. İznin yalnızca bu telefon ve bu hesap için geçerlidir. Profil ekranından istediğin zaman kapatabilirsin. İzin verirsen şu metinler gider:</p>
+        <ul>
+          <li><strong>Hızlı öneriler:</strong> Uygulamanın kendi sorularından birini veya kendi yazdığın bir soruyu açtığında yeterli hazır öneri yoksa soru metni, kategori ve dil gider. Cevaplar gitmez. İzin verdikten sonra bu istek kart açılınca kendiliğinden çalışır. Başka kullanıcıların yazdığı sorular yapay zekâya gitmez.</li>
+          <li><strong>Cevap önerisi:</strong> Sihirli değneğe dokunduğunda soru metni ve dil gider. Sihirli değnek yalnızca uygulamanın kendi sorularında ve senin yazdığın sorularda çıkar.</li>
+          <li><strong>Trio soru fikirleri:</strong> Fikir istediğinde yazdığın taslak, önceki öneriler ve kategori adları gider.</li>
+        </ul>
+        <p>İsteğe adını, e-postanı veya kullanıcı kimliğini eklemeyiz. Ancak metne kişisel bilgi yazarsan o da gider. Yapay zekâ yanlış veya uygunsuz sonuç verebilir.</p>
+        <p>"Görsel Bul" bu izne bağlı değildir. Ona dokunduğunda o cevabın metni fotoğraf sitesi Pexels'a gider.</p>
+        <p>Groq, istek ve yanıtları varsayılan olarak saklamadığını; sorun giderme ve kötüye kullanım incelemesi için en fazla 30 gün saklayabileceğini belirtir: <a href="https://console.groq.com/docs/your-data">https://console.groq.com/docs/your-data</a></p>
+        <h2>Kimlerle çalışıyoruz</h2>
+        <table>
+          <thead><tr><th scope="col">Hizmet</th><th scope="col">Ne için</th><th scope="col">Ne alır</th></tr></thead>
+          <tbody>
+            <tr><td data-label="Hizmet">Google Firebase</td><td data-label="Ne için">Giriş, veritabanı, dosyalar, sunucu, bildirimler, güvenlik</td><td data-label="Ne alır">Yukarıdaki hesap ve içerik verileri, IP adresi, cihaz doğrulaması</td></tr>
+            <tr><td data-label="Hizmet">Apple</td><td data-label="Ne için">Bildirimlerin iletilmesi, cihaz doğrulaması</td><td data-label="Ne alır">Bildirim adresi ve içeriği</td></tr>
+            <tr><td data-label="Hizmet">Groq</td><td data-label="Ne için">Yapay zekâ önerileri, yalnızca izninle</td><td data-label="Ne alır">"Yapay zekâ" bölümündeki metinler</td></tr>
+            <tr><td data-label="Hizmet">Pexels</td><td data-label="Ne için">"Görsel Bul"</td><td data-label="Ne alır">O cevabın metni ve dil. Önizlemeler doğrudan Pexels'tan yüklendiği için IP adresin</td></tr>
+            <tr><td data-label="Hizmet">PostHog</td><td data-label="Ne için">Kullanım ölçümü, yalnızca izninle</td><td data-label="Ne alır">Anonim kullanım ve hata bilgisi</td></tr>
+          </tbody>
+        </table>
+        <p>Bu şirketlerin bazıları verileri Türkiye ve Avrupa dışında, örneğin ABD'de işler. Hizmet sağlayıcılarımızın verilerini bu politikayla aynı düzeyde korumasını bekleriz. Yasa gerektirirse yetkili makamlara bilgi verebiliriz.</p>
+        <h2>Verileri neden kullanıyoruz</h2>
+        <ul>
+          <li>Hesabını ve uygulamayı çalıştırmak, içeriğini göstermek ve istediğin paylaşımı yapmak için.</li>
+          <li>Kötüye kullanımı önlemek, hataları bulmak ve topluluk sorularını incelemek için.</li>
+          <li>İzin verdiysen uygulamanın nasıl kullanıldığını anlamak için.</li>
+          <li>Yasal yükümlülüklerimizi yerine getirmek için.</li>
+        </ul>
+        <h2>Ne kadar saklıyoruz</h2>
+        <ul>
+          <li>Hesabını ve içeriğini, sen silene kadar saklarız. Kullanılmayan misafir hesapları kendiliğinden silinmez.</li>
+          <li>Hesabını sildiğinde o günün istek sayacı bir süre kalabilir. İçinde yalnızca kullanıcı kimliği ve sayılar vardır. Hesabın silindiğini gösteren kısa ömürlü bir kayıt da tutarız. İçinde yalnızca kullanıcı kimliği ve bitiş zamanı vardır; kendiliğinden silinir.</li>
+          <li>Google, giriş verilerini silme işleminden sonra 180 gün içinde sistemlerinden kaldırdığını belirtir: <a href="https://firebase.google.com/support/privacy">https://firebase.google.com/support/privacy</a></li>
+        </ul>
+        <h2>Verini silmek</h2>
+        <p><strong>Hesabın varsa:</strong> Profil → Profili Düzenle → Hesabı Sil. Şifreni sorarız.</p>
+        <p><strong>Misafirsen:</strong> Profil → Hesabı Sil. Bunu çıkış yapmadan önce yap. Misafir hesabından çıkarsan o hesaba bir daha giremezsin ve verini uygulamadan silemezsin.</p>
+        <p>Hesap silinince profilin, cevapların, fotoğrafların, favorilerin, listelerin, paylaşımların, bildirim kayıtların, şikâyetlerin, engelleme listen ve gönderdiğin topluluk soruları silinir. Senin içeriğin hakkındaki şikâyetler de silinir. Soruların silindiğinde başkalarının o sorulara verdiği cevaplar da silinir. Cevapların ortak istatistikten düşülür. Bu işlem geri alınamaz.</p>
+        <p>Uygulamayı telefondan kaldırmak hesabını silmez.</p>
+        <h2>Hakların</h2>
+        <p>Verine erişmeyi, düzeltilmesini, silinmesini veya bir kopyasını isteyebilirsin. İşlemeye itiraz edebilir ve iznini geri alabilirsin. Türkiye'de KVKK'nın 11. maddesindeki, Avrupa'da GDPR'daki hakların geçerlidir. Bize <mark class="todo">[DESTEK_EPOSTA]</mark> adresinden yaz. Kişisel Verileri Koruma Kurulu'na veya ülkendeki veri koruma kurumuna da başvurabilirsin.</p>
+        <h2>Çocuklar</h2>
+        <p>TriQ 13 yaşından, Avrupa Birliği'nde 16 yaşından küçükler için değildir. Bu yaşların altındaki bir çocuğun hesap açtığını düşünüyorsan bize yaz; hesabı sileriz.</p>
+        <h2>Değişiklikler</h2>
+        <p>Bu metni değiştirirsek tarihi güncelleriz. Önemli bir değişiklikte uygulamada yeniden onay isteriz.</p>
+      </article>
+      <article id="en" lang="en" data-title="TriQ - Privacy Policy">
+        <h1>TriQ Privacy Policy</h1>
+        <p>Effective date: <mark class="todo">[YÜRÜRLÜK_TARİHİ]</mark></p>
+        <p>TriQ is an app where you give three answers to each question. This page explains what data we collect, why, who receives it and how you can delete it.</p>
+        <p>Data controller: <mark class="todo">[ŞİRKET_VEYA_KİŞİ_ADI]</mark>. Contact: <mark class="todo">[DESTEK_EPOSTA]</mark>.</p>
+        <h2>In short</h2>
+        <ul>
+          <li>If at least three people wrote the same answer, others may see that answer, without names. Do not write personal details.</li>
+          <li>What you write goes to an outside AI company only if you allow it.</li>
+          <li>No ads. We do not sell your data. We do not track you across other apps.</li>
+          <li>Usage measurement runs only if you allow it.</li>
+          <li>You can delete your account inside the app.</li>
+        </ul>
+        <h2>What we collect</h2>
+        <p><strong>Account.</strong> If you start as a guest, you get a random user ID. If you create an account, we collect your email address, password and username. Firebase Authentication handles your password; we cannot see it. We also store which version of the terms and of this policy you accepted, and when.</p>
+        <p><strong>Answers.</strong> We store the answers you write, their date and the photos you add to them.</p>
+        <p><strong>Photos.</strong> We upload only the photo you choose. A copy of your profile photo also stays on your phone.</p>
+        <p><strong>Favorites, lists and statistics.</strong> Your favorite questions, question lists, answer counts, streak and badges are stored with your account. If you are a guest, your favorites stay only on your phone.</p>
+        <p><strong>Community questions.</strong> We store the question you submit in Trio, with your username and user ID. It is published after we approve it.</p>
+        <p><strong>Reports and blocks.</strong> If you report a question or an answer, we store its text, the reason you chose, the date and your user ID. If you block someone, we store that person's ID, the name shown and the date.</p>
+        <p><strong>Notifications.</strong> We store a notification address (token) for your device, its language, the app version, your notification permission status and a random installation ID. This record is created even if you do not allow notifications. We do not send you notifications without permission.</p>
+        <p><strong>Daily usage counts.</strong> AI, image search, sharing and reports have daily limits. We count your requests for this.</p>
+        <p><strong>Technical logs.</strong> Our servers may keep technical records such as IP address and error details. If an AI request does not return enough results, the topic you wrote and part of the reply may enter an error log.</p>
+        <p><strong>Usage measurement (optional).</strong> If you allow it, taps, screen names, app version, device type, iOS version and errors go to PostHog with a random ID. The text you write, your photos, your email and your user ID are not sent to it. You can turn it off at any time in Profile.</p>
+        <p>We do not ask for your location, contacts, microphone or advertising ID.</p>
+        <h2>What others can see</h2>
+        <ul>
+          <li><strong>Your answer text:</strong> The answers you give to a question are added to that question's shared count. If at least three people wrote the same answer, other users may see it as a "top answer" or a suggestion. Your name is not shown next to it. This also applies to guests.</li>
+          <li><strong>Your community questions:</strong> An approved question is public in the app and on its web page. In the app, your username is shown with it.</li>
+          <li><strong>Your username:</strong> It is shown with your community question. When you share a list, people who open it see it too.</li>
+          <li><strong>Your profile photo:</strong> The app does not show it to others.</li>
+          <li><strong>Your favorites:</strong> When you favorite a question with an account, your user ID is added to that question's record. The app does not show this to others, but signed-in users could technically read the record.</li>
+          <li><strong>Your answer photos:</strong> They are not shown to other users.</li>
+          <li><strong>Your reports and blocks:</strong> We do not tell the other person who reported or blocked them. Only our team reads reports.</li>
+        </ul>
+        <h2>Sharing a list</h2>
+        <p>List sharing is off in version 1.0. Shares made in earlier test versions stay on the server. This section is about them.</p>
+        <p>With an account, you can share a question list by link. Anyone with the link can see the list name, your username, the number of questions and up to three questions on a web page. That page has no answers.</p>
+        <p>If you choose to include your text answers, people who accept the list see them. A recipient can choose to send you their own text answers. Recipients do not see each other's answers.</p>
+        <p>You can disable the link or revoke the share. Revoking closes access. The record stays on the server. If the list owner deletes their account, the whole share is deleted. If a recipient deletes theirs, the recipient's record is deleted.</p>
+        <h2>AI</h2>
+        <p>We use Groq for AI suggestions. We ask you first. If you do not allow it, we send nothing to Groq. Your permission counts only for this phone and this account. You can turn it off at any time in Profile. If you allow it, this text is sent:</p>
+        <ul>
+          <li><strong>Quick suggestions:</strong> When you open one of the app's own questions or a question you wrote, and there are not enough ready suggestions, the question text, category and language are sent. Answers are not sent. After you allow it, this request runs by itself when the card opens. Questions written by other users are not sent to the AI.</li>
+          <li><strong>Answer suggestion:</strong> When you tap the magic wand, the question text and language are sent. The magic wand appears only on the app's own questions and on questions you wrote.</li>
+          <li><strong>Trio question ideas:</strong> When you ask for ideas, your draft, earlier suggestions and category names are sent.</li>
+        </ul>
+        <p>We do not add your name, email or user ID to the request. If you write personal details in the text, they are sent too. AI can give wrong or inappropriate results.</p>
+        <p>"Find Image" does not depend on this permission. When you tap it, the text of that answer goes to Pexels, a photo site.</p>
+        <p>Groq says it does not keep requests and replies by default, and may keep them for up to 30 days for troubleshooting and abuse checks: <a href="https://console.groq.com/docs/your-data">https://console.groq.com/docs/your-data</a></p>
+        <h2>Who we work with</h2>
+        <table>
+          <thead><tr><th scope="col">Service</th><th scope="col">What for</th><th scope="col">What it receives</th></tr></thead>
+          <tbody>
+            <tr><td data-label="Service">Google Firebase</td><td data-label="What for">Sign-in, database, files, server, notifications, security</td><td data-label="What it receives">The account and content data above, IP address, device check</td></tr>
+            <tr><td data-label="Service">Apple</td><td data-label="What for">Delivering notifications, device check</td><td data-label="What it receives">Notification address and content</td></tr>
+            <tr><td data-label="Service">Groq</td><td data-label="What for">AI suggestions, only with your permission</td><td data-label="What it receives">The text listed under "AI"</td></tr>
+            <tr><td data-label="Service">Pexels</td><td data-label="What for">"Find Image"</td><td data-label="What it receives">The text of that answer and the language. Your IP address, because previews load directly from Pexels</td></tr>
+            <tr><td data-label="Service">PostHog</td><td data-label="What for">Usage measurement, only with your permission</td><td data-label="What it receives">Anonymous usage and error data</td></tr>
+          </tbody>
+        </table>
+        <p>Some of these companies process data outside Türkiye and Europe, for example in the United States. We expect our service providers to protect your data to the same level as this policy. We may give information to authorities when the law requires it.</p>
+        <h2>Why we use data</h2>
+        <ul>
+          <li>To run your account and the app, show your content and do the sharing you ask for.</li>
+          <li>To prevent abuse, find errors and review community questions.</li>
+          <li>To understand how the app is used, if you allowed it.</li>
+          <li>To meet our legal duties.</li>
+        </ul>
+        <h2>How long we keep it</h2>
+        <ul>
+          <li>We keep your account and content until you delete them. Unused guest accounts are not deleted automatically.</li>
+          <li>After you delete your account, that day's request counter may stay for a while. It holds only the user ID and numbers. We also keep a short-lived record that the account was deleted. It holds only the user ID and an end time, and it is removed automatically.</li>
+          <li>Google says it removes sign-in data from its systems within 180 days after deletion: <a href="https://firebase.google.com/support/privacy">https://firebase.google.com/support/privacy</a></li>
+        </ul>
+        <h2>Deleting your data</h2>
+        <p><strong>With an account:</strong> Profile → Edit Profile → Delete Account. We ask for your password.</p>
+        <p><strong>As a guest:</strong> Profile → Delete Account. Do this before you sign out. If you sign out of a guest account, you cannot enter it again or delete its data from the app.</p>
+        <p>Deleting your account removes your profile, answers, photos, favorites, lists, shares, notification records, reports, block list and the community questions you submitted. Reports about your content are deleted too. When your questions are deleted, other people's answers to them are deleted too. Your answers are taken out of the shared statistics. This cannot be undone.</p>
+        <p>Removing the app from your phone does not delete your account.</p>
+        <h2>Your rights</h2>
+        <p>You can ask to see, correct, delete or get a copy of your data. You can object to its use and withdraw your permission. In Türkiye you have the rights in Article 11 of KVKK, and in Europe those in the GDPR. Write to <mark class="todo">[DESTEK_EPOSTA]</mark>. You can also complain to the Turkish Personal Data Protection Board or to the data protection authority in your country.</p>
+        <h2>Children</h2>
+        <p>TriQ is not for people under 13, or under 16 in the European Union. If you think a child under these ages has an account, write to us and we will delete it.</p>
+        <h2>Changes</h2>
+        <p>If we change this text, we update the date. For an important change, we ask for your agreement again in the app.</p>
+      </article>
     </main>
-    <footer>
-      <a href="/" data-i18n="home">Ana sayfa</a>
-    </footer>
-    <script>
-      const en = navigator.language && navigator.language.toLowerCase().startsWith("en");
-      const copy = {
-        notice: "This is a lightweight prelaunch draft. The final privacy policy will be updated before App Store release.",
-        title: "Privacy Policy",
-        intro: "TriQ is designed to keep your personal answers short and organized. This page explains the basic privacy approach during beta.",
-        sectionDataTitle: "Information collected",
-        sectionDataBody: "The app may use account information, your answers, favorites, and technical data required for the app experience.",
-        sectionUseTitle: "How it is used",
-        sectionUseBody: "Data is used to run your account, store your answers, show favorites, and evaluate beta feedback.",
-        sectionAnalyticsTitle: "Anonymous usage data",
-        sectionAnalyticsBody: "Only if you allow it (asked at first launch or later), we collect anonymous usage data to understand how the app is used: which screens you open, what you tap, app version, device type, iOS version and errors. We do not collect your answers, list names, photos, name or email; the data is not linked to your account and your location is not stored. The data is processed by PostHog on servers in the European Union. You can turn this off at any time in Profile; sending stops immediately.",
-        sectionContactTitle: "Contact",
-        sectionContactBody: "For privacy questions, email:",
-        home: "Home"
-      };
-      if (en) {
-        document.documentElement.lang = "en";
-        document.querySelectorAll("[data-i18n]").forEach((node) => {
-          const key = node.getAttribute("data-i18n");
-          if (copy[key]) node.textContent = copy[key];
-        });
-      }
-    </script>
   </body>
 </html>

@@ -1,5 +1,6 @@
 const crypto = require("node:crypto");
 const { isDocId } = require("./firestoreIds");
+const { accountDeletionRefusal, isAccountDeleted } = require("./deletedAccounts");
 
 let HttpsError;
 try {
@@ -80,6 +81,7 @@ async function saveSuggestedAnswerImage({
   fetchImpl = fetch,
 }) {
   requireAuthenticated(user);
+  await refuseDeletedAccount(db, user.uid);
 
   const slotIndex = normalizedSlotIndex(data?.slotIndex);
   const questionId = normalizedQuestionId(data?.questionId);
@@ -150,6 +152,15 @@ async function saveSuggestedAnswerImage({
     },
   });
 
+  // The download can outlive the marker check above. If deletion started meanwhile, or nobody can
+  // tell, drop the file: the caller gets an error and can choose the image again.
+  try {
+    await refuseDeletedAccount(db, user.uid);
+  } catch (error) {
+    await file.delete({ ignoreNotFound: true });
+    throw error;
+  }
+
   return {
     downloadURL: firebaseDownloadURL(bucket.name, storagePath, token),
     attribution: {
@@ -165,6 +176,12 @@ async function saveSuggestedAnswerImage({
 function requireAuthenticated(user) {
   if (!user?.uid) {
     throw new HttpsError("unauthenticated", "Authentication is required.");
+  }
+}
+
+async function refuseDeletedAccount(db, uid) {
+  if (await isAccountDeleted({ db, uid })) {
+    throw accountDeletionRefusal();
   }
 }
 

@@ -463,19 +463,8 @@ struct SettingsSectionView: View {
         Divider()
           .padding(.leading, 76)
 
-        Link(destination: URL(string: "mailto:support@example.com")!) {
-          SettingsRowView(
-            icon: "envelope",
-            iconColor: .orange,
-            title: String(localized: "profile.settings.feedback")
-          )
-          .padding(.horizontal, 20)
-        }
-        .buttonStyle(ScaleButtonStyle())
-        .disabled(actionsDisabled)
-
-        Divider()
-          .padding(.leading, 76)
+        SupportLinkRow()
+          .disabled(actionsDisabled)
 
         Button(action: signOut) {
           SettingsRowView(
@@ -581,6 +570,8 @@ struct ProfileView: View {
   /// The app-wide model that Home also reads, so an edit here reaches the Home avatar (#70).
   @ObservedObject private var model: ProfileModel
   @EnvironmentObject private var badgeModel: BadgeModel
+  @Environment(AIConsentModel.self) private var aiConsent: AIConsentModel?
+  @Environment(ContentSafetyStore.self) private var contentSafety: ContentSafetyStore?
   @State private var activeSheet: ProfileSheet?
   @State private var shouldShowDeletePasswordAfterEditDismiss = false
   @State private var isShowingErrorAlert = false
@@ -616,6 +607,14 @@ struct ProfileView: View {
 
   private var navigationConfiguredProfileView: some View {
     applyingAdminNavigation(to: profileScrollView)
+      .navigationDestination(for: SafetyRoute.self) { route in
+        switch route {
+        case .blockedPeople:
+          if let contentSafety {
+            BlockedPeopleView(contentSafety: contentSafety)
+          }
+        }
+      }
   }
 
   private var profileScrollView: some View {
@@ -666,6 +665,10 @@ struct ProfileView: View {
     ContentSectionView()
     NotificationSettingsSectionView()
     AnalyticsSettingsSectionView()
+    if let aiConsent {
+      AIConsentSettingsSectionView(consent: aiConsent)
+    }
+    SafetySettingsSectionView()
 
     if model.isAdmin {
       AdminToolsView()
@@ -862,6 +865,19 @@ struct ProfileView: View {
       .onChange(of: authModel.isAnonymous) { _, isAnonymous in
         handleAnonymousStateChange(isAnonymous)
       }
+      // The form's flag falls only once it is off screen, so the two dismissals never overlap.
+      .onChange(of: guestFavoriteModel.shouldShowGuestUpgrade || authModel.isLoading) { wasBusy, isBusy in
+        if ProfileUpgradeClose.shouldClose(
+          wasBusy: wasBusy,
+          isBusy: isBusy,
+          isAnonymous: authModel.isAnonymous || authModel.isUpgradeUnfinished,
+          hasError: authModel.errorState.isShowing || model.showingAlert
+        ) {
+          dismiss()
+        } else {
+          syncErrorAlert()
+        }
+      }
       .onChange(of: badgeModel.newlyUnlockedBadge) { _, newBadge in
         if let newBadge {
           activeSheet = .badgeUnlock(newBadge)
@@ -967,7 +983,10 @@ struct ProfileView: View {
   }
 
   private var shouldShowErrorAlert: Bool {
-    model.showingAlert || (activeSheet?.isDeletePassword != true && authModel.errorState.isShowing)
+    ProfileErrorAlert.shouldShow(
+      upgradeFormIsUp: guestFavoriteModel.shouldShowGuestUpgrade,
+      hasError: model.showingAlert || (activeSheet?.isDeletePassword != true && authModel.errorState.isShowing)
+    )
   }
 
   private func handleDeleteAccountRequest() {
@@ -1151,6 +1170,9 @@ struct GuestSettingsSectionView: View {
       ProfileSectionHeader(title: String(localized: "common.account"))
 
       VStack(spacing: 0) {
+        SupportLinkRow()
+          .disabled(actionsDisabled)
+
         Button {
           showingSignOutConfirmation = true
         } label: {

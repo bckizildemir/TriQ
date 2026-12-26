@@ -177,16 +177,18 @@ actor QuestionService {
         for questionId: String
     ) async throws {
         let urlsForFunctions: [String] = imageURLs.map { $0 ?? "" }
-        let attributionsForFunctions: [[String: Any]] = imageAttributions.map { attribution in
+        let attributionsForFunctions: [[String: String]] = imageAttributions.map { attribution in
             attribution?.firestoreValue ?? [:]
         }
 
-        _ = try await Functions.europeWest1.httpsCallable("saveQuestionAnswers").call([
-            "questionId": questionId,
-            "answers": answers,
-            "imageURLs": urlsForFunctions,
-            "imageAttributions": attributionsForFunctions,
-        ])
+        _ = try await CallableRefusal.namingAccountDeletion {
+            try await Functions.europeWest1.httpsCallable("saveQuestionAnswers").call([
+                "questionId": questionId,
+                "answers": answers,
+                "imageURLs": urlsForFunctions,
+                "imageAttributions": attributionsForFunctions,
+            ])
+        }
     }
 
     // MARK: - Ranked Most-Answered Queries

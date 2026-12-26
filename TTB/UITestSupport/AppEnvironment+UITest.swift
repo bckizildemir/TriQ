@@ -26,6 +26,12 @@ extension AppEnvironment {
         UITestGuestFavoriteSeed.apply(to: storage)
         let guestFavorites = GuestFavoriteModel(storage: storage)
 
+        // A harness has no live AI, so its AI buttons work without the permission sheet.
+        let consentStore = AIConsentStore(suiteName: "ai.consent.harness")
+        if let userID = authModel.currentUserId {
+            consentStore.save(.granted, for: userID)
+        }
+
         return AppEnvironment(
             authModel: authModel,
             questionModel: questionModel,
@@ -42,7 +48,9 @@ extension AppEnvironment {
                 ),
             categoryModel: categoryModel ?? CategoryModel(localCategories: Category.defaultCategories),
             notificationService: .shared,
-            deepLinkRouter: AppDeepLinkRouter(),
+            deepLinkRouter: AppDeepLinkRouter(opensListLinks: true),
+            aiConsent: AIConsentModel(store: consentStore),
+            contentSafety: ContentSafetyStore(service: UITestContentSafetyService()),
             // Guest ids resolve through the harness's own question model rather than a corpus
             // passed in beside it. The old `FavoriteStore.uiTest(corpus:)` took a second list that
             // could disagree with the one on screen; this cannot.
@@ -53,6 +61,8 @@ extension AppEnvironment {
             ),
             badgeModel: BadgeModel(store: NoOpBadgeStore()),
             sheetDismissDelay: sheetDismissDelay,
+            // Off in the app; the harnesses keep the hidden sharing screens under test.
+            isListSharingEnabled: true,
             initialDeepLinkURL: initialDeepLinkURL
         )
     }

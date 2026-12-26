@@ -130,10 +130,11 @@ If your production project already has user answers under question documents, pr
     "tr": "Bugün seni en çok mutlu eden şey neydi?",
     "en": "What made you happiest today?"
   },
-  "answers": [],
-  "favoriteUserIds": []
+  "answers": []
 }
 ```
+
+The scripts never write `favoriteUserIds`: it holds the users' own favorites.
 
 ## Valid Categories
 `Daily`, `Personal`, `SelfDiscovery`, `Relationships`, `SocialLife`, `Career`, `Health`, `Goals`, `Creativity`, `Food`, `MoviesTV`, `Books`, `Music`, `Games`, `Travel`, `Style`, `DigitalLife`, `Hobbies`, `Childhood`, `Home`, `Humor`, `Boundaries`, `Recommendations`, `Photography`

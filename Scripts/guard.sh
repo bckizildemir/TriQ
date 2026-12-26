@@ -20,6 +20,8 @@
 #      calls FirebaseApp.configure() outside TTB/App/FirebaseEnvironment.swift; .firebaserc has no "default"
 #      alias, so every deploy names --project; no web host is written in TTB/ outside TTB/App/AppWebHost.swift.
 #      The staging plist must be the registered one, and its app id and key must match TTB/Secrets.xcconfig.template.
+#   5. Devices: TriQ is an iPhone app (owner decision, 2026-12-25). Every TARGETED_DEVICE_FAMILY in the project is 1.
+#      Apple does not let an app drop a device it once shipped for, so iPad must not come back by accident.
 set -u
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -129,6 +131,18 @@ if [ -n "$bad" ]; then
   status=1
 else
   echo "guard ok 4: Debug and tests stay off production (staging project: $staging_id)"
+fi
+
+# 5. iPhone only.
+project=TTB.xcodeproj/project.pbxproj
+families=$(grep -nE 'TARGETED_DEVICE_FAMILY[[:space:]]*=' "$project" || true)
+other=$(echo "$families" | grep -vE '=[[:space:]]*"?1"?;' || true)
+if [ -z "$families" ] || [ -n "$other" ]; then
+  echo "guard FAIL 5 (devices): $project must set TARGETED_DEVICE_FAMILY = 1 (iPhone) everywhere:"
+  echo "${other:-no TARGETED_DEVICE_FAMILY found}" | sed 's/^/  /'
+  status=1
+else
+  echo "guard ok 5: iPhone only ($(echo "$families" | wc -l | tr -d ' ') build settings)"
 fi
 
 [ "$status" -eq 0 ] && echo "guard: all checks pass" || echo "guard: FAILED"

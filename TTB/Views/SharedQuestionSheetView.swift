@@ -11,6 +11,8 @@ struct SharedQuestionSheetView: View {
 
     var body: some View {
         Group {
+            // The editor hides a blocked person's question itself: taking the editor away here would
+            // take an unsaved answer with it.
             if let question {
                 QuestionDetailModalShell(
                     expandedState: ExpandedQuestionState(

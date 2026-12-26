@@ -1,18 +1,112 @@
 TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
 Warning: Please run the Java VM which executes TLC with a throughput optimized garbage collector by passing the "-XX:+UseParallelGC" property.
 (Use the -nowarning option to disable this warning.)
-Running breadth-first search Model-Checking with fp 0 and seed 7004216346790071808 with 1 worker on 8 cores with 4096MB heap and 64MB offheap memory [pid: 48440] (Mac OS X 27.0.1 aarch64, Eclipse Adoptium 25.0.5 x86_64, MSBDiskFPSet, DiskStateQueue).
-Parsing file /private/var/folders/v1/ljx1z66s1z933xbnjcpbh91c0000gn/T/formal-guest-upgrade-identity-work.fMIEB0/GuestUpgradeIdentity.tla
+Running breadth-first search Model-Checking with fp 0 and seed 7070840711780124951 with 1 worker on 8 cores with 4096MB heap and 64MB offheap memory [pid: 39335] (Mac OS X 27.3.1 aarch64, Oracle Corporation 23.0.1 x86_64, MSBDiskFPSet, DiskStateQueue).
+Parsing file /private/var/folders/k5/bbngrnp93m9fdj7sync14w3r0000gn/T/formal-guest-upgrade-identity-work.DQIRCS/GuestUpgradeIdentity.tla
 Semantic processing of module GuestUpgradeIdentity
-Starting... (2026-11-12 21:07:55)
+Starting... (2026-12-26 09:07:16)
 Computing initial states...
-Finished computing initial states: 1 distinct state generated at 2026-11-12 21:07:55.
-Model checking completed. No error has been found.
-  Estimates of the probability that TLC did not check all reachable states
-  because two distinct states had the same fingerprint:
-  calculated (optimistic):  val = 4.5E-16
-183 states generated, 85 distinct states found, 0 states left on queue.
-The depth of the complete state graph search is 13.
-The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 5 and the 95th percentile is 3).
-Finished in 00s at (2026-11-12 21:07:55)
+Finished computing initial states: 1 distinct state generated at 2026-12-26 09:07:16.
+Error: Invariant LostNameIsRemembered is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ done = FALSE
+/\ device = "g"
+/\ owner = "nobody"
+/\ oHeld = FALSE
+/\ su = "idle"
+/\ gAcct = "anonymous"
+/\ unfinished = FALSE
+/\ late = "none"
+/\ up = "idle"
+/\ gName = "placeholder"
+/\ prev = "placeholder"
+/\ sAcct = "none"
+/\ form = FALSE
+/\ sName = "absent"
+
+State 2: <OpenForm line 183, col 3 to line 185, col 105 of module GuestUpgradeIdentity>
+/\ done = FALSE
+/\ device = "g"
+/\ owner = "nobody"
+/\ oHeld = FALSE
+/\ su = "idle"
+/\ gAcct = "anonymous"
+/\ unfinished = FALSE
+/\ late = "none"
+/\ up = "idle"
+/\ gName = "placeholder"
+/\ prev = "placeholder"
+/\ sAcct = "none"
+/\ form = TRUE
+/\ sName = "absent"
+
+State 3: <GuestTapsCreateAccount line 77, col 3 to line 82, col 89 of module GuestUpgradeIdentity>
+/\ done = FALSE
+/\ device = "g"
+/\ owner = "nobody"
+/\ oHeld = FALSE
+/\ su = "idle"
+/\ gAcct = "anonymous"
+/\ unfinished = TRUE
+/\ late = "none"
+/\ up = "claim1"
+/\ gName = "placeholder"
+/\ prev = "placeholder"
+/\ sAcct = "none"
+/\ form = TRUE
+/\ sName = "absent"
+
+State 4: <Claim1Commits line 100, col 3 to line 104, col 87 of module GuestUpgradeIdentity>
+/\ done = FALSE
+/\ device = "g"
+/\ owner = "g"
+/\ oHeld = FALSE
+/\ su = "idle"
+/\ gAcct = "anonymous"
+/\ unfinished = TRUE
+/\ late = "none"
+/\ up = "link"
+/\ gName = "N"
+/\ prev = "placeholder"
+/\ sAcct = "none"
+/\ form = TRUE
+/\ sName = "absent"
+
+State 5: <LinkCommitsAnswerLost line 202, col 3 to line 204, col 100 of module GuestUpgradeIdentity>
+/\ done = FALSE
+/\ device = "g"
+/\ owner = "g"
+/\ oHeld = FALSE
+/\ su = "idle"
+/\ gAcct = "permanent"
+/\ unfinished = TRUE
+/\ late = "none"
+/\ up = "release"
+/\ gName = "N"
+/\ prev = "placeholder"
+/\ sAcct = "none"
+/\ form = TRUE
+/\ sName = "absent"
+
+State 6: <ReleaseLands line 164, col 3 to line 169, col 81 of module GuestUpgradeIdentity>
+/\ done = FALSE
+/\ device = "g"
+/\ owner = "nobody"
+/\ oHeld = FALSE
+/\ su = "idle"
+/\ gAcct = "permanent"
+/\ unfinished = FALSE
+/\ late = "none"
+/\ up = "idle"
+/\ gName = "placeholder"
+/\ prev = "placeholder"
+/\ sAcct = "none"
+/\ form = TRUE
+/\ sName = "absent"
+
+95 states generated, 48 distinct states found, 17 states left on queue.
+The depth of the complete state graph search is 6.
+The average outdegree of the complete state graph is 2 (minimum is 0, the maximum 6 and the 95th percentile is 5).
+Finished in 00s at (2026-12-26 09:07:16)
 

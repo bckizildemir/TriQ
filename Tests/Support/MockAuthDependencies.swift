@@ -107,6 +107,7 @@ final class MockUsernameService: UsernameServiceProtocol {
     var failingClaimCalls: Set<Int> = []
     var claimError: Error = UsernameServiceError.usernameAlreadyExists
     var resolveEmailResult = "resolved@example.com"
+    var resolveEmailError: Error?
 
     func claimUsername(
         _ username: String,
@@ -122,6 +123,7 @@ final class MockUsernameService: UsernameServiceProtocol {
 
     func resolveEmail(for username: String) async throws -> String {
         resolveEmailCalls.append(username)
+        if let resolveEmailError { throw resolveEmailError }
         return resolveEmailResult
     }
 
@@ -193,6 +195,7 @@ final class MockUserDocumentManager: AuthUserDocumentManaging {
 actor MockAccountDeletionPerforming: AccountDeletionPerforming {
     private(set) var deleteCalls = 0
     var shouldFail = false
+    var deleteError: NSError?
     var blocksUntilResume = false
     private var resumeGate: CheckedContinuation<Void, Never>?
     private var deletionStarted = false
@@ -204,12 +207,19 @@ actor MockAccountDeletionPerforming: AccountDeletionPerforming {
         deletionStarted = true
         deletionStartedContinuation?.resume()
         deletionStartedContinuation = nil
+        if let deleteError {
+            throw deleteError
+        }
         if shouldFail {
             throw AccountDeletionError.missingPassword
         }
         if blocksUntilResume, deleteCalls == 1 {
             await withCheckedContinuation { resumeGate = $0 }
         }
+    }
+
+    func setDeleteError(_ error: NSError) {
+        deleteError = error
     }
 
     func resumePendingDeletion() {

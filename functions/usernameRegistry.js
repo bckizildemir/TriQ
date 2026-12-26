@@ -9,6 +9,8 @@ try {
     }
   };
 }
+const { assertLiveAccountInTransaction } = require("./deletedAccounts");
+const { isBlockedUsername } = require("./wordFilter");
 
 // The first username AuthModelDependencies.defaultUserData writes, one pair per app language
 // (auth.placeholder.guestUser / auth.placeholder.user). firestore.rules isPlaceholderUsername holds
@@ -85,6 +87,23 @@ function validateClaimableUsername(displayUsername) {
       "Usernames may use Latin letters, digits, single spaces, '.', '_' and '-'."
     );
   }
+  if (isBlockedUsername(displayUsername)) {
+    throw new HttpsError("invalid-argument", "This username is not allowed.", {
+      reason: "username-not-allowed",
+    });
+  }
+}
+
+// Runs inside the transaction that writes, so an e-mail change cannot land between check and write.
+function assertTokenEmailIsCurrent({ emailIsFromToken, email, userData }) {
+  const stored = normalizeEmail(userData.email);
+  if (emailIsFromToken && stored && stored !== normalizeEmail(email)) {
+    throw new HttpsError("unavailable", "Could not verify this account. Try again.");
+  }
+}
+
+function normalizeEmail(email) {
+  return typeof email === "string" ? email.trim().toLowerCase() : "";
 }
 
 async function claimUsername({
@@ -93,6 +112,7 @@ async function claimUsername({
   username,
   email,
   isAnonymous,
+  emailIsFromToken = false,
   createServerTimestamp,
   isReclaimableHolder,
 }) {
@@ -127,6 +147,7 @@ async function claimUsername({
   }
 
   await db.runTransaction(async (transaction) => {
+    await assertLiveAccountInTransaction(transaction, db, user.uid);
     const [usernameSnapshot, userSnapshot] = await Promise.all([
       transaction.get(usernameRef),
       transaction.get(userRef),
@@ -155,6 +176,7 @@ async function claimUsername({
     }
 
     const userData = userSnapshot.data() || {};
+    assertTokenEmailIsCurrent({ emailIsFromToken, email, userData });
     const previousNormalizedUsername =
       normalizeUsername(userData.usernameNormalized) || normalizeUsername(userData.username);
 
@@ -219,10 +241,8 @@ async function claimUsername({
   };
 }
 
-// `getAuthEmail(uid)` returns the email Firebase Auth has for the account. Username sign-in signs in to
-// Auth with it, so it must be the current one: after "change email" (#262) the stored copy is the old
-// email until the next profile sync. Without the callback, or when it fails or has no email, the stored
-// email is used, so a lookup outage never blocks a sign-in that worked before; `logger.warn` records it.
+// `getAuthEmail(uid)` returns the email Firebase Auth has for the account. The stored copy is never
+// returned: after "change email" (#262) it is the old address, which can belong to someone else.
 async function resolveUsername({ db, username, getAuthEmail, logger }) {
   const normalizedUsername = normalizeUsername(username);
   validateNormalizedUsername(normalizedUsername);
@@ -232,32 +252,31 @@ async function resolveUsername({ db, username, getAuthEmail, logger }) {
     throw new HttpsError("not-found", "No user was found for this username.");
   }
 
-  const data = snapshot.data() || {};
-
-  if (typeof getAuthEmail === "function" && typeof data.uid === "string" && data.uid.length > 0) {
-    try {
-      const authEmail = await getAuthEmail(data.uid);
-      if (typeof authEmail === "string" && authEmail.trim().length > 0) {
-        return { email: authEmail.trim() };
-      }
-    } catch (error) {
-      // Fall back to the stored email below, but leave a trace: an Auth outage would otherwise
-      // hand out the stale registry email with no sign in the logs.
-      logger?.warn?.("resolveUsername: Auth email lookup failed, using the stored email", {
-        uid: data.uid,
-        code: error?.code,
-        message: error?.message,
-      });
-    }
-  }
-
-  if (typeof data.email !== "string" || data.email.trim().length === 0) {
+  const { uid } = snapshot.data() || {};
+  if (typeof uid !== "string" || uid.length === 0) {
     throw new HttpsError("not-found", "No email was found for this username.");
   }
 
-  return {
-    email: data.email.trim(),
-  };
+  let authEmail;
+  try {
+    authEmail = await getAuthEmail(uid);
+  } catch (error) {
+    if (error?.code === "auth/user-not-found") {
+      throw new HttpsError("not-found", "No user was found for this username.");
+    }
+    logger?.warn?.("resolveUsername: Auth email lookup failed", {
+      uid,
+      code: error?.code,
+      message: error?.message,
+    });
+    throw new HttpsError("unavailable", "The email could not be checked. Try again.");
+  }
+
+  if (typeof authEmail !== "string" || authEmail.trim().length === 0) {
+    throw new HttpsError("not-found", "No email was found for this username.");
+  }
+
+  return { email: authEmail.trim() };
 }
 
 async function releaseUsername({
@@ -267,6 +286,7 @@ async function releaseUsername({
   restoreUsername,
   restoreEmail,
   restoreIsAnonymous,
+  emailIsFromToken = false,
   createServerTimestamp,
 }) {
   if (!user?.uid) {
@@ -290,13 +310,17 @@ async function releaseUsername({
     && !normalizedRestoreUsername.includes("/")
     && normalizedRestoreUsername.length <= 64
     && isClaimableUsername(cleanedRestoreUsername)
+    && !isBlockedUsername(cleanedRestoreUsername)
     ? db.collection("usernames").doc(normalizedRestoreUsername)
     : null;
 
   await db.runTransaction(async (transaction) => {
+    await assertLiveAccountInTransaction(transaction, db, user.uid);
     const usernameSnapshot = await transaction.get(usernameRef);
     const restoreSnapshot = restoreRef ? await transaction.get(restoreRef) : null;
     const userSnapshot = await transaction.get(userRef);
+    const userData = userSnapshot.data() || {};
+    assertTokenEmailIsCurrent({ emailIsFromToken, email: restoreEmail, userData });
     const usernameData = usernameSnapshot.data() || {};
     if (usernameSnapshot.exists && usernameData.uid === user.uid) {
       transaction.delete(usernameRef);
@@ -326,7 +350,6 @@ async function releaseUsername({
 
     // No restore name applied: the profile must not keep showing a name the registry no longer holds
     // for it (the client's profile read can fail, or the restore name can be taken).
-    const userData = userSnapshot.data() || {};
     if (restorePatch.username === undefined && profileShows(userData, normalizedUsername)) {
       const wasAnonymous = typeof restoreIsAnonymous === "boolean"
         ? restoreIsAnonymous

@@ -28,6 +28,10 @@ final class GuestFavoriteModel: ObservableObject {
 
     private let storage: UserDefaults
     private let favoritesKey: String
+    private let ownerKey: String
+    private var ownerUID: String?
+    /// Counts owner changes, for a caller that awaits and then writes to the list.
+    private(set) var ownerGeneration = 0
     // Delivery is marked at emit time, not at dismissal: the milestone now rides a
     // fire-and-forget toast, so there is no "still on screen" state to track.
     private var deliveredMilestoneThisSession = false
@@ -38,14 +42,31 @@ final class GuestFavoriteModel: ObservableObject {
     /// harness builds the model, and a renamed literal would leave the seed writing to a key nobody
     /// reads — a harness that silently starts with no favorites.
     static let defaultFavoritesKey = "guest.favorite.questionIds"
+    static let defaultOwnerKey = "guest.favorite.ownerUID"
 
     init(
         storage: UserDefaults = .standard,
-        favoritesKey: String = GuestFavoriteModel.defaultFavoritesKey
+        favoritesKey: String = GuestFavoriteModel.defaultFavoritesKey,
+        ownerKey: String = GuestFavoriteModel.defaultOwnerKey
     ) {
         self.storage = storage
         self.favoritesKey = favoritesKey
+        self.ownerKey = ownerKey
+        let storedOwner = Self.normalizedOwnerUID(storage.string(forKey: ownerKey))
         let storedFavorites = storage.stringArray(forKey: favoritesKey) ?? []
+
+        // A list with no owner cannot be shown to be this guest's, so it is discarded.
+        guard let storedOwner else {
+            self.ownerUID = nil
+            self.guestFavorites = []
+            if !storedFavorites.isEmpty {
+                storage.removeObject(forKey: favoritesKey)
+            }
+            storage.removeObject(forKey: ownerKey)
+            return
+        }
+
+        self.ownerUID = storedOwner
         let normalizedFavorites = Self.normalizedFavorites(storedFavorites)
         self.guestFavorites = normalizedFavorites
         if normalizedFavorites != storedFavorites {
@@ -129,17 +150,18 @@ final class GuestFavoriteModel: ObservableObject {
 
     /// The local half of migration, for when the write is somebody else's job: clears the
     /// device-held ids the account actually accepted, and raises the success message the host
-    /// shows. Called by `FavoriteStore` once the backend has responded.
+    /// shows. Called by `FavoriteStore` once the backend has responded. Only the submitted ids can
+    /// be cleared: a star added while the upload ran is still to be sent.
     ///
     /// An id in `unavailableQuestionIds` stays on the device and is retried on the next migration
     /// attempt, so a partial migration loses nothing — the same guarantee `clearGuestFavorites()`
     /// gives a fully-successful one.
-    func completeMigration(unavailableQuestionIds: Set<String>) {
-        guestFavorites.removeAll { !unavailableQuestionIds.contains($0) }
+    func completeMigration(submittedQuestionIds: [String], unavailableQuestionIds: Set<String>) {
+        let accepted = Set(submittedQuestionIds).subtracting(unavailableQuestionIds)
+        guestFavorites.removeAll { accepted.contains($0) }
         persistFavorites()
         deliveredMilestoneThisSession = false
         pendingFavoriteMilestone = nil
-        shouldShowGuestUpgrade = false
         migrationSuccessMessage = String(localized: "guest.favorite.migration.success")
     }
 
@@ -150,12 +172,63 @@ final class GuestFavoriteModel: ObservableObject {
         persistFavorites()
     }
 
+    /// Ties the on-device list to this guest. A list owned by anyone else is discarded.
+    func bindOwner(_ userId: String) {
+        guard let owner = Self.normalizedOwnerUID(userId) else {
+            releaseOwner()
+            return
+        }
+        if ownerUID == owner { return }
+
+        guestFavorites = []
+        deliveredMilestoneThisSession = false
+        pendingFavoriteMilestone = nil
+        ownerUID = owner
+        ownerGeneration += 1
+        persistFavorites()
+    }
+
+    /// Keeps the list only when it already belongs to this user, including after an upgrade
+    /// that keeps the same UID. A missing or different owner is discarded.
+    func retainIfOwned(by userId: String) {
+        guard let owner = Self.normalizedOwnerUID(userId), ownerUID == owner else {
+            releaseOwner()
+            return
+        }
+    }
+
+    func belongs(to userId: String) -> Bool {
+        guard let owner = Self.normalizedOwnerUID(userId) else { return false }
+        return ownerUID == owner
+    }
+
+    func releaseOwner() {
+        guestFavorites = []
+        deliveredMilestoneThisSession = false
+        pendingFavoriteMilestone = nil
+        ownerUID = nil
+        ownerGeneration += 1
+        persistFavorites()
+    }
+
     func clearMigrationSuccessMessage() {
         migrationSuccessMessage = nil
     }
 
     private func persistFavorites() {
+        guard let ownerUID else {
+            storage.removeObject(forKey: favoritesKey)
+            storage.removeObject(forKey: ownerKey)
+            return
+        }
         storage.set(guestFavorites, forKey: favoritesKey)
+        storage.set(ownerUID, forKey: ownerKey)
+    }
+
+    private static func normalizedOwnerUID(_ ownerUID: String?) -> String? {
+        guard let ownerUID else { return nil }
+        let trimmed = ownerUID.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
     }
 
     private static func normalizedFavorites(_ favorites: [String]) -> [String] {

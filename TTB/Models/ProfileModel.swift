@@ -3,7 +3,7 @@ import FirebaseAuth
 import FirebaseFirestore
 import SwiftUI
 
-private enum ProfileModelError: LocalizedError {
+enum ProfileModelError: LocalizedError {
   case creatorAttributionBatchTooLarge
 
   var errorDescription: String? {
@@ -19,7 +19,6 @@ class ProfileModel: ObservableObject {
   @Published var username: String = ""
   @Published var email: String = ""
   @Published var profileImage: UIImage?
-  @Published var tempImage: UIImage?
   @Published var isEditing: Bool = false
   @Published var showingImagePicker: Bool = false
   @Published var showingAlert: Bool = false
@@ -30,18 +29,25 @@ class ProfileModel: ObservableObject {
   /// Edit Profile disables its photo and save controls while this is `true`, so an upload and a
   /// delete never race on the same Storage path.
   @Published private(set) var isRemovingPhoto: Bool = false
+  /// True during `updateProfile()`, when `username` holds a draft. `isLoading` also covers loads.
+  private var isSaving = false
 
   /// The download URL the photo was loaded from or uploaded to; the image cache key.
   private var profileImageURL: String?
 
   private let fileManager = LocalFileManager.shared
+  private let documentReader: any ProfileDocumentReading
   private let photoRemover: any ProfilePhotoRemoving
   /// Owns "change email" (#262). The profile never writes a typed email: it writes the Auth email
   /// only once Auth has it.
   let emailChange: EmailChangeStore
   private let usernameClaimer: any ProfileUsernameClaiming
+  private let editSaver: any ProfileEditSaving
   private var loadedUsername: String = ""
   private var loadedEmail: String = ""
+  /// False until the user document was read once. At a sign-up the first read comes before the
+  /// server wrote the document, and a first read can also fail offline.
+  private var hasLoadedProfile = false
   private let loadsRemoteData: Bool
   private(set) var userId: String {
     didSet {
@@ -69,14 +75,18 @@ class ProfileModel: ObservableObject {
     userId: String = "",
     startsAuthListener: Bool = true,
     loadsRemoteData: Bool = true,
+    documentReader: any ProfileDocumentReading = LiveProfileDocumentReader(),
     photoRemover: any ProfilePhotoRemoving = LiveProfilePhotoRemover(),
     emailChanger: any ProfileEmailChanging = LiveProfileEmailChanger(),
-    usernameClaimer: any ProfileUsernameClaiming = LiveProfileUsernameClaimer()
+    usernameClaimer: any ProfileUsernameClaiming = LiveProfileUsernameClaimer(),
+    editSaver: any ProfileEditSaving = LiveProfileEditSaver()
   ) {
     self.userId = userId
     self.loadsRemoteData = loadsRemoteData
+    self.documentReader = documentReader
     self.photoRemover = photoRemover
     self.usernameClaimer = usernameClaimer
+    self.editSaver = editSaver
     self.emailChange = EmailChangeStore(changer: emailChanger)
     if startsAuthListener {
       setupAuthListener()
@@ -101,7 +111,8 @@ class ProfileModel: ObservableObject {
     profileImageURL: String? = nil,
     photoRemover: any ProfilePhotoRemoving = LiveProfilePhotoRemover(),
     emailChanger: any ProfileEmailChanging = LiveProfileEmailChanger(),
-    usernameClaimer: any ProfileUsernameClaiming = LiveProfileUsernameClaimer()
+    usernameClaimer: any ProfileUsernameClaiming = LiveProfileUsernameClaimer(),
+    editSaver: any ProfileEditSaving = LiveProfileEditSaver()
   ) {
     self.init(
       userId: userId,
@@ -109,7 +120,8 @@ class ProfileModel: ObservableObject {
       loadsRemoteData: false,
       photoRemover: photoRemover,
       emailChanger: emailChanger,
-      usernameClaimer: usernameClaimer
+      usernameClaimer: usernameClaimer,
+      editSaver: editSaver
     )
     self.profileImage = profileImage
     self.profileImageURL = profileImageURL
@@ -157,9 +169,10 @@ class ProfileModel: ObservableObject {
     email = ""
     loadedUsername = ""
     loadedEmail = ""
+    hasLoadedProfile = false
+    isLoading = false
     profileImage = nil
     profileImageURL = nil
-    tempImage = nil
     isEditing = false
     showingImagePicker = false
     showingAlert = false
@@ -171,14 +184,16 @@ class ProfileModel: ObservableObject {
 
   @MainActor
   func loadUserProfile() async {
-    let db = Firestore.firestore()
     guard !userId.isEmpty else { return }
     let loadedUserId = userId
     isLoading = true
 
     do {
-      let document = try await db.collection("users").document(userId).getDocument()
-      if let data = document.data() {
+      let document = try await documentReader.userDocument(userId: loadedUserId)
+      // The user changed during the read: the new user's own load sets the state.
+      guard userId == loadedUserId else { return }
+      if let data = document {
+        hasLoadedProfile = true
         username = data["username"] as? String ?? ""
         loadedUsername = username
         email = data["email"] as? String ?? ""
@@ -190,10 +205,12 @@ class ProfileModel: ObservableObject {
         applyStatistics(from: data)
 
         await applyProfilePhoto(storedValue: data["profileImageURL"])
+        guard userId == loadedUserId else { return }
       }
       isLoading = false
       await syncStoredEmail(forUserId: loadedUserId)
     } catch {
+      guard userId == loadedUserId else { return }
       alertMessage = String(
         format: String(localized: "profile.error.loadProfile"),
         locale: AppLocalization.currentLocale,
@@ -242,8 +259,12 @@ class ProfileModel: ObservableObject {
       // Kept even when the download fails, so Edit Profile still offers Remove: a removal whose
       // Firestore write failed leaves this URL behind with no Storage file (#71).
       profileImageURL = urlString
+      let photoUserId = userId
       // Try loading from Firebase Storage URL; fall back to local cache on failure
-      if let remote = try? await ImageService.shared.loadProfileImage(from: urlString) {
+      let downloaded = try? await ImageService.shared.loadProfileImage(from: urlString)
+      // The user changed during the download: this photo is not the new user's.
+      guard userId == photoUserId else { return }
+      if let remote = downloaded {
         profileImage = remote
       } else if let local = loadLocalProfileImage() {
         profileImage = local
@@ -270,31 +291,63 @@ class ProfileModel: ObservableObject {
   }
 
   /// The app-wide model outlives each profile presentation (#70). Drop an alert flag that no screen
-  /// showed, such as a failed load at launch, and fetch the counters that answers saved on other
-  /// screens changed since then. The photo and username stay as they are.
+  /// showed, such as a failed load at launch, and read the user document again: answers saved on
+  /// other screens changed the counters, and a guest upgrade changed the name under the same uid.
+  /// The photo stays as it is, unless the document was never read.
   func refreshForPresentation() async {
     showingAlert = false
-    guard loadsRemoteData else { return }
-    await loadStatistics()
+    guard loadsRemoteData, !userId.isEmpty else { return }
+    guard hasLoadedProfile else {
+      await loadUserProfile()
+      return
+    }
+
+    let refreshedUserId = userId
+    let savedUsername = loadedUsername
+    let savedEmail = loadedEmail
+    do {
+      let document = try await documentReader.userDocument(userId: refreshedUserId)
+      guard userId == refreshedUserId, let data = document else { return }
+      applyStatistics(from: data)
+      // A save or an email sync during the read is newer than what the read returned.
+      guard !isSaving else { return }
+      if loadedUsername == savedUsername {
+        username = data["username"] as? String ?? ""
+        loadedUsername = username
+      }
+      if loadedEmail == savedEmail {
+        email = data["email"] as? String ?? ""
+        loadedEmail = email
+      }
+    } catch {
+      guard userId == refreshedUserId else { return }
+      showStatisticsError(error)
+    }
   }
 
   /// Refreshes just the answer counters. `loadUserProfile()` already applies them from the document
   /// it fetches, so this is for standalone refreshes rather than the initial load.
   @MainActor
   func loadStatistics() async {
-    let db = Firestore.firestore()
     guard !userId.isEmpty else { return }
+    let loadedUserId = userId
     do {
-      let document = try await db.collection("users").document(userId).getDocument()
-      applyStatistics(from: document.data())
+      let document = try await documentReader.userDocument(userId: loadedUserId)
+      guard userId == loadedUserId else { return }
+      applyStatistics(from: document)
     } catch {
-      alertMessage = String(
-        format: String(localized: "profile.error.loadStatistics"),
-        locale: AppLocalization.currentLocale,
-        error.localizedDescription
-      )
-      showingAlert = true
+      guard userId == loadedUserId else { return }
+      showStatisticsError(error)
     }
+  }
+
+  private func showStatisticsError(_ error: any Error) {
+    alertMessage = String(
+      format: String(localized: "profile.error.loadStatistics"),
+      locale: AppLocalization.currentLocale,
+      error.localizedDescription
+    )
+    showingAlert = true
   }
 
   /// Read-only: the answer counters are server-owned (`saveAnswer`), and the rules refuse a client
@@ -312,12 +365,16 @@ class ProfileModel: ObservableObject {
   }
 
   @MainActor
-  func updateProfile() async {
-    guard !userId.isEmpty else { return }
+  @discardableResult
+  func updateProfile() async -> Bool {
+    guard !userId.isEmpty else { return false }
+    let savedUserId = userId
     isLoading = true
+    isSaving = true
     var didSave = false
     defer {
       isLoading = false
+      isSaving = false
       // The edit sheet writes its drafts into this shared model before the save; a failed save
       // must not leave them on screen as if they were saved.
       if !didSave {
@@ -331,12 +388,24 @@ class ProfileModel: ObservableObject {
 
       // The email is not edited here (#262): it changes through `emailChange`, and only the email
       // Auth has may reach the profile. The stored one is sent back unchanged.
-      try await usernameClaimer.claimUsername(
-        normalizedUsername,
-        email: loadedEmail.isEmpty ? nil : loadedEmail
-      )
+      // A kept name is not claimed again: the server can refuse today what it accepted before,
+      // and a new photo must still save.
+      if normalizedUsername.isEmpty || normalizedUsername != loadedUsername {
+        try await usernameClaimer.claimUsername(
+          normalizedUsername,
+          email: loadedEmail.isEmpty ? nil : loadedEmail
+        )
+      }
 
-      try await commitProfileUpdate(username: normalizedUsername)
+      // A sign-out during the claim: the rest would run for the next user.
+      guard userId == savedUserId else { return false }
+
+      try await editSaver.commitUsername(
+        normalizedUsername,
+        userId: userId,
+        renamesQuestions: normalizedUsername != loadedUsername
+      )
+      guard userId == savedUserId else { return false }
 
       username = normalizedUsername
       loadedUsername = normalizedUsername
@@ -344,9 +413,11 @@ class ProfileModel: ObservableObject {
 
       isEditing = false
     } catch UsernameServiceError.usernameAlreadyExists {
+      guard userId == savedUserId else { return false }
       alertMessage = String(localized: "profile.error.usernameTaken")
       showingAlert = true
     } catch {
+      guard userId == savedUserId else { return false }
       alertMessage = String(
         format: String(localized: "profile.error.updateProfile"),
         locale: AppLocalization.currentLocale,
@@ -354,78 +425,48 @@ class ProfileModel: ObservableObject {
       )
       showingAlert = true
     }
+    return didSave
   }
 
-  private func commitProfileUpdate(username: String) async throws {
-    let db = Firestore.firestore()
-    let batch = db.batch()
-    let userRef = db.collection("users").document(userId)
-
-    batch.updateData([
-      "username": username,
-      "updatedAt": FieldValue.serverTimestamp(),
-    ], forDocument: userRef)
-
-    if username != loadedUsername {
-      let authoredQuestions = try await db.collection("questions")
-        .whereField("createdBy", isEqualTo: userId)
-        .getDocuments()
-
-      let userCreatedQuestionRefs = authoredQuestions.documents
-        .filter { $0.data()["source"] as? String == QuestionSource.userCreated.rawValue }
-        .map(\.reference)
-
-      guard userCreatedQuestionRefs.count <= 499 else {
-        throw ProfileModelError.creatorAttributionBatchTooLarge
-      }
-
-      for questionRef in userCreatedQuestionRefs {
-        batch.updateData(["creatorUsername": username], forDocument: questionRef)
-      }
-    }
-
-    try await batch.commit()
-  }
-
-  @MainActor
-  func updateProfileImage() async {
-    guard !userId.isEmpty else { return }
-    guard let image = tempImage else { return }
-
-    let didUpload = await uploadProfileImage(image)
-    guard didUpload else { return }
+  /// Saves what the edit sheet holds. Returns `true` when everything was saved, so the sheet can close.
+  ///
+  /// The picked photo belongs to the sheet and only passes through here: this model outlives the
+  /// sheet, and a photo kept in it would be uploaded by a later save after the user cancelled.
+  func saveEdits(username: String, photo: UIImage?) async -> Bool {
+    let editedUserId = userId
+    self.username = username
+    guard await updateProfile() else { return false }
+    guard let photo else { return true }
+    // The upload goes to whoever is signed in now.
+    guard userId == editedUserId, await uploadProfileImage(photo) else { return false }
+    guard userId == editedUserId else { return false }
 
     withAnimation(Motion.contentChange) {
-      profileImage = image
+      profileImage = photo
     }
-    tempImage = nil
+    return true
   }
 
   @MainActor
   @discardableResult
   func uploadProfileImage(_ image: UIImage) async -> Bool {
-    let db = Firestore.firestore()
     guard !userId.isEmpty else { return false }
+    let uploadingUserId = userId
 
     do {
-      let downloadURL = try await ImageService.shared.uploadProfileImage(image)
-
-      // Persist download URL to Firestore so other devices can load it
-      try await db.collection("users").document(userId).updateData([
-        "profileImageURL": downloadURL,
-        "hasProfilePicture": true,
-        "updatedAt": FieldValue.serverTimestamp(),
-      ])
+      let downloadURL = try await editSaver.uploadPhoto(image, userId: uploadingUserId)
+      guard userId == uploadingUserId else { return false }
       profileImageURL = downloadURL
 
       // Also cache locally for offline access. The JPEG encode plus disk write is several hundred
       // milliseconds, and this method is `@MainActor`, so keep it off the main thread.
-      let localName = "profile_\(userId)"
+      let localName = "profile_\(uploadingUserId)"
       await Task.detached(priority: .utility) {
         try? LocalFileManager.shared.saveImage(image, name: localName)
       }.value
       return true
     } catch {
+      guard userId == uploadingUserId else { return false }
       alertMessage = String(
         format: String(localized: "profile.error.saveImage"),
         locale: AppLocalization.currentLocale,
@@ -473,7 +514,6 @@ class ProfileModel: ObservableObject {
 
     guard userId == removedUserId else { return }
     profileImageURL = nil
-    tempImage = nil
     withAnimation(Motion.contentChange) {
       profileImage = nil
     }

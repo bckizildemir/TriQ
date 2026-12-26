@@ -127,6 +127,91 @@ struct QuestionListBackgroundCreateTests {
         #expect(failures.values.isEmpty)
     }
 
+    /// Create-and-add writes the empty list, then adds the question. The create snapshot can
+    /// land while the add is still in flight and must not leave the new list empty (#278).
+    @Test func createSnapshotDuringAddKeepsTheQuestionOnTheNewList() async {
+        await service.blockCreate(for: "user-1", returning: "new-list")
+        await service.blockSetQuestion(for: "new-list")
+        let task = store.startCreate(named: "Family", addingQuestionID: "q1")
+        await service.waitUntilCreateStarts(for: "user-1")
+        await service.resumeCreate(for: "user-1")
+        await service.waitUntilSetQuestionCallCount(1, for: "new-list")
+
+        store.applyListenerSnapshotForTesting([makeList(id: "new-list")])
+        await service.resumeSetQuestion(for: "new-list")
+        await task.value
+
+        #expect(store.lists.first?.questionIds == ["q1"])
+        #expect(failures.values.isEmpty)
+    }
+
+    /// A delayed create snapshot can also arrive after the add has already succeeded.
+    @Test func lateCreateSnapshotAfterAddKeepsTheQuestionOnTheNewList() async {
+        await service.blockCreate(for: "user-1", returning: "new-list")
+        let task = store.startCreate(named: "Family", addingQuestionID: "q1")
+        await service.waitUntilCreateStarts(for: "user-1")
+        await service.resumeCreate(for: "user-1")
+        await task.value
+
+        store.applyListenerSnapshotForTesting([makeList(id: "new-list")])
+
+        #expect(store.lists.first?.questionIds == ["q1"])
+        #expect(failures.values.isEmpty)
+    }
+
+    @Test func snapshotThatOmitsTheNewListKeepsTheAddedQuestion() async {
+        await service.blockCreate(for: "user-1", returning: "new-list")
+        let task = store.startCreate(named: "Family", addingQuestionID: "q1")
+        await service.waitUntilCreateStarts(for: "user-1")
+        await service.resumeCreate(for: "user-1")
+        await task.value
+
+        store.applyListenerSnapshotForTesting([])
+
+        #expect(store.lists.map(\.id) == ["new-list"])
+        #expect(store.lists.first?.questionIds == ["q1"])
+        #expect(failures.values.isEmpty)
+    }
+
+    @Test func failedAddAfterACreateSnapshotLeavesTheNewListEmpty() async {
+        await service.failSetQuestion(for: "new-list")
+        await service.blockCreate(for: "user-1", returning: "new-list")
+        await service.blockSetQuestion(for: "new-list")
+        let task = store.startCreate(named: "Family", addingQuestionID: "q1")
+        await service.waitUntilCreateStarts(for: "user-1")
+        await service.resumeCreate(for: "user-1")
+        await service.waitUntilSetQuestionCallCount(1, for: "new-list")
+
+        store.applyListenerSnapshotForTesting([makeList(id: "new-list")])
+        await service.resumeSetQuestion(for: "new-list")
+        await task.value
+
+        #expect(store.lists.map(\.id) == ["new-list"])
+        #expect(store.lists.first?.questionIds == [])
+        #expect(failures.values == [.addQuestionFailed])
+    }
+
+    @Test func newerSnapshotCanRemoveTheQuestionAfterTheAddIsEchoed() async {
+        await service.blockCreate(for: "user-1", returning: "new-list")
+        let task = store.startCreate(named: "Family", addingQuestionID: "q1")
+        await service.waitUntilCreateStarts(for: "user-1")
+        await service.resumeCreate(for: "user-1")
+        await task.value
+
+        var echoed = makeList(id: "new-list")
+        echoed.questionIds = ["q1"]
+        echoed.updatedAt = Date(timeIntervalSince1970: 20)
+        store.applyListenerSnapshotForTesting([echoed])
+        #expect(store.lists.first?.questionIds == ["q1"])
+
+        var removed = makeList(id: "new-list")
+        removed.questionIds = []
+        removed.updatedAt = Date(timeIntervalSince1970: 30)
+        store.applyListenerSnapshotForTesting([removed])
+
+        #expect(store.lists.first?.questionIds == [])
+    }
+
     @Test func failedAddKeepsTheListAndNeverCreatesASecondOne() async {
         await service.failSetQuestion(for: "new-list")
         await service.blockCreate(for: "user-1", returning: "new-list")

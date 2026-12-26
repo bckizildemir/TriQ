@@ -80,13 +80,7 @@ struct QuestionCardHeaderRow: View {
                         .font(.caption)
                 }
                 .foregroundColor(.gray)
-                .accessibilityLabel(
-                    String(
-                        format: String(localized: "question.card.peopleAnsweredAccessibility"),
-                        locale: AppLocalization.currentLocale,
-                        respondentCount
-                    )
-                )
+                .accessibilityLabel(String(localized: .questionCardPeopleAnsweredAccessibility(respondentCount)))
             }
         }
     }

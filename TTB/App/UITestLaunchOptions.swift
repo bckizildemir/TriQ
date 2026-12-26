@@ -20,6 +20,9 @@ enum UITestLaunchOptions {
         case questionListDetailShare = "-ui-test-question-list-detail-share-harness"
         case profile = "-ui-test-profile-harness"
         case profileAnonymous = "-ui-test-profile-anonymous-harness"
+        /// Signed-out LoginView on fixture auth, so a wrong-password alert can be driven
+        /// without Firebase (#377).
+        case login = "-ui-test-login-harness"
 
         /// Whether this harness needs Firebase configured. Every harness runs on local fixtures
         /// and skips it, except the guest-favorite milestone one, which signs in anonymously.
@@ -46,6 +49,7 @@ enum UITestLaunchOptions {
     static let profilePhotoHarnessArgument = "-ui-test-profile-photo"
     static let failingListCreateArgument = "-ui-test-failing-list-create"
     static let accountDeletionFailsArgument = "-ui-test-account-deletion-fails"
+    static let signInWrongPasswordArgument = "-ui-test-sign-in-wrong-password"
 
     static var isCategoryQuestionsHarnessEnabled: Bool { Harness.categoryQuestions.isEnabled }
     static var isGuestFavoriteMilestoneHarnessEnabled: Bool { Harness.guestFavoriteMilestone.isEnabled }
@@ -67,6 +71,7 @@ enum UITestLaunchOptions {
     static var isQuestionListDetailShareHarnessEnabled: Bool { Harness.questionListDetailShare.isEnabled }
     static var isProfileHarnessEnabled: Bool { Harness.profile.isEnabled }
     static var isProfileAnonymousHarnessEnabled: Bool { Harness.profileAnonymous.isEnabled }
+    static var isLoginHarnessEnabled: Bool { Harness.login.isEnabled }
 
     static var isAIAnonymousHarnessEnabled: Bool {
         ProcessInfo.processInfo.arguments.contains(aiAnonymousHarnessArgument)
@@ -123,6 +128,11 @@ enum UITestLaunchOptions {
     /// Makes the profile harness's account deletion fail, so a test can see the failure UI (#88).
     static var shouldFailAccountDeletion: Bool {
         ProcessInfo.processInfo.arguments.contains(accountDeletionFailsArgument)
+    }
+
+    /// Makes the login harness answer Sign In with Firebase's invalid-credential error (#377).
+    static var shouldFailSignInWrongPassword: Bool {
+        ProcessInfo.processInfo.arguments.contains(signInWrongPasswordArgument)
     }
 
     /// Every argument that means "this launch is a harness".

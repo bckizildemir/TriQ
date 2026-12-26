@@ -5,12 +5,19 @@ enum OnboardingStep: Int, CaseIterable {
   case example
   case value
   case sharing
-  /// Asks once whether to share anonymous usage data. Not now leaves the answer undetermined.
+  /// Asks once whether to share anonymous usage data. Not now takes back an earlier Allow.
   case analytics
   case permissions
 
+  /// The pages the intro shows, in order.
+  private static var shown: [OnboardingStep] {
+    ListSharing.isEnabled ? allCases : allCases.filter { $0 != .sharing }
+  }
+
   var progressValue: Double {
-    Double(rawValue + 1) / Double(Self.allCases.count)
+    let shown = Self.shown
+    guard let index = shown.firstIndex(of: self) else { return 0 }
+    return Double(index + 1) / Double(shown.count)
   }
 
   var isFinalStep: Bool {
@@ -22,10 +29,10 @@ enum OnboardingStep: Int, CaseIterable {
   }
 
   var next: OnboardingStep? {
-    Self(rawValue: rawValue + 1)
+    Self.shown.first { $0.rawValue > rawValue }
   }
 
   var previous: OnboardingStep? {
-    Self(rawValue: rawValue - 1)
+    Self.shown.last { $0.rawValue < rawValue }
   }
 }

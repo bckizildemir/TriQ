@@ -33,6 +33,10 @@ class BadgeModel: ObservableObject {
     func installUserListenerForTesting(_ listener: any BadgeUserListening) {
         userListener = listener
     }
+
+    func badgeDefinitionIDsForTesting() async throws -> [String] {
+        try await fetchBadgeDefinitions().map(\.id)
+    }
     #endif
 
     private struct BadgeDefinition: Decodable {
@@ -86,8 +90,24 @@ class BadgeModel: ObservableObject {
             )
         }
 
-        if !remote.isEmpty { return remote }
-        return loadBundledBadgeDefinitions()
+        let bundled = loadBundledBadgeDefinitions()
+        if remote.isEmpty { return bundled }
+        return Self.inBundledOrder(remote, bundled: bundled)
+    }
+
+    private static func inBundledOrder(
+        _ remote: [BadgeDefinition],
+        bundled: [BadgeDefinition]
+    ) -> [BadgeDefinition] {
+        let positions = Dictionary(
+            bundled.enumerated().map { ($1.id, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        return remote.enumerated()
+            .sorted {
+                (positions[$0.element.id] ?? .max, $0.offset) < (positions[$1.element.id] ?? .max, $1.offset)
+            }
+            .map(\.element)
     }
 
     nonisolated private static func doubleMap(from value: Any?) -> [String: Double] {

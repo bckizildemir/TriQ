@@ -52,7 +52,7 @@ final class ToastCenterFavoriteTests: XCTestCase {
             guestFavorites: guest,
             resolveQuestions: { _ in [] }
         )
-        await store.setIdentity(.guest)
+        await store.setIdentity(.guest(userId: "guest-1"))
         return (ToastCenter(), store)
     }
 

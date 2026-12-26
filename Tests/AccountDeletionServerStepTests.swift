@@ -80,6 +80,49 @@ struct AccountDeletionServerStepTests {
         #expect(await imageService.cachedImage(for: Self.downloadURL) != nil)
     }
 
+    /// A guest has no way to sign in again: signing out loses the uid, and with it the retry.
+    @Test func refusedDeletionAsksAGuestToTryAgainHere() async {
+        let operations = MockAccountDeletionOperations()
+        operations.failures["deleteAccountData"] = AccountDeletionError.sessionExpired
+        let service = Self.anonymousService(operations: operations)
+
+        await #expect(throws: AccountDeletionError.dataDeletionFailed) {
+            try await service.deleteCurrentAccount(password: nil)
+        }
+
+        #expect(operations.callLog == ["deleteAccountData"])
+    }
+
+    @Test func refusedDeletionAsksAPermanentAccountToSignInAgain() async {
+        let operations = MockAccountDeletionOperations()
+        operations.failures["deleteAccountData"] = AccountDeletionError.sessionExpired
+        let service = AccountDeletionService(
+            operations: operations,
+            auth: MockAccountDeletionAuth(
+                currentUserValue: MockAccountDeletionUser(uid: "u1", isAnonymous: false, email: "u1@example.com")
+            )
+        )
+
+        await #expect(throws: AccountDeletionError.sessionExpired) {
+            try await service.deleteCurrentAccount(password: "secret")
+        }
+
+        #expect(operations.callLog == ["reauthenticate", "deleteAccountData"])
+    }
+
+    @Test(arguments: [
+        ("en", "profile.deleteAccount.failed.message", "Couldn't delete your account. Try again."),
+        ("tr", "profile.deleteAccount.failed.message", "Hesabın silinemedi. Tekrar dene."),
+        ("en", "safety.error.notSignedIn", "Sign in again, then try once more."),
+        ("tr", "safety.error.notSignedIn", "Yeniden giriş yapıp tekrar dene."),
+    ])
+    func refusedDeletionTexts(language: String, key: String, expected: String) throws {
+        let path = try #require(Bundle.main.path(forResource: language, ofType: "lproj"))
+        let bundle = try #require(Bundle(path: path))
+
+        #expect(bundle.localizedString(forKey: key, value: nil, table: nil) == expected)
+    }
+
     private static func solidImage() -> UIImage {
         UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4)).image { context in
             UIColor.red.setFill()

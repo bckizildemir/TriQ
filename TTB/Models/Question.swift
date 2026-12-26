@@ -371,6 +371,15 @@ extension Question {
         source == .userCreated
     }
 
+    /// Whether this reader's app may send the question to the AI. The writer of a community question
+    /// did not give this reader's permission, so only its own writer may. A seeded question belongs
+    /// to the app.
+    func mayGoToAI(readerID: String?) -> Bool {
+        guard isUserCreated else { return true }
+        guard let createdBy, let readerID else { return false }
+        return createdBy == readerID
+    }
+
     var isApprovedForPublicDisplay: Bool {
         source == .seeded || moderationStatus == .approved
     }

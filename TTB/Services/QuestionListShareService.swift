@@ -218,10 +218,12 @@ actor QuestionListShareService {
     }
 
     func createShare(listId: String, includeOwnerAnswers: Bool) async throws -> QuestionListShareCreationResult {
-        let result = try await Functions.europeWest1.httpsCallable("createQuestionListShare").call([
-            "listId": listId,
-            "includeOwnerAnswers": includeOwnerAnswers,
-        ])
+        let result = try await CallableRefusal.namingAccountDeletion {
+            try await Functions.europeWest1.httpsCallable("createQuestionListShare").call([
+                "listId": listId,
+                "includeOwnerAnswers": includeOwnerAnswers,
+            ])
+        }
         return try Self.creationResult(from: result.data)
     }
 
@@ -259,9 +261,11 @@ actor QuestionListShareService {
     // Ignores `actingAs`: Firebase Auth alone determines who's accepting server-side.
     @discardableResult
     func acceptShare(shareCode: String, actingAs _: String) async throws -> String {
-        let result = try await Functions.europeWest1.httpsCallable("acceptQuestionListShare").call([
-            "shareCode": shareCode,
-        ])
+        let result = try await CallableRefusal.namingAccountDeletion {
+            try await Functions.europeWest1.httpsCallable("acceptQuestionListShare").call([
+                "shareCode": shareCode,
+            ])
+        }
         guard let data = result.data as? [String: Any],
               let shareId = data["shareId"] as? String
         else {
@@ -271,41 +275,53 @@ actor QuestionListShareService {
     }
 
     func disableShare(shareId: String) async throws {
-        _ = try await Functions.europeWest1.httpsCallable("disableQuestionListShare").call([
-            "shareId": shareId,
-        ])
+        _ = try await CallableRefusal.namingAccountDeletion {
+            try await Functions.europeWest1.httpsCallable("disableQuestionListShare").call([
+                "shareId": shareId,
+            ])
+        }
     }
 
     func regenerateLink(shareId: String) async throws -> QuestionListShareCreationResult {
-        let result = try await Functions.europeWest1.httpsCallable("regenerateQuestionListShareLink").call([
-            "shareId": shareId,
-        ])
+        let result = try await CallableRefusal.namingAccountDeletion {
+            try await Functions.europeWest1.httpsCallable("regenerateQuestionListShareLink").call([
+                "shareId": shareId,
+            ])
+        }
         return try Self.creationResult(from: result.data)
     }
 
     func revokeShare(shareId: String) async throws {
-        _ = try await Functions.europeWest1.httpsCallable("revokeQuestionListShare").call([
-            "shareId": shareId,
-        ])
+        _ = try await CallableRefusal.namingAccountDeletion {
+            try await Functions.europeWest1.httpsCallable("revokeQuestionListShare").call([
+                "shareId": shareId,
+            ])
+        }
     }
 
     func leaveShare(shareId: String) async throws {
-        _ = try await Functions.europeWest1.httpsCallable("leaveQuestionListShare").call([
-            "shareId": shareId,
-        ])
+        _ = try await CallableRefusal.namingAccountDeletion {
+            try await Functions.europeWest1.httpsCallable("leaveQuestionListShare").call([
+                "shareId": shareId,
+            ])
+        }
     }
 
     func sendReply(shareId: String) async throws {
-        _ = try await Functions.europeWest1.httpsCallable("sendQuestionListShareReply").call([
-            "shareId": shareId,
-        ])
+        _ = try await CallableRefusal.namingAccountDeletion {
+            try await Functions.europeWest1.httpsCallable("sendQuestionListShareReply").call([
+                "shareId": shareId,
+            ])
+        }
     }
 
     func markReplySeen(shareId: String, recipientId: String) async throws {
-        _ = try await Functions.europeWest1.httpsCallable("markQuestionListShareReplySeen").call([
-            "shareId": shareId,
-            "recipientId": recipientId,
-        ])
+        _ = try await CallableRefusal.namingAccountDeletion {
+            try await Functions.europeWest1.httpsCallable("markQuestionListShareReplySeen").call([
+                "shareId": shareId,
+                "recipientId": recipientId,
+            ])
+        }
     }
 
     private static func creationResult(from value: Any) throws -> QuestionListShareCreationResult {

@@ -5,6 +5,7 @@ struct AnswersContentView: View {
     @StateObject private var answerModel = AnswerModel()
     @EnvironmentObject private var badgeModel: BadgeModel
     @EnvironmentObject private var questionModel: QuestionModel
+    @Environment(ContentSafetyStore.self) private var contentSafety: ContentSafetyStore?
     @State private var presentedQuestion: ExpandedQuestionState?
 
     private let expansionSourceID = "answers"
@@ -14,7 +15,7 @@ struct AnswersContentView: View {
     /// Decorated in a single pass: the previous version read the answer record once in the filter
     /// and twice more per comparison inside the sort.
     private var answeredQuestions: [Question] {
-        questionModel.questions
+        contentSafety.visible(questionModel.questions)
             .compactMap { question -> (question: Question, answeredAt: Date)? in
                 guard let answer = questionModel.currentUserAnswers[question.id],
                       answer.answers.reduce(into: 0, { count, slot in

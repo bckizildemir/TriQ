@@ -1,3 +1,4 @@
+import FirebaseFirestore
 import SwiftUI
 
 @MainActor
@@ -29,7 +30,7 @@ final class ContentReleaseDetailViewModel: ObservableObject {
         do {
             guard let release = try await releaseService.fetchRelease(id: releaseID) else {
                 clearLoadedContent()
-                errorMessage = "This release could not be found."
+                errorMessage = Self.goneMessage
                 return
             }
 
@@ -45,7 +46,26 @@ final class ContentReleaseDetailViewModel: ObservableObject {
             self.errorMessage = nil
         } catch {
             clearLoadedContent()
-            self.errorMessage = error.localizedDescription
+            self.errorMessage = Self.message(for: error)
+        }
+    }
+
+    static var goneMessage: String {
+        String(localized: "safety.error.contentUnavailable")
+    }
+
+    /// The rules deny a release that does not exist and one that cannot be read alike, so only
+    /// "not found" says that it is gone.
+    private static func message(for error: Error) -> String {
+        let nsError = error as NSError
+        guard nsError.domain == FirestoreErrorDomain else { return error.localizedDescription }
+        switch nsError.code {
+        case FirestoreErrorCode.notFound.rawValue:
+            return goneMessage
+        case FirestoreErrorCode.permissionDenied.rawValue:
+            return String(localized: "safety.error.contentCannotOpen")
+        default:
+            return error.localizedDescription
         }
     }
 
@@ -60,6 +80,7 @@ struct ContentReleaseDetailView: View {
     let releaseID: String
 
     @EnvironmentObject private var questionModel: QuestionModel
+    @Environment(ContentSafetyStore.self) private var contentSafety: ContentSafetyStore?
     @StateObject private var viewModel: ContentReleaseDetailViewModel
     @State private var presentedQuestion: ExpandedQuestionState?
 
@@ -82,7 +103,7 @@ struct ContentReleaseDetailView: View {
                                 categoriesSection
                             }
 
-                            if !viewModel.questions.isEmpty {
+                            if !visibleQuestions.isEmpty {
                                 questionsSection
                             }
                         }
@@ -93,7 +114,7 @@ struct ContentReleaseDetailView: View {
                     ContentUnavailableView(
                         "Release Unavailable",
                         systemImage: "bell.slash",
-                        description: Text(viewModel.errorMessage ?? "The requested release is no longer available.")
+                        description: Text(viewModel.errorMessage ?? ContentReleaseDetailViewModel.goneMessage)
                     )
                 }
             }
@@ -115,6 +136,10 @@ struct ContentReleaseDetailView: View {
         }
     }
 
+    private var visibleQuestions: [Question] {
+        contentSafety.visible(viewModel.questions)
+    }
+
     private var categoriesSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Categories")
@@ -133,7 +158,7 @@ struct ContentReleaseDetailView: View {
             Text("Questions")
                 .font(.headline)
 
-            ForEach(viewModel.questions) { question in
+            ForEach(visibleQuestions) { question in
                 Button {
                     presentedQuestion = ExpandedQuestionState(
                         question: question,

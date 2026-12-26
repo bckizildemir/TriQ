@@ -8,6 +8,7 @@ struct ClaimedUsername {
 
 enum UsernameServiceError: LocalizedError {
   case invalidUsername
+  case usernameNotAllowed
   case usernameAlreadyExists
   case userNotFound
   case missingEmail
@@ -20,6 +21,8 @@ enum UsernameServiceError: LocalizedError {
       return AppLocalization.prefersEnglish
         ? "Enter a valid username."
         : "Geçerli bir kullanıcı adı gir."
+    case .usernameNotAllowed:
+      return String(localized: "auth.error.usernameNotAllowed")
     case .usernameAlreadyExists:
       return String(localized: "auth.error.usernameTaken")
     case .userNotFound:
@@ -40,7 +43,7 @@ final class UsernameService: Sendable {
     email: String? = nil,
     isAnonymous: Bool? = nil
   ) async throws -> ClaimedUsername {
-    var payload: [String: Any] = ["username": username]
+    var payload: [String: any Sendable] = ["username": username]
     if let email {
       payload["email"] = email
     }
@@ -49,7 +52,9 @@ final class UsernameService: Sendable {
     }
 
     do {
-      let result = try await Functions.europeWest1.httpsCallable("claimUsername").call(payload)
+      let result = try await CallableRefusal.namingAccountDeletion {
+          try await Functions.europeWest1.httpsCallable("claimUsername").call(payload)
+      }
       guard let data = result.data as? [String: Any],
         let claimedUsername = data["username"] as? String,
         let normalizedUsername = data["usernameNormalized"] as? String
@@ -89,7 +94,7 @@ final class UsernameService: Sendable {
     restoreEmail: String?,
     restoreIsAnonymous: Bool?
   ) async {
-    var payload: [String: Any] = ["username": username]
+    var payload: [String: any Sendable] = ["username": username]
     if let restoreUsername {
       payload["restoreUsername"] = restoreUsername
     }
@@ -101,13 +106,15 @@ final class UsernameService: Sendable {
     }
 
     do {
-      _ = try await Functions.europeWest1.httpsCallable("releaseUsername").call(payload)
+      _ = try await CallableRefusal.namingAccountDeletion {
+          try await Functions.europeWest1.httpsCallable("releaseUsername").call(payload)
+      }
     } catch {
       // Best-effort cleanup for failed guest upgrade attempts.
     }
   }
 
-  private func mapFunctionsError(_ error: Error, context: FunctionCallContext) -> Error {
+  func mapFunctionsError(_ error: Error, context: FunctionCallContext) -> Error {
     let nsError = error as NSError
     guard nsError.domain == FunctionsErrorDomain else {
       return error
@@ -124,14 +131,17 @@ final class UsernameService: Sendable {
         return UsernameServiceError.userNotFound
       }
     case .invalidArgument:
-      return UsernameServiceError.invalidUsername
+      let details = nsError.userInfo[FunctionsErrorDetailsKey] as? [String: Any]
+      return details?["reason"] as? String == "username-not-allowed"
+        ? UsernameServiceError.usernameNotAllowed
+        : UsernameServiceError.invalidUsername
     default:
       return UsernameServiceError.unknown(error)
     }
   }
 }
 
-private enum FunctionCallContext {
+enum FunctionCallContext {
   case claimUsername
   case resolveUsername
 }

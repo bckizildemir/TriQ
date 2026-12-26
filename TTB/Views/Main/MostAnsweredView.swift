@@ -306,6 +306,10 @@ struct MostAnsweredQuestionCard: View {
         HStack(spacing: 2) {
             shareButton
             favoriteButton
+            ContentSafetyMenu(
+                question: item.question,
+                shownAnswers: (0..<3).compactMap(item.question.topAnswer(for:))
+            )
         }
         .padding(.horizontal, 7)
         .padding(.vertical, 5)
@@ -313,7 +317,7 @@ struct MostAnsweredQuestionCard: View {
     }
 
     private var shareButton: some View {
-        ShareLink(item: item.question.shareURL) {
+        ShareLink(item: item.question.shareURL, preview: SharePreview(item.question.text)) {
             Label(String(localized: "common.share"), systemImage: "square.and.arrow.up")
                 .labelStyle(.iconOnly)
                 .foregroundStyle(.gray)
@@ -399,6 +403,7 @@ struct MostAnsweredView: View {
     /// Kept for the expanded edit card which needs QuestionModel to save answers.
     @EnvironmentObject private var questionModel: QuestionModel
     @EnvironmentObject private var badgeModel: BadgeModel
+    @Environment(ContentSafetyStore.self) private var contentSafety: ContentSafetyStore?
     @StateObject private var viewModel: MostAnsweredViewModel
     @State private var presentedQuestion: ExpandedQuestionState?
     @State private var selectedFilter: TimeFilter = .daily
@@ -424,7 +429,16 @@ struct MostAnsweredView: View {
     }
 
     private var currentItems: [MostAnsweredItem] {
-        currentRankedItems.map { resolveUserData(for: $0) }
+        let visibleIDs = Set(contentSafety.visible(currentRankedItems.map(\.question)).map(\.id))
+        return currentRankedItems
+            .filter { visibleIDs.contains($0.id) }
+            .map { resolveUserData(for: $0) }
+    }
+
+    /// The ranking is there, but its questions wait for the block list, so it is not empty.
+    private var isWaitingForBlockList: Bool {
+        guard let contentSafety else { return false }
+        return contentSafety.isBlockListPending && !contentSafety.needsRetry && !currentRankedItems.isEmpty
     }
 
     private var currentRankedItems: [MostAnsweredItem] {
@@ -499,7 +513,9 @@ struct MostAnsweredView: View {
             VStack(spacing: Self.filterSpacing) {
                 filterPicker
 
-                if viewModel.isLoading && items.isEmpty {
+                BlockListRetryNotice()
+
+                if (viewModel.isLoading || isWaitingForBlockList) && items.isEmpty {
                     ProgressView()
                         .frame(maxWidth: .infinity)
                         .containerRelativeFrame(.vertical, alignment: .center, stateViewHeight)
