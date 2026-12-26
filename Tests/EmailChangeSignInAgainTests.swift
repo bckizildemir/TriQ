@@ -291,6 +291,44 @@ struct EmailChangeSignInAgainTests {
         #expect(marker.isRequested(by: requester.uid))
     }
 
+    @Test func savingAnEarlierChangeKeepsALaterRequestAfterASignOut() async {
+        let gate = TestGate()
+        let changer = FakeProfileEmailChanger(authEmail: "first@example.com", writeGate: gate)
+        let store = EmailChangeStore(changer: changer, marker: marker)
+        let sync = Task {
+            await store.syncStoredEmailIfNeeded(
+                userId: requester.uid,
+                storedEmail: "old@example.com",
+                currentUsername: { "berke" }
+            )
+        }
+        await gate.waitUntilStarted()
+        await store.requestChange(to: "second@example.com", password: "secret", currentEmail: "first@example.com")
+        store.reset()
+
+        gate.open()
+        _ = await sync.value
+
+        #expect(marker.isRequested(by: requester.uid))
+    }
+
+    /// The live changer sends for whoever is signed in at that moment.
+    @Test func noMailIsSentWhenTheUserChangesDuringThePasswordCheck() async {
+        let gate = TestGate()
+        let changer = FakeProfileEmailChanger(reauthenticateGate: gate)
+        let store = EmailChangeStore(changer: changer, marker: marker)
+        let request = Task {
+            await store.requestChange(to: "new@example.com", password: "secret", currentEmail: "old@example.com")
+        }
+        await gate.waitUntilStarted()
+        store.reset()
+
+        gate.open()
+        await request.value
+
+        #expect(changer.sentTo.isEmpty)
+    }
+
     // MARK: The open app
 
     private func makeProfile(userId: String, changer: FakeProfileEmailChanger) -> ProfileModel {

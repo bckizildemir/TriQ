@@ -31,6 +31,7 @@ final class EmailChangeStore {
 
     /// Goes up when the signed-in user changes, so a late answer does not reach the next user.
     @ObservationIgnored private var userGeneration = 0
+    @ObservationIgnored private var requestCount = 0
 
     init(
         changer: any ProfileEmailChanging,
@@ -64,8 +65,10 @@ final class EmailChangeStore {
         let generation = userGeneration
         do {
             try await changer.reauthenticate(password: password)
+            guard generation == userGeneration else { return }
             let requesterId = try await changer.sendVerification(beforeUpdatingEmail: trimmedEmail)
             marker.request(by: requesterId)
+            requestCount += 1
             guard generation == userGeneration else { return }
             pendingEmail = trimmedEmail
             state = .idle
@@ -102,12 +105,14 @@ final class EmailChangeStore {
         // The reload suspended: the user may have switched, edited or saved a new username meanwhile.
         guard currentUsername() == username else { return nil }
 
+        let requestsBefore = requestCount
         do {
             try await changer.writeStoredEmail(userId: userId, username: username, email: authEmail)
         } catch {
             return nil
         }
         // A link to another address, asked for meanwhile, still works.
+        guard requestsBefore == requestCount else { return authEmail }
         if let pendingEmail, pendingEmail.caseInsensitiveCompare(authEmail) != .orderedSame {
             return authEmail
         }
