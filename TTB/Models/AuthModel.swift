@@ -199,6 +199,10 @@ class AuthModel: ObservableObject {
   }
 
   private func handleSignedOutUser() {
+    if isDeletingAccount {
+      dependencies.emailChangeMarker.signedOutByHand()
+    }
+    dependencies.emailChangeMarker.sessionEnded()
     asksToSignInAfterEmailChange = dependencies.emailChangeMarker.explainsEndedSession
     authState = .signedOut
     logger.info("User is signed out")
@@ -342,6 +346,7 @@ class AuthModel: ObservableObject {
 
     isDeletingAccount = true
     errorState.isShowing = false
+    let deletedUserId = dependencies.auth.currentUser?.uid
 
     defer {
       isDeletingAccount = false
@@ -349,8 +354,9 @@ class AuthModel: ObservableObject {
 
     do {
       try await dependencies.accountDeletionService.deleteCurrentAccount(password: password)
-      dependencies.emailChangeMarker.clear()
-      asksToSignInAfterEmailChange = false
+      if let deletedUserId {
+        dependencies.emailChangeMarker.finish(by: deletedUserId)
+      }
       showMainView = false
       clearFields()
     } catch {

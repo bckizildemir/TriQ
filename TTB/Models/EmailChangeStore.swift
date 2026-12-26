@@ -101,7 +101,7 @@ final class EmailChangeStore {
         } catch {
             return nil
         }
-        marker.clear()
+        marker.finish(by: userId)
         if let pendingEmail, pendingEmail.caseInsensitiveCompare(authEmail) == .orderedSame {
             self.pendingEmail = nil
         }

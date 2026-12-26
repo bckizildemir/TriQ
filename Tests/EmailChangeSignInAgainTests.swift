@@ -9,10 +9,14 @@ struct EmailChangeSignInAgainTests {
     private let marker = EmailChangeMarker.isolated()
     private let requester = MockAuthUser(uid: "user-1", email: "old@example.com")
 
-    private func makeModel(signedIn user: MockAuthUser? = nil) async -> (AuthModel, MockAuthProvider) {
+    private func makeModel(
+        signedIn user: MockAuthUser? = nil,
+        accountDeletionService: MockAccountDeletionPerforming = MockAccountDeletionPerforming()
+    ) async -> (AuthModel, MockAuthProvider) {
         let auth = MockAuthProvider()
         let (model, _, _, _) = makeAuthModelForTesting(
             auth: auth,
+            accountDeletionService: accountDeletionService,
             registersAuthListener: true,
             emailChangeMarker: marker
         )
@@ -32,8 +36,8 @@ struct EmailChangeSignInAgainTests {
         await model.reach(.signedOut)
     }
 
-    private func requestChange(sendError: (any Error)? = nil) async {
-        let changer = FakeProfileEmailChanger(signedInUserId: requester.uid)
+    private func requestChange(by user: MockAuthUser? = nil, sendError: (any Error)? = nil) async {
+        let changer = FakeProfileEmailChanger(signedInUserId: (user ?? requester).uid)
         changer.update { $0.sendError = sendError }
         await EmailChangeStore(changer: changer, marker: marker)
             .requestChange(to: "new@example.com", password: "secret", currentEmail: "old@example.com")
@@ -133,16 +137,65 @@ struct EmailChangeSignInAgainTests {
         #expect(model.asksToSignInAfterEmailChange)
     }
 
-    @Test func deletingTheAccountEndsTheRequest() async {
+    @Test func eachAccountKeepsItsOwnRequest() async {
+        let other = MockAuthUser(uid: "user-2", email: "other@example.com")
+        let (model, auth) = await makeModel(signedIn: requester)
+        await requestChange()
+        await model.signOut()
+        await endSession(on: model, auth)
+        await signIn(other, on: model, auth)
+        await requestChange(by: other)
+        await model.signOut()
+        await endSession(on: model, auth)
+
+        await signIn(requester, on: model, auth)
+        await endSession(on: model, auth)
+
+        #expect(model.asksToSignInAfterEmailChange)
+    }
+
+    /// Another device may have saved the new email already, so this one never sees it change.
+    @Test func aRequestExplainsOnlyOneEndedSession() async {
         let (model, auth) = await makeModel(signedIn: requester)
         await requestChange()
         await endSession(on: model, auth)
         #expect(model.asksToSignInAfterEmailChange)
+        await signIn(requester, on: model, auth)
 
-        await model.deleteAccount(password: "secret")
+        await endSession(on: model, auth)
+
+        #expect(model.asksToSignInAfterEmailChange == false)
+    }
+
+    /// The deletion service signs out before it returns, so the login screen is up while it runs.
+    @Test func deletingTheAccountNeverShowsTheNoticeAndEndsTheRequest() async {
+        let service = MockAccountDeletionPerforming()
+        await service.setBlocksUntilResume(true)
+        let (model, auth) = await makeModel(signedIn: requester, accountDeletionService: service)
+        await requestChange()
+
+        let deletion = Task { await model.deleteAccount(password: "secret") }
+        await service.waitUntilDeletionStarts()
+        await endSession(on: model, auth)
+        #expect(model.asksToSignInAfterEmailChange == false)
+        await service.resumePendingDeletion()
+        await deletion.value
 
         #expect(model.asksToSignInAfterEmailChange == false)
         #expect(marker.isRequested(by: requester.uid) == false)
+    }
+
+    @Test func deletingAnotherAccountKeepsTheRequest() async {
+        let (model, auth) = await makeModel(signedIn: requester)
+        await requestChange()
+        await model.signOut()
+        await endSession(on: model, auth)
+        await signIn(MockAuthUser(uid: "guest", isAnonymous: true), on: model, auth)
+
+        await model.deleteAccount(password: nil)
+        await endSession(on: model, auth)
+
+        #expect(marker.isRequested(by: requester.uid))
     }
 
     @Test func aChangeTheAppHasSavedEndsTheRequest() async {
