@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import TTB
 
-/// #314: opening the email link ends the session, and the sign-in screen has to say why.
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct EmailChangeSignInAgainTests {
@@ -126,7 +125,6 @@ struct EmailChangeSignInAgainTests {
         #expect(relaunched.asksToSignInAfterEmailChange == false)
     }
 
-    /// The mailed link still works after a sign-out, so the request must outlive it.
     @Test func openingTheLinkAfterSigningOutAndInAgainStillExplainsTheEndedSession() async {
         let (model, auth) = await makeModel(signedIn: requester)
         await requestChange()
@@ -168,7 +166,6 @@ struct EmailChangeSignInAgainTests {
         #expect(model.asksToSignInAfterEmailChange)
     }
 
-    /// Another device may have saved the new email already, so this one never sees it change.
     @Test func aRequestExplainsOnlyOneEndedSession() async {
         let (model, auth) = await makeModel(signedIn: requester)
         await requestChange()
@@ -181,7 +178,6 @@ struct EmailChangeSignInAgainTests {
         #expect(model.asksToSignInAfterEmailChange == false)
     }
 
-    /// The deletion service signs out before it returns, so the login screen is up while it runs.
     @Test func deletingTheAccountNeverShowsTheNoticeAndEndsTheRequest() async {
         let service = MockAccountDeletionPerforming()
         await service.setBlocksUntilResume(true)
@@ -227,9 +223,6 @@ struct EmailChangeSignInAgainTests {
         #expect(model.asksToSignInAfterEmailChange == false)
     }
 
-    // MARK: While a request runs
-
-    /// The mail answer comes after the user signed out and someone else signed in.
     @Test func aLateMailAnswerKeepsTheRequestAndLeavesTheNextUserAlone() async {
         let gate = TestGate()
         let store = EmailChangeStore(
@@ -312,7 +305,6 @@ struct EmailChangeSignInAgainTests {
         #expect(marker.isRequested(by: requester.uid))
     }
 
-    /// The live changer sends for whoever is signed in at that moment.
     @Test func noMailIsSentWhenTheUserChangesDuringThePasswordCheck() async {
         let gate = TestGate()
         let changer = FakeProfileEmailChanger(reauthenticateGate: gate)
@@ -328,8 +320,6 @@ struct EmailChangeSignInAgainTests {
 
         #expect(changer.sentTo.isEmpty)
     }
-
-    // MARK: The open app
 
     private func makeProfile(userId: String, changer: FakeProfileEmailChanger) -> ProfileModel {
         ProfileModel(
@@ -347,7 +337,7 @@ struct EmailChangeSignInAgainTests {
         let changer = FakeProfileEmailChanger(authEmail: "new@example.com")
         let profile = makeProfile(userId: requester.uid, changer: changer)
 
-        await profile.checkRequestedEmailChange()
+        await profile.syncRequestedEmailChange()
 
         #expect(profile.email == "new@example.com")
     }
@@ -358,7 +348,7 @@ struct EmailChangeSignInAgainTests {
         let changer = FakeProfileEmailChanger(authEmail: "new@example.com")
         let profile = makeProfile(userId: userId, changer: changer)
 
-        await profile.checkRequestedEmailChange()
+        await profile.syncRequestedEmailChange()
 
         #expect(changer.reloadCount == 0)
         #expect(profile.email == "old@example.com")
@@ -368,7 +358,7 @@ struct EmailChangeSignInAgainTests {
         let changer = FakeProfileEmailChanger(authEmail: "new@example.com")
         let profile = makeProfile(userId: requester.uid, changer: changer)
 
-        await profile.checkRequestedEmailChange()
+        await profile.syncRequestedEmailChange()
 
         #expect(changer.reloadCount == 0)
     }

@@ -168,7 +168,6 @@ class AuthModel: ObservableObject {
     _ user: AuthModelUser,
     expectedGeneration: UInt? = nil
   ) async {
-    // Before the wait: the server can end this session while the user document loads.
     dependencies.emailChangeMarker.signedIn(as: user.uid)
     await dependencies.userDocumentManager.ensureExists(for: user)
     guard shouldCommitAuthenticatedUser(user, expectedGeneration: expectedGeneration) else {
@@ -201,7 +200,7 @@ class AuthModel: ObservableObject {
 
   private func handleSignedOutUser() {
     if isDeletingAccount {
-      dependencies.emailChangeMarker.signedOutByHand()
+      dependencies.emailChangeMarker.forgetSession()
     }
     dependencies.emailChangeMarker.sessionEnded()
     asksToSignInAfterEmailChange = dependencies.emailChangeMarker.explainsEndedSession
@@ -334,7 +333,7 @@ class AuthModel: ObservableObject {
   func signOut() async {
     do {
       try dependencies.auth.signOut()
-      dependencies.emailChangeMarker.signedOutByHand()
+      dependencies.emailChangeMarker.forgetSession()
       showMainView = false
     } catch {
       showError(message: error.localizedDescription)

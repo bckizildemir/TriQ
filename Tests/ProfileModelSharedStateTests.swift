@@ -223,7 +223,7 @@ struct ProfileModelSharedStateTests {
 private struct StubEmailChanger: ProfileEmailChanging {
     func authEmail() -> String? { "saved@example.com" }
     func reloadedAuthEmail(forUserId userId: String) async throws -> String? { "saved@example.com" }
-    func reauthenticate(password: String) async throws {}
-    func sendVerification(beforeUpdatingEmail newEmail: String) async throws -> String { "user-1" }
+    func reauthenticate(password: String) async throws -> String { "user-1" }
+    func sendVerification(beforeUpdatingEmail newEmail: String, forUserId userId: String) async throws {}
     func writeStoredEmail(userId: String, username: String, email: String) async throws {}
 }

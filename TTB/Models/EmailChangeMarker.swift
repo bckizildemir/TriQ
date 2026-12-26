@@ -1,11 +1,7 @@
 import Foundation
 
-/// Remembers on this device which accounts asked for a new email and have not seen it finish (#314).
-///
 /// Opening the mailed link ends every session of the account, often while the app is closed, so the
-/// sign-in screen needs this to say why the user is signed out. A request outlives a sign-out by
-/// hand, because the link still works then. It explains one ended session: a later one has another
-/// reason. It holds account ids, no email.
+/// sign-in screen needs this to say why the user is signed out (#314).
 struct EmailChangeMarker {
     private static let requesterIdsKey = "emailChange.requesterIds"
     private static let sessionUserIdKey = "emailChange.sessionUserId"
@@ -17,7 +13,6 @@ struct EmailChangeMarker {
         self.defaults = defaults
     }
 
-    /// The last session that ended was a requester's, and they did not end it by hand.
     var explainsEndedSession: Bool {
         defaults.bool(forKey: Self.explainsEndedSessionKey)
     }
@@ -39,12 +34,10 @@ struct EmailChangeMarker {
         defaults.removeObject(forKey: Self.explainsEndedSessionKey)
     }
 
-    func signedOutByHand() {
+    func forgetSession() {
         defaults.removeObject(forKey: Self.sessionUserIdKey)
     }
 
-    /// Also runs at each launch without a session, so it keeps the explanation the user has not
-    /// acted on.
     func sessionEnded() {
         guard let userId = defaults.string(forKey: Self.sessionUserIdKey) else { return }
         defaults.removeObject(forKey: Self.sessionUserIdKey)

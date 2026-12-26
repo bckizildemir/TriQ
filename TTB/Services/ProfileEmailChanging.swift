@@ -14,12 +14,12 @@ protocol ProfileEmailChanging: Sendable {
     func reloadedAuthEmail(forUserId userId: String) async throws -> String?
 
     /// Proves the user knows the current password. Firebase asks for it before a sensitive change.
-    func reauthenticate(password: String) async throws
+    /// Returns the id of that user.
+    func reauthenticate(password: String) async throws -> String
 
     /// Mails a link to `newEmail`. Auth keeps the old email until the user opens it.
-    ///
-    /// - Returns: the id of the user whose email the link changes.
-    func sendVerification(beforeUpdatingEmail newEmail: String) async throws -> String
+    /// Throws without sending when the signed-in user is no longer `userId`.
+    func sendVerification(beforeUpdatingEmail newEmail: String, forUserId userId: String) async throws
 
     /// Writes `email` to the user document and the username registry, which `resolveUsername`
     /// reads at username sign-in. Keeps `username`. Throws without writing when the signed-in user
@@ -45,18 +45,20 @@ struct LiveProfileEmailChanger: ProfileEmailChanging {
         return user.email
     }
 
-    func reauthenticate(password: String) async throws {
+    func reauthenticate(password: String) async throws -> String {
         guard let user = Auth.auth().currentUser, let email = user.email else {
             throw EmailChangeFailure.notAvailable
         }
         let credential = EmailAuthProvider.credential(withEmail: email, password: password)
         try await user.reauthenticateAsync(with: credential)
+        return user.uid
     }
 
-    func sendVerification(beforeUpdatingEmail newEmail: String) async throws -> String {
-        guard let user = Auth.auth().currentUser else { throw EmailChangeFailure.notAvailable }
+    func sendVerification(beforeUpdatingEmail newEmail: String, forUserId userId: String) async throws {
+        guard let user = Auth.auth().currentUser, user.uid == userId else {
+            throw EmailChangeFailure.notAvailable
+        }
         try await user.sendEmailVerificationAsync(beforeUpdatingEmail: newEmail)
-        return user.uid
     }
 
     func writeStoredEmail(userId: String, username: String, email: String) async throws {

@@ -247,9 +247,7 @@ class ProfileModel: ObservableObject {
     }
   }
 
-  /// A user who opened the link in the mail app, or on another device, would otherwise see the old
-  /// email until the next launch (#314).
-  func checkRequestedEmailChange() async {
+  func syncRequestedEmailChange() async {
     guard emailChange.isChangeRequested(by: userId) else { return }
     await syncStoredEmail(forUserId: userId)
   }
@@ -329,7 +327,7 @@ class ProfileModel: ObservableObject {
         email = data["email"] as? String ?? ""
         loadedEmail = email
       }
-      await checkRequestedEmailChange()
+      await syncRequestedEmailChange()
     } catch {
       guard userId == refreshedUserId else { return }
       showStatisticsError(error)

@@ -30,7 +30,6 @@ struct TestGate: Sendable {
 }
 
 extension EmailChangeMarker {
-    /// A marker that shares nothing with other tests or with the app.
     static func isolated() -> EmailChangeMarker {
         guard let defaults = UserDefaults(suiteName: UUID().uuidString) else {
             preconditionFailure("No defaults for a new suite name")
@@ -99,16 +98,16 @@ final class FakeProfileEmailChanger: ProfileEmailChanging, Sendable {
         return state.withLock { $0.authEmail }
     }
 
-    func reauthenticate(password: String) async throws {
+    func reauthenticate(password: String) async throws -> String {
         await reauthenticateGate?.pass()
         if let error = state.withLock({ $0.reauthenticateError }) { throw error }
+        return signedInUserId
     }
 
-    func sendVerification(beforeUpdatingEmail newEmail: String) async throws -> String {
+    func sendVerification(beforeUpdatingEmail newEmail: String, forUserId userId: String) async throws {
         await sendGate?.pass()
         if let error = state.withLock({ $0.sendError }) { throw error }
         state.withLock { $0.sentTo.append(newEmail) }
-        return signedInUserId
     }
 
     func writeStoredEmail(userId: String, username: String, email: String) async throws {
