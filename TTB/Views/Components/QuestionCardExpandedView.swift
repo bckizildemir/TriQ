@@ -332,23 +332,26 @@ struct QuestionCardExpandedView: View {
                 }
             }
 
-            ToolbarItem(placement: .topBarTrailing) {
-                Group {
-                    if isUploading {
-                        ProgressView()
-                    } else {
-                        Label(
-                            String(localized: "question.expanded.saveAccessibility"),
-                            systemImage: "checkmark"
-                        )
-                        .labelStyle(.iconOnly)
+            // Behind the notice the tick is there only while an answer still has to be saved.
+            if !showsNotice || holdsAnswer {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Group {
+                        if isUploading {
+                            ProgressView()
+                        } else {
+                            Label(
+                                String(localized: "question.expanded.saveAccessibility"),
+                                systemImage: "checkmark"
+                            )
+                            .labelStyle(.iconOnly)
+                        }
                     }
+                    .saveTickButton(replayCount: saveTickReplayCount, action: saveAndClose)
+                    .disabled(isUploading)
+                    .accessibilityIdentifier("question-card-fullscreen-save")
+                    .accessibilityLabel(String(localized: "question.expanded.saveAccessibility"))
+                    .accessibilityHint(String(localized: "question.expanded.saveHint"))
                 }
-                .saveTickButton(replayCount: saveTickReplayCount, action: saveAndClose)
-                .disabled(isUploading)
-                .accessibilityIdentifier("question-card-fullscreen-save")
-                .accessibilityLabel(String(localized: "question.expanded.saveAccessibility"))
-                .accessibilityHint(String(localized: "question.expanded.saveHint"))
             }
 
             if !showsNotice {
