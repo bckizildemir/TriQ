@@ -261,8 +261,10 @@ actor AIService: AIServiceProtocol {
     /// Drops the simple Markdown marks a model adds. Answers are shown and saved as plain text.
     static func plainAnswer(_ answer: String) -> String {
         answer
-            .replacing(/\*\*(.+?)\*\*/) { $0.output.1 }
-            .replacing(/__(.+?)__/) { $0.output.1 }
+            // Only marks that stand around words: "2**3" and "__init__" are not emphasis.
+            .replacing(/(^|[^\w*])\*\*([^\s*](?:[^*]*[^\s*])?)\*\*(?![\w*])/) { "\($0.output.1)\($0.output.2)" }
+            // Underscores only around a phrase: one word between them is usually a name in code.
+            .replacing(/(^|\W)__([^\s_][^_]*\s[^_]*[^\s_])__(?!\w)/) { "\($0.output.1)\($0.output.2)" }
             .replacing(/`([^`]+)`/) { $0.output.1 }
             .replacing(/^#{1,6}\s+/, with: "")
     }
