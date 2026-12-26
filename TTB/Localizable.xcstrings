@@ -14288,6 +14288,24 @@
         }
       }
     },
+    "question.hidden.backToAnswer" : {
+      "comment" : "Button on the notice over the answer editor, after a failed save.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back to my answer"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cevabıma dön"
+          }
+        }
+      }
+    },
     "question.hidden.unsavedAnswer" : {
       "extractionState" : "manual",
       "localizations" : {

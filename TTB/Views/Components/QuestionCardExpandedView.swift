@@ -71,8 +71,7 @@ struct QuestionCardExpandedView: View {
     @State private var isConfirmingClose = false
     /// The draft at the moment the reader chose to block without saving it.
     @State private var givenUpDraft: AnswerDraft?
-    @State private var isSavingBehindNotice = false
-    @State private var didFailToSaveBehindNotice = false
+    @State private var noticeSave = BehindNoticeSave()
 
     @State private var presentedAnswerImage: PresentedAnswerImage?
     /// Previews of Pexels suggestions that finished loading, by suggestion id. Handed to Save so the
@@ -233,11 +232,13 @@ struct QuestionCardExpandedView: View {
 
     var body: some View {
         Group {
-            if isQuestionHidden {
+            if showsNotice {
                 HiddenQuestionNotice(
                     hasUnsavedAnswer: holdsAnswer,
-                    isSaving: isSavingBehindNotice,
-                    onRetrySave: retryBehindNotice
+                    isQuestionHidden: isQuestionHidden,
+                    isSaving: noticeSave.state == .saving,
+                    onRetrySave: retryBehindNotice,
+                    onBackToEditor: backToEditor
                 )
             } else {
                 editor
@@ -273,7 +274,7 @@ struct QuestionCardExpandedView: View {
         .draftDismissalGuard(
             hasUnsavedChanges: holdsAnswer,
             // The swipe's own "save" closes before the result, so a hidden question does not offer it.
-            offersSave: !isQuestionHidden,
+            offersSave: !showsNotice,
             onSave: { _ = commitDraft() }
         )
         .modifier(UnsavedDraftRecovery(
@@ -350,7 +351,7 @@ struct QuestionCardExpandedView: View {
                 .accessibilityHint(String(localized: "question.expanded.saveHint"))
             }
 
-            if !isQuestionHidden {
+            if !showsNotice {
                 ToolbarItemGroup(placement: .bottomBar) {
                     QuestionCreatorAttributionView(question: currentQuestion, textAlignment: .center)
                         .frame(maxWidth: .infinity, alignment: .center)
@@ -1232,7 +1233,7 @@ struct QuestionCardExpandedView: View {
     /// Saves the draft, then closes once.
     private func saveAndClose() {
         guard !isUploading else { return }
-        guard !isQuestionHidden else {
+        guard !showsNotice else {
             saveBehindNotice()
             return
         }
@@ -1245,45 +1246,51 @@ struct QuestionCardExpandedView: View {
         dismissFullscreen()
     }
 
-    /// Whether closing could lose an answer. Behind the notice a save that is still running counts:
-    /// if it fails after the close, nobody can reach the question to try again.
-    private var holdsAnswer: Bool {
-        hasUnsavedChanges
-            || (isQuestionHidden && answerDraftStore.hasUnsafeAnswer(for: [question.id], in: model))
+    /// The notice covers the editor: the question is hidden, or a save from the notice is not over.
+    private var showsNotice: Bool {
+        noticeSave.showsNotice(isQuestionHidden: isQuestionHidden)
     }
 
     /// The "try again" of the notice, only after a save from there failed.
     private var retryBehindNotice: (() -> Void)? {
-        guard didFailToSaveBehindNotice else { return nil }
+        guard noticeSave.state == .failed else { return nil }
         return { saveBehindNotice() }
+    }
+
+    /// The way back to the editor, once the question shows again after a failed save.
+    private var backToEditor: (() -> Void)? {
+        guard noticeSave.state == .failed, !isQuestionHidden else { return nil }
+        return { noticeSave.keepEditing() }
+    }
+
+    /// Whether closing could lose an answer. Behind the notice a save that is still running counts:
+    /// if it fails after the close, nobody can reach the question to try again.
+    private var holdsAnswer: Bool {
+        hasUnsavedChanges
+            || (showsNotice && answerDraftStore.hasUnsafeAnswer(for: [question.id], in: model))
     }
 
     /// The editor is behind the notice and is the only way to the answer: it closes once the save is
     /// confirmed, and otherwise stays, with the draft handed back by `UnsavedDraftRecovery`.
     private func saveBehindNotice() {
-        guard !isSavingBehindNotice else { return }
-        isSavingBehindNotice = true
-        didFailToSaveBehindNotice = false
         uploadError = nil
 
         Task {
-            defer { isSavingBehindNotice = false }
-            let isSaved = await answerDraftStore.saveConfirmed(
-                draft,
-                baseline: openedAnswer,
-                for: question.id,
-                previewImages: loadedPreviewImages(),
-                authorID: question.createdBy,
-                in: model
-            )
-            // The reader can have discarded the answer meanwhile.
-            guard !isClosing else { return }
-            if isSaved {
-                Haptics.playSuccess(for: "save-success")
-                dismissFullscreen()
-            } else {
-                didFailToSaveBehindNotice = true
+            let submitted = draft
+            let closes = await noticeSave.run(submitted, current: { draft }) {
+                await answerDraftStore.saveConfirmed(
+                    submitted,
+                    baseline: openedAnswer,
+                    for: question.id,
+                    previewImages: loadedPreviewImages(),
+                    authorID: question.createdBy,
+                    in: model
+                )
             }
+            // The reader can have discarded the answer meanwhile.
+            guard closes, !isClosing else { return }
+            Haptics.playSuccess(for: "save-success")
+            dismissFullscreen()
         }
     }
 

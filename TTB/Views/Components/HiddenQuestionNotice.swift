@@ -5,15 +5,21 @@ import SwiftUI
 struct HiddenQuestionNotice: View {
     /// The reader's answer is still in the editor behind this notice.
     let hasUnsavedAnswer: Bool
+    /// False while a save from here holds the notice over a question that shows again.
+    var isQuestionHidden = true
     var isSaving = false
     /// Set after a save from here failed.
     var onRetrySave: (() -> Void)?
+    /// Set after a failed save once the question shows again.
+    var onBackToEditor: (() -> Void)?
 
     @Environment(ContentSafetyStore.self) private var contentSafety: ContentSafetyStore?
 
     var body: some View {
         VStack(spacing: 16) {
-            if contentSafety?.needsRetry == true {
+            if !isQuestionHidden {
+                EmptyView()
+            } else if contentSafety?.needsRetry == true {
                 BlockListRetryNotice()
             } else if contentSafety?.isBlockListPending == true {
                 ProgressView(String(localized: "common.loading"))
@@ -41,6 +47,10 @@ struct HiddenQuestionNotice: View {
             } else if hasUnsavedAnswer, let onRetrySave {
                 Button(String(localized: "common.retry"), action: onRetrySave)
                     .buttonStyle(.bordered)
+            }
+
+            if !isSaving, let onBackToEditor {
+                Button(String(localized: .questionHiddenBackToAnswer), action: onBackToEditor)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
