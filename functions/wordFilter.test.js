@@ -37,6 +37,15 @@ test("hasBlockedWord finds a word next to digits, signs and decomposed letters",
   }
 });
 
+test("hasBlockedWord finds shouted words without Turkish letters that have no innocent reading", () => {
+  for (const text of ["SIKTILER", "Bizi SIKTILER!", "SIKECEM"]) {
+    assert.equal(hasBlockedWord(text), true, text);
+  }
+  for (const text of ["SIKTI", "SIKTILAR", "sıktılar", "SIKACAK"]) {
+    assert.equal(hasBlockedWord(text), false, text);
+  }
+});
+
 test("hasBlockedWord leaves innocent words alone", () => {
   for (const text of [
     "klasik", "müzik", "sık sık", "SIK SIK", "CANIMI SIKTI", "SIKICI", "sıkıcı", "eksiktir", "klasiktir",
