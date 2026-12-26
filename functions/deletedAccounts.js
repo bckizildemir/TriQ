@@ -11,6 +11,18 @@ const DELETED_ACCOUNTS_COLLECTION = "deletedAccounts";
 // the user keeps the account.
 const MARKER_LIFETIME_MS = 2 * 60 * 60 * 1000;
 
+/**
+ * What the block answers. A deletion that failed halfway leaves the account with its marker, so
+ * this must not say the account is gone. The app shows its own localized text for `reason`.
+ */
+function accountDeletionRefusal() {
+  return new HttpsError(
+    "unauthenticated",
+    "Account deletion was started, so this can't be changed now. Delete the account again to finish, or try again in 2 hours.",
+    { reason: "account-deletion" }
+  );
+}
+
 function markerRef(db, uid) {
   return db.collection(DELETED_ACCOUNTS_COLLECTION).doc(uid);
 }
@@ -56,7 +68,7 @@ async function isAccountDeleted({ db, uid, now = new Date() }) {
 /** Reads the marker inside the caller's transaction, so a write cannot land after deletion starts. */
 async function assertLiveAccountInTransaction(transaction, db, uid, now = new Date()) {
   if (markerIsLive(await transaction.get(markerRef(db, uid)), now)) {
-    throw new HttpsError("unauthenticated", "This account was deleted.");
+    throw accountDeletionRefusal();
   }
 }
 
@@ -73,7 +85,7 @@ function withLiveAccount({ db }, handler) {
   return async (request) => {
     const uid = request.auth?.uid;
     if (uid && await isAccountDeleted({ db, uid })) {
-      throw new HttpsError("unauthenticated", "This account was deleted.");
+      throw accountDeletionRefusal();
     }
     return handler(request);
   };
@@ -82,6 +94,7 @@ function withLiveAccount({ db }, handler) {
 module.exports = {
   DELETED_ACCOUNTS_COLLECTION,
   MARKER_LIFETIME_MS,
+  accountDeletionRefusal,
   assertLiveAccountInTransaction,
   isAccountDeleted,
   markAccountDeleted,

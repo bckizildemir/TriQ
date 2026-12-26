@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 
 const { deleteOwnAccountData } = require("./accountDeletion");
-const { isAccountDeleted } = require("./deletedAccounts");
+const { isAccountDeleted, withLiveAccount } = require("./deletedAccounts");
 
 function dbWithFailingProfileRead() {
   const documents = new Map();
@@ -196,4 +196,31 @@ test("an upload that lands during the purge is removed before deletion finishes"
 
   await deleteOwnAccountData({ db, bucket, auth: { deleteUser: async () => {} }, uid: "u1" });
   assert.deepEqual([...files], []);
+});
+
+// The marker is written first, so a failure right after it leaves a live account that is blocked.
+// What the block says must not claim the account is gone (codex-46).
+test("a deletion that fails right after marking does not call the account deleted", async () => {
+  const db = dbWithFailingProfileRead();
+  db.runTransaction = async (callback) => callback({
+    get: async () => ({ data: () => ({ username: "User" }) }),
+    set: (ref, data) => db.documents.set(ref.path, data),
+  });
+  let authDeleted = false;
+
+  await assert.rejects(() => deleteOwnAccountData({
+    db,
+    bucket: {},
+    auth: { deleteUser: async () => { authDeleted = true; } },
+    uid: "u1",
+  }));
+  const guarded = withLiveAccount({ db }, async () => "ran");
+
+  await assert.rejects(() => guarded({ auth: { uid: "u1" } }), (error) => {
+    assert.equal(error.code, "unauthenticated");
+    assert.deepEqual(error.details, { reason: "account-deletion" });
+    assert.doesNotMatch(error.message, /was deleted/i);
+    return true;
+  });
+  assert.equal(authDeleted, false);
 });

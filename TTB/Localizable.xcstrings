@@ -9058,6 +9058,24 @@
         }
       }
     },
+    "callable.error.accountDeletion" : {
+      "comment" : "A change was refused because the account's deletion was started and is not confirmed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account deletion was started, so this can’t be changed now. Delete the account again to finish, or try again in 2 hours."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hesap silme başlatıldığı için bu şu an değiştirilemiyor. Bitirmek için hesabı yeniden sil ya da 2 saat sonra tekrar dene."
+          }
+        }
+      }
+    },
     "callable.error.appVerification" : {
       "extractionState" : "manual",
       "localizations" : {

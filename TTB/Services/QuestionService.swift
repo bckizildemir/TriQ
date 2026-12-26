@@ -181,12 +181,14 @@ actor QuestionService {
             attribution?.firestoreValue ?? [:]
         }
 
-        _ = try await Functions.europeWest1.httpsCallable("saveQuestionAnswers").call([
-            "questionId": questionId,
-            "answers": answers,
-            "imageURLs": urlsForFunctions,
-            "imageAttributions": attributionsForFunctions,
-        ])
+        _ = try await CallableRefusal.namingAccountDeletion {
+            try await Functions.europeWest1.httpsCallable("saveQuestionAnswers").call([
+                "questionId": questionId,
+                "answers": answers,
+                "imageURLs": urlsForFunctions,
+                "imageAttributions": attributionsForFunctions,
+            ])
+        }
     }
 
     // MARK: - Ranked Most-Answered Queries

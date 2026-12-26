@@ -1,6 +1,6 @@
 const crypto = require("node:crypto");
 const { isDocId } = require("./firestoreIds");
-const { isAccountDeleted } = require("./deletedAccounts");
+const { accountDeletionRefusal, isAccountDeleted } = require("./deletedAccounts");
 
 let HttpsError;
 try {
@@ -181,7 +181,7 @@ function requireAuthenticated(user) {
 
 async function refuseDeletedAccount(db, uid) {
   if (await isAccountDeleted({ db, uid })) {
-    throw new HttpsError("unauthenticated", "This account was deleted.");
+    throw accountDeletionRefusal();
   }
 }
 

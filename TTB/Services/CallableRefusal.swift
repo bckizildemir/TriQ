@@ -15,6 +15,9 @@ enum CallableRefusal: Equatable {
     case tryAgainShortly
     /// The App Check token was missing, invalid, or already used (`app-check-replay`).
     case appVerification
+    /// The account's deletion was started and is not confirmed, so the server takes no change
+    /// (`account-deletion`, `functions/deletedAccounts.js`).
+    case accountDeletion
 
     /// The refusal this error carries, or nil when it is not one. An `unauthenticated` error that
     /// names the provider key is a server configuration fault, not an App Check refusal.
@@ -31,7 +34,9 @@ enum CallableRefusal: Equatable {
             default: self = .tryAgainShortly
             }
         case .unauthenticated:
-            if reason == "app-check-replay" {
+            if reason == "account-deletion" {
+                self = .accountDeletion
+            } else if reason == "app-check-replay" {
                 self = .appVerification
             } else if error.localizedDescription.lowercased().contains("provider key") {
                 return nil
@@ -61,6 +66,8 @@ enum CallableRefusal: Equatable {
             return String(localized: "ai.error.rateLimit")
         case .appVerification:
             return String(localized: "callable.error.appVerification")
+        case .accountDeletion:
+            return String(localized: "callable.error.accountDeletion")
         }
     }
 
@@ -71,5 +78,28 @@ enum CallableRefusal: Equatable {
         utc.timeZone = .gmt
         let startOfToday = utc.startOfDay(for: now)
         return utc.date(byAdding: .day, value: 1, to: startOfToday) ?? startOfToday.addingTimeInterval(86_400)
+    }
+}
+
+extension CallableRefusal {
+    /// The server's deletion block with the app's own text in place of the server's English. Domain,
+    /// code and details stay, so retry and refusal rules read it as before.
+    static func namingAccountDeletion(_ error: any Error) -> any Error {
+        let nsError = error as NSError
+        guard CallableRefusal(nsError) == .accountDeletion else { return error }
+        var userInfo = nsError.userInfo
+        userInfo[NSLocalizedDescriptionKey] = CallableRefusal.accountDeletion.message
+        return NSError(domain: nsError.domain, code: nsError.code, userInfo: userInfo)
+    }
+
+    /// Runs a call to a callable the deletion block guards and whose error text the app may show.
+    nonisolated(nonsending) static func namingAccountDeletion<T>(
+        in call: nonisolated(nonsending) () async throws -> T
+    ) async throws -> T {
+        do {
+            return try await call()
+        } catch {
+            throw namingAccountDeletion(error)
+        }
     }
 }

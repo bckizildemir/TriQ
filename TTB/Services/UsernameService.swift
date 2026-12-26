@@ -52,7 +52,9 @@ final class UsernameService: Sendable {
     }
 
     do {
-      let result = try await Functions.europeWest1.httpsCallable("claimUsername").call(payload)
+      let result = try await CallableRefusal.namingAccountDeletion {
+          try await Functions.europeWest1.httpsCallable("claimUsername").call(payload)
+      }
       guard let data = result.data as? [String: Any],
         let claimedUsername = data["username"] as? String,
         let normalizedUsername = data["usernameNormalized"] as? String
@@ -104,7 +106,9 @@ final class UsernameService: Sendable {
     }
 
     do {
-      _ = try await Functions.europeWest1.httpsCallable("releaseUsername").call(payload)
+      _ = try await CallableRefusal.namingAccountDeletion {
+          try await Functions.europeWest1.httpsCallable("releaseUsername").call(payload)
+      }
     } catch {
       // Best-effort cleanup for failed guest upgrade attempts.
     }

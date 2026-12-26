@@ -101,9 +101,11 @@ actor FavoriteService {
             throw FavoriteError.invalidUserId
         }
 
-        let result = try await Functions.europeWest1.httpsCallable("toggleQuestionFavorite").call([
-            "questionId": questionId
-        ])
+        let result = try await CallableRefusal.namingAccountDeletion {
+            try await Functions.europeWest1.httpsCallable("toggleQuestionFavorite").call([
+                "questionId": questionId
+            ])
+        }
         guard let data = result.data as? [String: Any] else {
             throw FavoriteError.transactionFailed
         }
@@ -126,9 +128,11 @@ actor FavoriteService {
 
         // A client write to `favoriteUserIds` is rejected by firestore.rules, which lets a
         // non-admin update only `creatorUsername` on a question. The callable is the only path.
-        let result = try await Functions.europeWest1.httpsCallable("addQuestionFavorites").call([
-            "questionIds": questionIds
-        ])
+        let result = try await CallableRefusal.namingAccountDeletion {
+            try await Functions.europeWest1.httpsCallable("addQuestionFavorites").call([
+                "questionIds": questionIds
+            ])
+        }
         guard let data = result.data as? [String: Any] else {
             throw FavoriteError.transactionFailed
         }
@@ -169,10 +173,12 @@ extension FavoriteService: FavoriteServicing {
     /// The same callable as the toggle, told which state and which account it is for.
     func remove(questionId: String, userId: String) async throws {
         guard !userId.isEmpty else { throw FavoriteError.invalidUserId }
-        _ = try await Functions.europeWest1.httpsCallable("toggleQuestionFavorite").call([
-            "questionId": questionId,
-            "userId": userId,
-            "isFavorite": false
-        ] as [String: any Sendable])
+        _ = try await CallableRefusal.namingAccountDeletion {
+            try await Functions.europeWest1.httpsCallable("toggleQuestionFavorite").call([
+                "questionId": questionId,
+                "userId": userId,
+                "isFavorite": false
+            ] as [String: any Sendable])
+        }
     }
 }
