@@ -21,6 +21,8 @@ function you(v) {
     case "refresh":
     case "claim2":
       return "Account, finishing the upgrade";
+    case "retry":
+      return "Account, saving another name";
     case "release":
       return guest ? "Guest, letting the name go" : "Account, letting the name go";
     default:
@@ -42,8 +44,10 @@ function problems(v) {
     out.push("the profile shows a name it does not hold");
   if (v.up === "idle" && v.gAcct === "anonymous" && (v.owner === "g" || v.gName === "N"))
     out.push("the Guest kept the name");
-  if (v.up === "idle" && v.gAcct === "permanent" && !(v.owner === "g" && v.gName === "N"))
+  if (v.up === "idle" && v.gAcct === "permanent" && v.owner !== "g")
     out.push("the upgraded account has no username");
+  if (v.up === "idle" && v.gAcct === "permanent" && v.owner === "g" && v.gName !== "N")
+    out.push("the account holds a name its profile does not show");
   return out;
 }
 
@@ -97,13 +101,33 @@ export function step(action, from, to) {
     case "SignUpCleanup":
       return "the app deletes the new account";
     case "AppKilled":
-      // Hidden: from each step it lands where "saving fails" or "the name is saved, but the app
-      // gets an error" already lands, and it doubles the arrows. The model still checks it.
-      return null;
+      return "the app is closed";
     case "SignOut":
       return "you sign out";
     case "SomeoneElseClaims":
       return "someone else takes the name";
+    case "OpenForm":
+      return "you open the upgrade form";
+    case "CancelForm":
+      return "you close the form";
+    case "TakenWhileSuspended":
+      return "the app sleeps over 10 minutes; someone else takes the name";
+    case "LinkCommitsAnswerLost":
+      return "the email links, but the app gets an error";
+    case "Claim2Taken":
+      return "confirming the name: it is taken";
+    case "RetryTaps":
+      return "you try another name";
+    case "RetryCommits":
+      return "the other name is saved";
+    case "RetryFails":
+      return "saving the other name fails";
+    case "RetryCommitsAnswerLost":
+      return "the other name is saved, but the app gets an error";
+    case "LateReleaseSameName":
+      return "the old give-back of this name arrives late";
+    case "LateReleaseOtherName":
+      return "the give-back of an earlier name arrives late";
     case "Done":
       return null;
   }

@@ -16,7 +16,7 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 
 # Rules the code at the sync commit breaks (SKILL.md "Findings"). Edit only with a matching SKILL.md change.
-KNOWN_FINDINGS=""
+KNOWN_FINDINGS="FinishedUpgradeHasItsName LostNameIsRemembered HeldNameIsShown"
 
 if [ -z "${STATECHART:-}" ] || [ ! -x "$STATECHART" ]; then
   echo "Set STATECHART to the script of the /statechart skill (load /statechart; it names its script)." >&2
@@ -27,6 +27,8 @@ fi
 out=$(mktemp -d "${TMPDIR:-/tmp}/formal-guest-upgrade-identity.XXXXXX")
 work=$(mktemp -d "${TMPDIR:-/tmp}/formal-guest-upgrade-identity-work.XXXXXX")
 cp "$here/GuestUpgradeIdentity.tla" "$here/GuestUpgradeIdentity.cfg" "$here/view.mjs" "$work/"
+# The .cfg holds only rules that pass (Scripts/formal.sh runs it as written); the open ones are added here.
+for rule in $KNOWN_FINDINGS; do echo "INVARIANT $rule" >> "$work/GuestUpgradeIdentity.cfg"; done
 # statechart exits non-zero when a rule breaks, which is expected here; a missing report is not.
 (cd "$work" && "$STATECHART" GuestUpgradeIdentity.tla --config GuestUpgradeIdentity.cfg --view view.mjs --out "$out") || true
 if [ ! -s "$out/report.md" ] || grep -q "Rules not checked" "$out/report.md"; then

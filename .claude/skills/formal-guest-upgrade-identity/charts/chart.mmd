@@ -2,67 +2,55 @@
 title: "TriQ: a Guest becomes an account, and who holds the username"
 ---
 stateDiagram-v2
+  state "Legend" as legend {
+    lg0: Breaks HeldNameIsShown
+    lg1: Breaks FinishedUpgradeHasItsName or LostNameIsRemembered in some cases
+    lg2: Path to the FinishedUpgradeHasItsName or HeldNameIsShown or LostNameIsRemembered bug
+  }
+  class lg0 breaks
+  class lg1 mayBreak
+  class lg2 bugPath
   s0: Guest
-  s1: Signed out
-  s2: Guest, saving the username
-  s3: Guest (name taken by someone else)
-  s4: Guest, name saved, linking the email
-  s5: Guest, letting the name go
-  s6: Guest, saving the username (name taken by someone else)
-  s7: Signing up, saving the username
-  s8: Guest: the Guest kept the name
+  s1: Guest, saving the username
+  s2: Guest, name saved, linking the email
+  s3: Guest, letting the name go
+  s4: Account, letting the name go
+  s5: Guest: the Guest kept the name
+  s6: Guest, name saved, linking the email (name taken by someone else)
+  s7: Account (upgraded): the upgraded account has no username
+  s8: Account, finishing the upgrade (name taken by someone else)
   s9: Account, finishing the upgrade
-  s10: Account (signed up)
-  s11: Signing up, saving the username (name taken by someone else)
-  s12: Signed out: the name is stuck on an account nobody can use
-  s13: Account (upgraded)
-  s14: Sign-up failed, deleting the new account
-  s15: Account (signed up) (name taken by someone else)
-  s16: Signing up, saving the username: the name is stuck on an account nobody can use
-  s17: Sign-up failed, deleting the new account (name taken by someone else)
-  s18: Account (signed up): the name is stuck on an account nobody can use
-  s19: Sign-up failed, deleting the new account: the name is stuck on an account nobody can use
+  s10: Account (upgraded)
+  s11: Account (upgraded): the account holds a name its profile does not show
   [*] --> s0
-  s0 --> s1: you sign out
-  s0 --> s2: you tap Create account
-  s0 --> s3: someone else takes the name
-  s1 --> s7: you sign up
-  s2 --> s0: saving the name fails
-  s2 --> s4: the name is saved
-  s2 --> s5: the name is saved, but the app gets an error
-  s2 --> s6: someone else takes the name
-  s3 --> s1: you sign out
-  s3 --> s6: you tap Create account
-  s4 --> s5: linking the email fails
-  s4 --> s9: the email links
-  s5 --> s0: the name is let go
-  s5 --> s8: letting the name go fails
-  s1 --> s11: you sign up
-  s6 --> s3: saving the name fails or the name is taken
-  s7 --> s10: the name is saved or the name is taken, or saving it fails or the name is saved, but the app gets an error
-  s7 --> s11: someone else takes the name
-  s8 --> s3: someone else takes the name
-  s8 --> s2: you tap Create account
-  s8 --> s12: you sign out
-  s10 --> s1: you sign out
-  s10 --> s14: SignUpReleaseFails or SignUpReleases
-  s10 --> s15: someone else takes the name
-  s11 --> s15: the name is taken, or saving it fails
-  s2 --> s8: saving the name fails
-  s12 --> s1: someone else takes the name
-  s12 --> s16: you sign up
-  s9 --> s13: confirming the name fails or the name is confirmed
-  s13 --> s1: you sign out
-  s14 --> s1: the app deletes the new account
-  s14 --> s17: someone else takes the name
-  s14 --> s12: the app deletes the new account
-  s15 --> s17: SignUpReleaseFails or SignUpReleases
-  s16 --> s11: someone else takes the name
-  s16 --> s18: the name is taken, or saving it fails
-  s17 --> s1: the app deletes the new account
-  s18 --> s10: someone else takes the name
-  s18 --> s12: you sign out
-  s18 --> s15: someone else takes the name
-  s18 --> s19: SignUpReleaseFails or SignUpReleases
-  s19 --> s17: someone else takes the name
-  s19 --> s12: the app deletes the new account
+  s0 --> s0: you open the upgrade form
+  s0 --> s1: you tap Create account
+  s1 --> s2: the name is saved
+  s1 --> s3: the name is saved, but the app gets an error
+  s2 --> s4: the email links, but the app gets an error
+  s2 --> s6: the app sleeps over 10 minutes#59; someone else takes the name
+  s3 --> s5: letting the name go fails
+  s4 --> s7: the name is let go
+  s5 --> s1: you tap Create account
+  s6 --> s8: the email links
+  s8 --> s8: the sign-in token refreshes
+  s2 --> s9: the email links
+  s8 --> s7: confirming the name fails
+  s9 --> s10: the app is closed
+  s10 --> s11: the give-back of an earlier name arrives late
+  classDef breaks fill:#ffecee,stroke:#e72e3b,stroke-width:2.5px,color:#cd2834
+  classDef mayBreak fill:#fff3e6,stroke:#e8730c,stroke-width:2.5px,color:#b85a06
+  class s0 bugPath
+  class s1 bugPath
+  class s2 bugPath
+  class s3 bugPath
+  class s4 bugPath
+  class s5 bugPath
+  class s6 bugPath
+  class s7 mayBreak
+  class s7 bugPath
+  class s8 bugPath
+  class s9 bugPath
+  class s10 bugPath
+  class s11 breaks
+  class s11 bugPath

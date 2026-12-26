@@ -161,4 +161,57 @@ function holds(name, ok, detail) {
   );
 }
 
+// Open findings (2026-12-26, SKILL.md "Open findings"): the server half must still reproduce. When one
+// stops reproducing the server changed: update the model, check.sh KNOWN_FINDINGS and SKILL.md.
+function open(name, reproduces, detail) {
+  console.log(`${reproduces ? "OPEN      " : "GONE      "}  ${name}\n            ${detail}`);
+  if (!reproduces) failed += 1;
+}
+
+// HeldNameIsShown: the Guest tries name A, gives up on the release, tries name B and finishes; then
+// A's release arrives. It overwrites the profile, and B stays registered to the account.
+{
+  const db = fakeDb();
+  db.seed("users", "g", { ...guestDoc });
+  const as = (username, isAnonymous) =>
+    claimUsername({ db, user: { uid: "g" }, username, email: "a@b.co", isAnonymous, createServerTimestamp: () => TS });
+  await as("First", true);
+  await as("Second", true);
+  await as("Second", false);
+  await releaseUsername({
+    db, user: { uid: "g" }, username: "First", restoreUsername: "Guest User", restoreEmail: "",
+    restoreIsAnonymous: true, createServerTimestamp: () => TS,
+  });
+  const afterLate = db.doc("users", "g");
+  // The next name the person picks does not free B: claimUsername frees only what the profile shows.
+  await as("Third", false);
+  open(
+    "HeldNameIsShown (the release of an earlier name arrives late)",
+    afterLate.username === "Guest User" && db.doc("usernames", "second")?.uid === "g",
+    `users/g showed ${afterLate.username}; after picking Third, usernames/second.uid=${db.doc("usernames", "second")?.uid}.`,
+  );
+}
+
+// FinishedUpgradeHasItsName, server half: the name was taken while the app slept, so the final claim
+// is refused. The client half: two network errors instead of that answer count as success.
+{
+  const db = fakeDb();
+  db.seed("users", "g", { ...guestDoc });
+  await claim(db, "g", true);
+  await claim(db, "o", false, { isReclaimableHolder: async (uid) => (uid === "g" ? "anonymous" : null) })
+    .catch(() => {});
+  // TS is not a date, so the server counts the Guest's claim as older than the grace period.
+  let refused = false;
+  try {
+    await claim(db, "g", false);
+  } catch (e) {
+    refused = /already taken/.test(e.message);
+  }
+  open(
+    "FinishedUpgradeHasItsName (the name went to someone else before the link)",
+    refused && db.doc("users", "g").username === "Guest User",
+    `final claim refused: ${refused}; users/g.username=${db.doc("users", "g").username}.`,
+  );
+}
+
 process.exit(failed ? 1 : 0);
