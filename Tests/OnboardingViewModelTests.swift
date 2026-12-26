@@ -32,6 +32,43 @@ struct OnboardingViewModelTests {
         #expect(viewModel.isPrimaryActionEnabled)
     }
 
+    /// Seen on a restarted phone: the app stayed on the launch logo for good.
+    @Test(.timeLimit(.minutes(1)))
+    func loadingEndsWhileTheSystemNeverAnswersAboutNotifications() async {
+        let question = TestGate()
+        let viewModel = OnboardingViewModel(readNotificationStatus: {
+            await question.pass()
+            return .authorized
+        })
+
+        await viewModel.loadState(for: nil, isAnonymous: false)
+
+        #expect(viewModel.isLoading == false)
+        #expect(viewModel.notificationStatus == nil)
+
+        await question.waitUntilStarted()
+        question.open()
+        while viewModel.notificationStatus != .authorized { await Task.yield() }
+    }
+
+    @Test func aLateAnswerDoesNotReplaceANewerOne() async {
+        let question = TestGate()
+        var answers: [OnboardingPermissionStatus] = [.denied, .authorized]
+        let viewModel = OnboardingViewModel(readNotificationStatus: {
+            let answer = answers.removeFirst()
+            if answer == .denied { await question.pass() }
+            return answer
+        })
+        let first = Task { await viewModel.refreshPermissionStatuses() }
+        await question.waitUntilStarted()
+        await viewModel.refreshPermissionStatuses()
+
+        question.open()
+        await first.value
+
+        #expect(viewModel.notificationStatus == .authorized)
+    }
+
     @Test func finalStepNeedsLegalAcceptance() {
         let viewModel = OnboardingViewModel()
         viewModel.currentStep = .permissions
