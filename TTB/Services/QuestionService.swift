@@ -177,7 +177,7 @@ actor QuestionService {
         for questionId: String
     ) async throws {
         let urlsForFunctions: [String] = imageURLs.map { $0 ?? "" }
-        let attributionsForFunctions: [[String: Any]] = imageAttributions.map { attribution in
+        let attributionsForFunctions: [[String: String]] = imageAttributions.map { attribution in
             attribution?.firestoreValue ?? [:]
         }
 

@@ -7,7 +7,7 @@ struct AnswerImageAttribution: Hashable, Sendable {
     let photographerURL: String
     let photoURL: String
 
-    var firestoreValue: [String: Any] {
+    var firestoreValue: [String: String] {
         [
             "provider": provider,
             "photoId": photoId,

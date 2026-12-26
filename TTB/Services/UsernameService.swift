@@ -43,7 +43,7 @@ final class UsernameService: Sendable {
     email: String? = nil,
     isAnonymous: Bool? = nil
   ) async throws -> ClaimedUsername {
-    var payload: [String: Any] = ["username": username]
+    var payload: [String: any Sendable] = ["username": username]
     if let email {
       payload["email"] = email
     }
@@ -94,7 +94,7 @@ final class UsernameService: Sendable {
     restoreEmail: String?,
     restoreIsAnonymous: Bool?
   ) async {
-    var payload: [String: Any] = ["username": username]
+    var payload: [String: any Sendable] = ["username": username]
     if let restoreUsername {
       payload["restoreUsername"] = restoreUsername
     }
