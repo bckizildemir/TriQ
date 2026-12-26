@@ -11,11 +11,13 @@ struct EmailChangeSignInAgainTests {
 
     private func makeModel(
         signedIn user: MockAuthUser? = nil,
+        userDocumentManager: MockUserDocumentManager? = nil,
         accountDeletionService: MockAccountDeletionPerforming = MockAccountDeletionPerforming()
     ) async -> (AuthModel, MockAuthProvider) {
         let auth = MockAuthProvider()
         let (model, _, _, _) = makeAuthModelForTesting(
             auth: auth,
+            userDocumentManager: userDocumentManager,
             accountDeletionService: accountDeletionService,
             registersAuthListener: true,
             emailChangeMarker: marker
@@ -53,12 +55,24 @@ struct EmailChangeSignInAgainTests {
     }
 
     @Test func theNoticeIsStillThereAfterARelaunch() async {
+        let (model, auth) = await makeModel(signedIn: requester)
         await requestChange()
-        let (model, auth) = await makeModel()
-
         await endSession(on: model, auth)
 
-        #expect(model.asksToSignInAfterEmailChange)
+        let (relaunched, newAuth) = await makeModel()
+        await endSession(on: relaunched, newAuth)
+
+        #expect(relaunched.asksToSignInAfterEmailChange)
+    }
+
+    @Test func theNoticeShowsWhenTheSessionEndedWhileTheAppWasClosed() async {
+        _ = await makeModel(signedIn: requester)
+        await requestChange()
+
+        let (relaunched, newAuth) = await makeModel()
+        await endSession(on: relaunched, newAuth)
+
+        #expect(relaunched.asksToSignInAfterEmailChange)
     }
 
     @Test func aRelaunchWithTheOldSessionStillRemembersTheRequest() async {
@@ -72,8 +86,8 @@ struct EmailChangeSignInAgainTests {
     }
 
     @Test func signingInHidesTheNotice() async {
+        let (model, auth) = await makeModel(signedIn: requester)
         await requestChange()
-        let (model, auth) = await makeModel()
         await endSession(on: model, auth)
         #expect(model.asksToSignInAfterEmailChange)
 
@@ -211,6 +225,70 @@ struct EmailChangeSignInAgainTests {
         await endSession(on: model, auth)
 
         #expect(model.asksToSignInAfterEmailChange == false)
+    }
+
+    // MARK: While a request runs
+
+    /// The mail answer comes after the user signed out and someone else signed in.
+    @Test func aLateMailAnswerKeepsTheRequestAndLeavesTheNextUserAlone() async {
+        let gate = TestGate()
+        let store = EmailChangeStore(
+            changer: FakeProfileEmailChanger(signedInUserId: requester.uid, sendGate: gate),
+            marker: marker
+        )
+        let (model, auth) = await makeModel(signedIn: requester)
+        let request = Task {
+            await store.requestChange(to: "new@example.com", password: "secret", currentEmail: "old@example.com")
+        }
+        await gate.waitUntilStarted()
+        await model.signOut()
+        await endSession(on: model, auth)
+        store.reset()
+        await signIn(MockAuthUser(uid: "user-2", email: "other@example.com"), on: model, auth)
+
+        gate.open()
+        await request.value
+        await endSession(on: model, auth)
+
+        #expect(store.pendingEmail == nil)
+        #expect(model.asksToSignInAfterEmailChange == false)
+        #expect(marker.isRequested(by: requester.uid))
+    }
+
+    @Test func aSessionThatEndsWhileTheUserDocumentLoadsIsExplained() async {
+        let documents = MockUserDocumentManager()
+        let (model, auth) = await makeModel(signedIn: requester, userDocumentManager: documents)
+        await requestChange()
+        await model.signOut()
+        await endSession(on: model, auth)
+
+        documents.blockEnsure(for: requester.uid)
+        auth.emitAuthState(requester)
+        while documents.ensuredUserIDs.count < 2 { await Task.yield() }
+        auth.emitAuthState(nil)
+        while !model.asksToSignInAfterEmailChange { await Task.yield() }
+        documents.resumeEnsure(for: requester.uid)
+    }
+
+    @Test func savingAnEarlierChangeKeepsALaterRequest() async {
+        let gate = TestGate()
+        let changer = FakeProfileEmailChanger(authEmail: "first@example.com", writeGate: gate)
+        let store = EmailChangeStore(changer: changer, marker: marker)
+        let sync = Task {
+            await store.syncStoredEmailIfNeeded(
+                userId: requester.uid,
+                storedEmail: "old@example.com",
+                currentUsername: { "berke" }
+            )
+        }
+        await gate.waitUntilStarted()
+        await store.requestChange(to: "second@example.com", password: "secret", currentEmail: "first@example.com")
+
+        gate.open()
+
+        #expect(await sync.value == "first@example.com")
+        #expect(store.pendingEmail == "second@example.com")
+        #expect(marker.isRequested(by: requester.uid))
     }
 
     // MARK: The open app

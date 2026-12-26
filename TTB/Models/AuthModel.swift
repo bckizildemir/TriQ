@@ -168,13 +168,14 @@ class AuthModel: ObservableObject {
     _ user: AuthModelUser,
     expectedGeneration: UInt? = nil
   ) async {
+    // Before the wait: the server can end this session while the user document loads.
+    dependencies.emailChangeMarker.signedIn(as: user.uid)
     await dependencies.userDocumentManager.ensureExists(for: user)
     guard shouldCommitAuthenticatedUser(user, expectedGeneration: expectedGeneration) else {
       return
     }
 
     authState = .authenticated
-    dependencies.emailChangeMarker.signedIn(as: user.uid)
     asksToSignInAfterEmailChange = false
     logger.info("User is signed in: \(user.uid)")
     let sixMonthsInSeconds: TimeInterval = 180 * 24 * 60 * 60

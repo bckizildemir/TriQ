@@ -29,6 +29,9 @@ final class EmailChangeStore {
 
     @ObservationIgnored private let marker: EmailChangeMarker
 
+    /// Goes up when the signed-in user changes, so a late answer does not reach the next user.
+    @ObservationIgnored private var userGeneration = 0
+
     init(
         changer: any ProfileEmailChanging,
         marker: EmailChangeMarker
@@ -58,13 +61,16 @@ final class EmailChangeStore {
         }
 
         state = .sending
+        let generation = userGeneration
         do {
             try await changer.reauthenticate(password: password)
             let requesterId = try await changer.sendVerification(beforeUpdatingEmail: trimmedEmail)
-            pendingEmail = trimmedEmail
             marker.request(by: requesterId)
+            guard generation == userGeneration else { return }
+            pendingEmail = trimmedEmail
             state = .idle
         } catch {
+            guard generation == userGeneration else { return }
             state = .failed(EmailChangeFailure(error: error))
         }
     }
@@ -101,10 +107,12 @@ final class EmailChangeStore {
         } catch {
             return nil
         }
-        marker.finish(by: userId)
-        if let pendingEmail, pendingEmail.caseInsensitiveCompare(authEmail) == .orderedSame {
-            self.pendingEmail = nil
+        // A link to another address, asked for meanwhile, still works.
+        if let pendingEmail, pendingEmail.caseInsensitiveCompare(authEmail) != .orderedSame {
+            return authEmail
         }
+        marker.finish(by: userId)
+        pendingEmail = nil
         return authEmail
     }
 
@@ -118,6 +126,7 @@ final class EmailChangeStore {
 
     /// Clears the state when the signed-in user changes, so the next user sees no stale banner.
     func reset() {
+        userGeneration += 1
         state = .idle
         pendingEmail = nil
     }

@@ -28,7 +28,6 @@ struct EmailChangeMarker {
 
     func request(by userId: String) {
         requesterIds = requesterIds.filter { $0 != userId } + [userId]
-        defaults.set(userId, forKey: Self.sessionUserIdKey)
     }
 
     func finish(by userId: String) {

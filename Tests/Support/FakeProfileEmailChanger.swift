@@ -61,17 +61,23 @@ final class FakeProfileEmailChanger: ProfileEmailChanging, Sendable {
     private let signedInUserId: String
     private let reloadGate: TestGate?
     private let reauthenticateGate: TestGate?
+    private let sendGate: TestGate?
+    private let writeGate: TestGate?
 
     init(
         authEmail: String? = "old@example.com",
         signedInUserId: String = "user-1",
         reloadGate: TestGate? = nil,
-        reauthenticateGate: TestGate? = nil
+        reauthenticateGate: TestGate? = nil,
+        sendGate: TestGate? = nil,
+        writeGate: TestGate? = nil
     ) {
         state = Mutex(State(authEmail: authEmail))
         self.signedInUserId = signedInUserId
         self.reloadGate = reloadGate
         self.reauthenticateGate = reauthenticateGate
+        self.sendGate = sendGate
+        self.writeGate = writeGate
     }
 
     var sentTo: [String] { state.withLock { $0.sentTo } }
@@ -99,12 +105,14 @@ final class FakeProfileEmailChanger: ProfileEmailChanging, Sendable {
     }
 
     func sendVerification(beforeUpdatingEmail newEmail: String) async throws -> String {
+        await sendGate?.pass()
         if let error = state.withLock({ $0.sendError }) { throw error }
         state.withLock { $0.sentTo.append(newEmail) }
         return signedInUserId
     }
 
     func writeStoredEmail(userId: String, username: String, email: String) async throws {
+        await writeGate?.pass()
         if let error = state.withLock({ $0.writeError }) { throw error }
         state.withLock { $0.writeRecords.append(Write(userId: userId, username: username, email: email)) }
     }
