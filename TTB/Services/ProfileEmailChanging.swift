@@ -17,7 +17,9 @@ protocol ProfileEmailChanging: Sendable {
     func reauthenticate(password: String) async throws
 
     /// Mails a link to `newEmail`. Auth keeps the old email until the user opens it.
-    func sendVerification(beforeUpdatingEmail newEmail: String) async throws
+    ///
+    /// - Returns: the id of the user whose email the link changes.
+    func sendVerification(beforeUpdatingEmail newEmail: String) async throws -> String
 
     /// Writes `email` to the user document and the username registry, which `resolveUsername`
     /// reads at username sign-in. Keeps `username`. Throws without writing when the signed-in user
@@ -51,9 +53,10 @@ struct LiveProfileEmailChanger: ProfileEmailChanging {
         try await user.reauthenticateAsync(with: credential)
     }
 
-    func sendVerification(beforeUpdatingEmail newEmail: String) async throws {
+    func sendVerification(beforeUpdatingEmail newEmail: String) async throws -> String {
         guard let user = Auth.auth().currentUser else { throw EmailChangeFailure.notAvailable }
         try await user.sendEmailVerificationAsync(beforeUpdatingEmail: newEmail)
+        return user.uid
     }
 
     func writeStoredEmail(userId: String, username: String, email: String) async throws {

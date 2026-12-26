@@ -1,11 +1,13 @@
 import Foundation
 
-/// Remembers on this device that a "change email" link was mailed and not seen as finished (#314).
+/// Remembers on this device which account asked for a new email and has not seen it finish (#314).
 ///
-/// Opening the link ends every session of the account, often while the app is closed, so the
-/// sign-in screen needs this to say why the user is signed out. It holds no email and no user id.
+/// Opening the mailed link ends every session of the account, often while the app is closed, so the
+/// sign-in screen needs this to say why the user is signed out. The request outlives a sign-out by
+/// hand, because the link still works then. It holds no email.
 struct EmailChangeMarker {
-    private static let key = "emailChange.awaitsConfirmation"
+    private static let requesterKey = "emailChange.requesterId"
+    private static let isRequesterAwayKey = "emailChange.isRequesterAway"
 
     private let defaults: UserDefaults
 
@@ -13,13 +15,30 @@ struct EmailChangeMarker {
         self.defaults = defaults
     }
 
-    var isSet: Bool { defaults.bool(forKey: Self.key) }
+    /// The session that ended was the requester's, and they did not end it by hand.
+    var explainsEndedSession: Bool {
+        defaults.string(forKey: Self.requesterKey) != nil && !defaults.bool(forKey: Self.isRequesterAwayKey)
+    }
 
-    func set() {
-        defaults.set(true, forKey: Self.key)
+    func isRequested(by userId: String) -> Bool {
+        defaults.string(forKey: Self.requesterKey) == userId
+    }
+
+    func request(by userId: String) {
+        defaults.set(userId, forKey: Self.requesterKey)
+        defaults.set(false, forKey: Self.isRequesterAwayKey)
+    }
+
+    func signedIn(as userId: String) {
+        defaults.set(!isRequested(by: userId), forKey: Self.isRequesterAwayKey)
+    }
+
+    func signedOutByHand() {
+        defaults.set(true, forKey: Self.isRequesterAwayKey)
     }
 
     func clear() {
-        defaults.removeObject(forKey: Self.key)
+        defaults.removeObject(forKey: Self.requesterKey)
+        defaults.removeObject(forKey: Self.isRequesterAwayKey)
     }
 }

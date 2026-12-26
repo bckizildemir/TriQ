@@ -29,6 +29,16 @@ struct TestGate: Sendable {
     }
 }
 
+extension EmailChangeMarker {
+    /// A marker that shares nothing with other tests or with the app.
+    static func isolated() -> EmailChangeMarker {
+        guard let defaults = UserDefaults(suiteName: UUID().uuidString) else {
+            preconditionFailure("No defaults for a new suite name")
+        }
+        return EmailChangeMarker(defaults: defaults)
+    }
+}
+
 /// A stand-in for the Firebase calls behind "change email".
 final class FakeProfileEmailChanger: ProfileEmailChanging, Sendable {
     struct Write: Equatable {
@@ -48,15 +58,18 @@ final class FakeProfileEmailChanger: ProfileEmailChanging, Sendable {
     }
 
     private let state: Mutex<State>
+    private let signedInUserId: String
     private let reloadGate: TestGate?
     private let reauthenticateGate: TestGate?
 
     init(
         authEmail: String? = "old@example.com",
+        signedInUserId: String = "user-1",
         reloadGate: TestGate? = nil,
         reauthenticateGate: TestGate? = nil
     ) {
         state = Mutex(State(authEmail: authEmail))
+        self.signedInUserId = signedInUserId
         self.reloadGate = reloadGate
         self.reauthenticateGate = reauthenticateGate
     }
@@ -85,9 +98,10 @@ final class FakeProfileEmailChanger: ProfileEmailChanging, Sendable {
         if let error = state.withLock({ $0.reauthenticateError }) { throw error }
     }
 
-    func sendVerification(beforeUpdatingEmail newEmail: String) async throws {
+    func sendVerification(beforeUpdatingEmail newEmail: String) async throws -> String {
         if let error = state.withLock({ $0.sendError }) { throw error }
         state.withLock { $0.sentTo.append(newEmail) }
+        return signedInUserId
     }
 
     func writeStoredEmail(userId: String, username: String, email: String) async throws {

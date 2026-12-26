@@ -250,9 +250,7 @@ func makeAuthModelForTesting(
     userDocumentManager: MockUserDocumentManager? = nil,
     accountDeletionService: AccountDeletionPerforming = MockAccountDeletionPerforming(),
     registersAuthListener: Bool = false,
-    emailChangeMarker: EmailChangeMarker = EmailChangeMarker(
-        defaults: UserDefaults(suiteName: UUID().uuidString) ?? .standard
-    )
+    emailChangeMarker: EmailChangeMarker = .isolated()
 ) -> (AuthModel, MockAuthProvider, MockUsernameService, MockUserDocumentManager) {
     let resolvedUserDocumentManager = userDocumentManager ?? MockUserDocumentManager()
     let dependencies = AuthModelDependencies(

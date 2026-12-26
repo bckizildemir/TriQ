@@ -174,10 +174,8 @@ class AuthModel: ObservableObject {
     }
 
     authState = .authenticated
-    // Only a sign-in after the notice ends it: at launch the old session can still be here.
-    if asksToSignInAfterEmailChange {
-      forgetEmailChange()
-    }
+    dependencies.emailChangeMarker.signedIn(as: user.uid)
+    asksToSignInAfterEmailChange = false
     logger.info("User is signed in: \(user.uid)")
     let sixMonthsInSeconds: TimeInterval = 180 * 24 * 60 * 60
     UserDefaults.standard.set(
@@ -201,15 +199,10 @@ class AuthModel: ObservableObject {
   }
 
   private func handleSignedOutUser() {
-    asksToSignInAfterEmailChange = dependencies.emailChangeMarker.isSet
+    asksToSignInAfterEmailChange = dependencies.emailChangeMarker.explainsEndedSession
     authState = .signedOut
     logger.info("User is signed out")
     UserDefaults.standard.removeObject(forKey: "authExpirationDate")
-  }
-
-  private func forgetEmailChange() {
-    dependencies.emailChangeMarker.clear()
-    asksToSignInAfterEmailChange = false
   }
 
   @MainActor
@@ -336,7 +329,7 @@ class AuthModel: ObservableObject {
   func signOut() async {
     do {
       try dependencies.auth.signOut()
-      forgetEmailChange()
+      dependencies.emailChangeMarker.signedOutByHand()
       showMainView = false
     } catch {
       showError(message: error.localizedDescription)
@@ -356,7 +349,8 @@ class AuthModel: ObservableObject {
 
     do {
       try await dependencies.accountDeletionService.deleteCurrentAccount(password: password)
-      forgetEmailChange()
+      dependencies.emailChangeMarker.clear()
+      asksToSignInAfterEmailChange = false
       showMainView = false
       clearFields()
     } catch {

@@ -4,146 +4,170 @@ import Testing
 
 /// #314: opening the email link ends the session, and the sign-in screen has to say why.
 @MainActor
+@Suite(.timeLimit(.minutes(1)))
 struct EmailChangeSignInAgainTests {
-    private let marker: EmailChangeMarker
+    private let marker = EmailChangeMarker.isolated()
+    private let requester = MockAuthUser(uid: "user-1", email: "old@example.com")
 
-    init() throws {
-        marker = EmailChangeMarker(defaults: try #require(UserDefaults(suiteName: UUID().uuidString)))
-    }
-
-    private func makeModel(user: MockAuthUser?) -> (AuthModel, MockAuthProvider) {
+    private func makeModel(signedIn user: MockAuthUser? = nil) async -> (AuthModel, MockAuthProvider) {
         let auth = MockAuthProvider()
-        auth.currentUserValue = user
         let (model, _, _, _) = makeAuthModelForTesting(
             auth: auth,
             registersAuthListener: true,
             emailChangeMarker: marker
         )
+        if let user {
+            await signIn(user, on: model, auth)
+        }
         return (model, auth)
     }
 
+    private func signIn(_ user: MockAuthUser, on model: AuthModel, _ auth: MockAuthProvider) async {
+        auth.emitAuthState(user)
+        await model.reach(.authenticated)
+    }
+
+    private func endSession(on model: AuthModel, _ auth: MockAuthProvider) async {
+        auth.emitAuthState(nil)
+        await model.reach(.signedOut)
+    }
+
     private func requestChange(sendError: (any Error)? = nil) async {
-        let changer = FakeProfileEmailChanger()
+        let changer = FakeProfileEmailChanger(signedInUserId: requester.uid)
         changer.update { $0.sendError = sendError }
         await EmailChangeStore(changer: changer, marker: marker)
             .requestChange(to: "new@example.com", password: "secret", currentEmail: "old@example.com")
     }
 
     @Test func aSessionThatEndsAfterARequestedChangeAsksForANewSignIn() async {
-        let user = MockAuthUser(uid: "user-1", email: "old@example.com")
-        let (model, auth) = makeModel(user: user)
-        auth.emitAuthState(user)
-        await model.waitForAuthStateTasks()
+        let (model, auth) = await makeModel(signedIn: requester)
         await requestChange()
 
-        auth.emitAuthState(nil)
-        await model.waitForAuthStateTasks()
+        await endSession(on: model, auth)
 
-        #expect(model.authState == .signedOut)
         #expect(model.asksToSignInAfterEmailChange)
     }
 
     @Test func theNoticeIsStillThereAfterARelaunch() async {
         await requestChange()
+        let (model, auth) = await makeModel()
 
-        let (model, auth) = makeModel(user: nil)
-        auth.emitAuthState(nil)
-        await model.waitForAuthStateTasks()
+        await endSession(on: model, auth)
 
         #expect(model.asksToSignInAfterEmailChange)
     }
 
     @Test func aRelaunchWithTheOldSessionStillRemembersTheRequest() async {
         await requestChange()
-        let user = MockAuthUser(uid: "user-1", email: "old@example.com")
-        let (model, auth) = makeModel(user: user)
-
-        auth.emitAuthState(user)
-        await model.waitForAuthStateTasks()
+        let (model, auth) = await makeModel(signedIn: requester)
         #expect(model.asksToSignInAfterEmailChange == false)
-        auth.emitAuthState(nil)
-        await model.waitForAuthStateTasks()
+
+        await endSession(on: model, auth)
 
         #expect(model.asksToSignInAfterEmailChange)
     }
 
-    @Test func signingInEndsTheNoticeForGood() async {
+    @Test func signingInHidesTheNotice() async {
         await requestChange()
-        let (model, auth) = makeModel(user: nil)
-        auth.emitAuthState(nil)
-        await model.waitForAuthStateTasks()
+        let (model, auth) = await makeModel()
+        await endSession(on: model, auth)
+        #expect(model.asksToSignInAfterEmailChange)
 
-        auth.emitAuthState(MockAuthUser(uid: "user-1", email: "new@example.com"))
-        await model.waitForAuthStateTasks()
-        #expect(model.asksToSignInAfterEmailChange == false)
+        await signIn(requester, on: model, auth)
 
-        auth.emitAuthState(nil)
-        await model.waitForAuthStateTasks()
         #expect(model.asksToSignInAfterEmailChange == false)
     }
 
     @Test func aSessionThatEndsWithoutARequestShowsNoNotice() async {
-        let (model, auth) = makeModel(user: nil)
+        let (model, auth) = await makeModel(signedIn: requester)
 
-        auth.emitAuthState(nil)
-        await model.waitForAuthStateTasks()
+        await endSession(on: model, auth)
 
         #expect(model.asksToSignInAfterEmailChange == false)
     }
 
     @Test func aRequestThatFailedShowsNoNotice() async {
         await requestChange(sendError: URLError(.notConnectedToInternet))
-        let (model, auth) = makeModel(user: nil)
+        let (model, auth) = await makeModel(signedIn: requester)
 
-        auth.emitAuthState(nil)
-        await model.waitForAuthStateTasks()
+        await endSession(on: model, auth)
 
         #expect(model.asksToSignInAfterEmailChange == false)
     }
 
-    @Test func signingOutByHandShowsNoNotice() async {
+    @Test func signingOutByHandShowsNoNoticeAlsoAfterARelaunch() async {
+        let (model, auth) = await makeModel(signedIn: requester)
         await requestChange()
-        let (model, auth) = makeModel(user: MockAuthUser(uid: "user-1"))
 
         await model.signOut()
-        auth.emitAuthState(nil)
-        await model.waitForAuthStateTasks()
-
+        await endSession(on: model, auth)
         #expect(model.asksToSignInAfterEmailChange == false)
+
+        let (relaunched, newAuth) = await makeModel()
+        await endSession(on: relaunched, newAuth)
+        #expect(relaunched.asksToSignInAfterEmailChange == false)
     }
 
-    @Test func deletingTheAccountShowsNoNotice() async {
+    /// The mailed link still works after a sign-out, so the request must outlive it.
+    @Test func openingTheLinkAfterSigningOutAndInAgainStillExplainsTheEndedSession() async {
+        let (model, auth) = await makeModel(signedIn: requester)
         await requestChange()
-        let (model, auth) = makeModel(user: MockAuthUser(uid: "user-1"))
+        await model.signOut()
+        await endSession(on: model, auth)
+        await signIn(requester, on: model, auth)
 
-        auth.emitAuthState(nil)
-        await model.waitForAuthStateTasks()
+        await endSession(on: model, auth)
+
+        #expect(model.asksToSignInAfterEmailChange)
+    }
+
+    @Test func anotherAccountNeverSeesTheRequestersNotice() async {
+        await requestChange()
+        let (model, auth) = await makeModel(signedIn: MockAuthUser(uid: "guest", isAnonymous: true))
+
+        await endSession(on: model, auth)
+        #expect(model.asksToSignInAfterEmailChange == false)
+
+        await signIn(requester, on: model, auth)
+        await endSession(on: model, auth)
+        #expect(model.asksToSignInAfterEmailChange)
+    }
+
+    @Test func deletingTheAccountEndsTheRequest() async {
+        let (model, auth) = await makeModel(signedIn: requester)
+        await requestChange()
+        await endSession(on: model, auth)
+        #expect(model.asksToSignInAfterEmailChange)
+
         await model.deleteAccount(password: "secret")
 
         #expect(model.asksToSignInAfterEmailChange == false)
+        #expect(marker.isRequested(by: requester.uid) == false)
     }
 
-    @Test func aFinishedChangeThatKeptTheSessionShowsNoNotice() async {
+    @Test func aChangeTheAppHasSavedEndsTheRequest() async {
         await requestChange()
         let changer = FakeProfileEmailChanger(authEmail: "new@example.com")
         _ = await EmailChangeStore(changer: changer, marker: marker).syncStoredEmailIfNeeded(
-            userId: "user-1",
+            userId: requester.uid,
             storedEmail: "old@example.com",
             currentUsername: { "berke" }
         )
-        let (model, auth) = makeModel(user: nil)
+        let (model, auth) = await makeModel(signedIn: requester)
 
-        auth.emitAuthState(nil)
-        await model.waitForAuthStateTasks()
+        await endSession(on: model, auth)
 
         #expect(model.asksToSignInAfterEmailChange == false)
     }
 
-    private func makeProfile(changer: FakeProfileEmailChanger) -> ProfileModel {
+    // MARK: The open app
+
+    private func makeProfile(userId: String, changer: FakeProfileEmailChanger) -> ProfileModel {
         ProfileModel(
             uiTestUsername: "berke",
             email: "old@example.com",
             statistics: .init(),
+            userId: userId,
             emailChanger: changer,
             emailChangeMarker: marker
         )
@@ -151,28 +175,60 @@ struct EmailChangeSignInAgainTests {
 
     @Test func comingBackAfterOpeningTheLinkShowsTheNewEmail() async {
         await requestChange()
-        let profile = makeProfile(changer: FakeProfileEmailChanger(authEmail: "new@example.com"))
+        let changer = FakeProfileEmailChanger(authEmail: "new@example.com")
+        let profile = makeProfile(userId: requester.uid, changer: changer)
 
         await profile.checkRequestedEmailChange()
 
         #expect(profile.email == "new@example.com")
     }
 
-    @Test func comingBackWithoutARequestAsksTheServerNothing() async {
+    @Test(arguments: ["user-2", ""])
+    func comingBackAsAnotherUserAsksTheServerNothing(userId: String) async {
+        await requestChange()
         let changer = FakeProfileEmailChanger(authEmail: "new@example.com")
-        let profile = makeProfile(changer: changer)
+        let profile = makeProfile(userId: userId, changer: changer)
 
         await profile.checkRequestedEmailChange()
 
         #expect(changer.reloadCount == 0)
         #expect(profile.email == "old@example.com")
     }
+
+    @Test func comingBackWithoutARequestAsksTheServerNothing() async {
+        let changer = FakeProfileEmailChanger(authEmail: "new@example.com")
+        let profile = makeProfile(userId: requester.uid, changer: changer)
+
+        await profile.checkRequestedEmailChange()
+
+        #expect(changer.reloadCount == 0)
+    }
+
+    @Test func openingProfileAfterTheLinkWasOpenedOnAnotherDeviceShowsTheNewEmail() async {
+        let changer = FakeProfileEmailChanger()
+        let reader = FakeProfileDocumentReader(document: ["username": "berke", "email": "old@example.com"])
+        let profile = ProfileModel(
+            startsAuthListener: false,
+            documentReader: reader,
+            emailChanger: changer,
+            emailChangeMarker: marker,
+            usernameClaimer: FakeProfileUsernameClaimer()
+        )
+        profile.applySignedInUser(requester.uid)
+        await reader.waitUntilRead()
+        while profile.email.isEmpty || profile.isLoading { await Task.yield() }
+        await requestChange()
+        changer.update { $0.authEmail = "new@example.com" }
+
+        await profile.refreshForPresentation()
+
+        #expect(profile.email == "new@example.com")
+    }
 }
 
 private extension AuthModel {
-    func waitForAuthStateTasks() async {
-        // The listener hops to the main actor before it counts its task.
-        await Task.yield()
+    func reach(_ state: AuthState) async {
+        while authState != state { await Task.yield() }
         await waitForAuthStateTasksToFinishForTesting()
     }
 }

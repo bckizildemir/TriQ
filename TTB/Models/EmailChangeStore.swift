@@ -30,8 +30,8 @@ final class EmailChangeStore {
     @ObservationIgnored private let marker: EmailChangeMarker
 
     init(
-        changer: any ProfileEmailChanging = LiveProfileEmailChanger(),
-        marker: EmailChangeMarker = EmailChangeMarker()
+        changer: any ProfileEmailChanging,
+        marker: EmailChangeMarker
     ) {
         self.changer = changer
         self.marker = marker
@@ -60,9 +60,9 @@ final class EmailChangeStore {
         state = .sending
         do {
             try await changer.reauthenticate(password: password)
-            try await changer.sendVerification(beforeUpdatingEmail: trimmedEmail)
+            let requesterId = try await changer.sendVerification(beforeUpdatingEmail: trimmedEmail)
             pendingEmail = trimmedEmail
-            marker.set()
+            marker.request(by: requesterId)
             state = .idle
         } catch {
             state = .failed(EmailChangeFailure(error: error))
@@ -108,10 +108,12 @@ final class EmailChangeStore {
         return authEmail
     }
 
-    var isChangeRequested: Bool { marker.isSet }
+    func isChangeRequested(by userId: String) -> Bool {
+        marker.isRequested(by: userId)
+    }
 
-    func forgetRequest() {
-        marker.clear()
+    func signedOutByHand() {
+        marker.signedOutByHand()
     }
 
     /// Clears the state when the signed-in user changes, so the next user sees no stale banner.

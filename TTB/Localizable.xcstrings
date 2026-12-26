@@ -9629,13 +9629,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Check your inbox to confirm %@. Until then, your current email stays in use."
+            "value" : "Check your inbox to confirm %@. Until then, your current email stays in use. After that you sign in again."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ adresini onaylamak için gelen kutunu kontrol et. O zamana kadar şu anki e-postan geçerli kalır."
+            "value" : "%@ adresini onaylamak için gelen kutunu kontrol et. O zamana kadar şu anki e-postan geçerli kalır. Sonra yeniden giriş yaparsın."
           }
         }
       }

@@ -247,10 +247,10 @@ class ProfileModel: ObservableObject {
     }
   }
 
-  /// Runs when the app comes back to the front. A user who opened the link in the mail app would
-  /// otherwise see the old email until the next launch (#314).
+  /// A user who opened the link in the mail app, or on another device, would otherwise see the old
+  /// email until the next launch (#314).
   func checkRequestedEmailChange() async {
-    guard !userId.isEmpty, emailChange.isChangeRequested else { return }
+    guard emailChange.isChangeRequested(by: userId) else { return }
     await syncStoredEmail(forUserId: userId)
   }
 
@@ -329,6 +329,7 @@ class ProfileModel: ObservableObject {
         email = data["email"] as? String ?? ""
         loadedEmail = email
       }
+      await checkRequestedEmailChange()
     } catch {
       guard userId == refreshedUserId else { return }
       showStatisticsError(error)
@@ -541,7 +542,7 @@ class ProfileModel: ObservableObject {
 
     do {
       try Auth.auth().signOut()
-      emailChange.forgetRequest()
+      emailChange.signedOutByHand()
     } catch {
       alertMessage = String(
         format: String(localized: "profile.error.signOut"),

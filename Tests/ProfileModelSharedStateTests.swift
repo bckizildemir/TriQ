@@ -21,7 +21,8 @@ struct ProfileModelSharedStateTests {
             uiTestUsername: "saved-name",
             email: "saved@example.com",
             statistics: .init(),
-            emailChanger: changer
+            emailChanger: changer,
+            emailChangeMarker: .isolated()
         )
         await model.emailChange.requestChange(
             to: "new@example.com",
@@ -48,6 +49,7 @@ struct ProfileModelSharedStateTests {
             email: "saved@example.com",
             statistics: .init(),
             emailChanger: changer,
+            emailChangeMarker: .isolated(),
             usernameClaimer: claimer
         )
     }
@@ -222,6 +224,6 @@ private struct StubEmailChanger: ProfileEmailChanging {
     func authEmail() -> String? { "saved@example.com" }
     func reloadedAuthEmail(forUserId userId: String) async throws -> String? { "saved@example.com" }
     func reauthenticate(password: String) async throws {}
-    func sendVerification(beforeUpdatingEmail newEmail: String) async throws {}
+    func sendVerification(beforeUpdatingEmail newEmail: String) async throws -> String { "user-1" }
     func writeStoredEmail(userId: String, username: String, email: String) async throws {}
 }
