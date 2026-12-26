@@ -232,8 +232,7 @@ async function saveQuestionAnswers({
         const updatedCompletedQuestionIds = [...completedQuestionIds, questionId];
         completionUserUpdates = {
           totalAnswered: newTotal,
-          dailyAnswers: numberOrZero(userData.dailyAnswers) + 1,
-          weeklyAnswers: numberOrZero(userData.weeklyAnswers) + 1,
+          ...updatedPeriodCounts(userData, lastAnsweredDate, nowDate),
           completedQuestionIds: updatedCompletedQuestionIds,
           categoryAnswers,
           currentStreak: newStreak,
@@ -499,6 +498,19 @@ function sameUTCDate(left, right) {
   return todayDateString(left) === todayDateString(right);
 }
 
+// Profile hides a count whose period is over with the same rule (AnswerPeriod.swift). Days are UTC,
+// like the streak; a week starts on Monday.
+function updatedPeriodCounts(userData, lastAnsweredDate, now) {
+  const dayNumber = (date) => Math.floor(date.getTime() / 86_400_000);
+  // Day 0, 1970-01-01, was a Thursday.
+  const weekNumber = (date) => Math.floor((dayNumber(date) + 3) / 7);
+  const isSame = (period) => lastAnsweredDate !== null && period(lastAnsweredDate) === period(now);
+  return {
+    dailyAnswers: (isSame(dayNumber) ? numberOrZero(userData.dailyAnswers) : 0) + 1,
+    weeklyAnswers: (isSame(weekNumber) ? numberOrZero(userData.weeklyAnswers) : 0) + 1,
+  };
+}
+
 function updatedStreak(lastAnsweredDate, currentStreak, now) {
   if (!lastAnsweredDate) {
     return 1;
@@ -543,4 +555,5 @@ module.exports = {
   addQuestionFavorites,
   saveQuestionAnswers,
   toggleQuestionFavorite,
+  updatedPeriodCounts,
 };

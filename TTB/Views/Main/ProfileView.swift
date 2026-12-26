@@ -528,7 +528,7 @@ struct SettingsRowView: View {
 private enum ProfileSheet: Identifiable {
   case profilePhoto(UIImage?)
   case editProfile
-  case statistics(ProfileModel.Statistics)
+  case statistics
   case deletePassword(email: String)
   case badge(Badge)
   case badgeUnlock(Badge)
@@ -725,7 +725,7 @@ struct ProfileView: View {
   private var statisticsSection: some View {
     if canAccessBadgesAndProgress {
       Button {
-        activeSheet = .statistics(model.statistics)
+        activeSheet = .statistics
       } label: {
         StatisticsSectionView(statistics: model.statistics)
       }
@@ -822,8 +822,8 @@ struct ProfileView: View {
       )
       .accessibilityIdentifier("profile-edit-sheet")
 
-    case .statistics(let statistics):
-      StatisticsDetailView(statistics: statistics)
+    case .statistics:
+      StatisticsDetailView(statistics: model.statistics)
         .accessibilityIdentifier("profile-statistics-sheet")
 
     case .deletePassword(let email):
@@ -861,6 +861,10 @@ struct ProfileView: View {
         guard !hasRefreshedForPresentation else { return }
         hasRefreshedForPresentation = true
         await model.refreshForPresentation()
+      }
+      // The counts of today and this week can be over since the app was last in front.
+      .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+        model.startFinishedPeriodsOver()
       }
       .onChange(of: authModel.isAnonymous) { _, isAnonymous in
         handleAnonymousStateChange(isAnonymous)
