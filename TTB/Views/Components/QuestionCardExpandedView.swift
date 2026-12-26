@@ -452,6 +452,9 @@ struct QuestionCardExpandedView: View {
                         .padding(.horizontal, 24)
                         .padding(.top, 20)
                         .padding(.bottom, 28)
+                        // Keeps the page at the height its rows ask for. The stretch below otherwise
+                        // takes height from an answer row on a page about as tall as the screen.
+                        .fixedSize(horizontal: false, vertical: true)
                         .frame(
                             maxWidth: .infinity,
                             minHeight: geometry.size.height,
