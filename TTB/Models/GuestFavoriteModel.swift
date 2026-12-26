@@ -30,6 +30,8 @@ final class GuestFavoriteModel: ObservableObject {
     private let favoritesKey: String
     private let ownerKey: String
     private var ownerUID: String?
+    /// Counts owner changes, for a caller that awaits and then writes to the list.
+    private(set) var ownerGeneration = 0
     // Delivery is marked at emit time, not at dismissal: the milestone now rides a
     // fire-and-forget toast, so there is no "still on screen" state to track.
     private var deliveredMilestoneThisSession = false
@@ -148,13 +150,15 @@ final class GuestFavoriteModel: ObservableObject {
 
     /// The local half of migration, for when the write is somebody else's job: clears the
     /// device-held ids the account actually accepted, and raises the success message the host
-    /// shows. Called by `FavoriteStore` once the backend has responded.
+    /// shows. Called by `FavoriteStore` once the backend has responded. Only the submitted ids can
+    /// be cleared: a star added while the upload ran is still to be sent.
     ///
     /// An id in `unavailableQuestionIds` stays on the device and is retried on the next migration
     /// attempt, so a partial migration loses nothing — the same guarantee `clearGuestFavorites()`
     /// gives a fully-successful one.
-    func completeMigration(unavailableQuestionIds: Set<String>) {
-        guestFavorites.removeAll { !unavailableQuestionIds.contains($0) }
+    func completeMigration(submittedQuestionIds: [String], unavailableQuestionIds: Set<String>) {
+        let accepted = Set(submittedQuestionIds).subtracting(unavailableQuestionIds)
+        guestFavorites.removeAll { accepted.contains($0) }
         persistFavorites()
         deliveredMilestoneThisSession = false
         pendingFavoriteMilestone = nil
@@ -180,6 +184,7 @@ final class GuestFavoriteModel: ObservableObject {
         deliveredMilestoneThisSession = false
         pendingFavoriteMilestone = nil
         ownerUID = owner
+        ownerGeneration += 1
         persistFavorites()
     }
 
@@ -202,6 +207,7 @@ final class GuestFavoriteModel: ObservableObject {
         deliveredMilestoneThisSession = false
         pendingFavoriteMilestone = nil
         ownerUID = nil
+        ownerGeneration += 1
         persistFavorites()
     }
 

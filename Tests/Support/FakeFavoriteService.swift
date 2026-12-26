@@ -33,6 +33,10 @@ final class FakeFavoriteService: FavoriteServicing {
     var removeError: Error?
     /// Runs while a removal is in flight, before the server's answer reaches the store.
     var duringRemove: (@MainActor () async -> Void)?
+    /// Each runs once while its call is in flight, before the answer reaches the store.
+    var duringListen: (@MainActor () async -> Void)?
+    var duringToggle: (@MainActor () async -> Void)?
+    var duringAddFavorites: (@MainActor () async -> Void)?
     private(set) var removeCalls: [(questionId: String, userId: String)] = []
     private(set) var addFavoritesCalls: [[String]] = []
     private(set) var listenerUserIDs: [String] = []
@@ -43,16 +47,24 @@ final class FakeFavoriteService: FavoriteServicing {
     func favoritesListener(
         userId: String,
         onChange: @escaping @MainActor @Sendable (Result<[Question], Error>) -> Void
-    ) -> FavoriteListenerHandle {
+    ) async -> FavoriteListenerHandle {
         listenerUserIDs.append(userId)
         self.onChange = onChange
         let handle = FakeFavoriteListenerHandle()
         handles.append(handle)
+        if let hook = duringListen {
+            duringListen = nil
+            await hook()
+        }
         return handle
     }
 
     func toggle(questionId: String, userId: String, currentState: Bool?) async throws -> Bool {
         toggleCalls.append((questionId: questionId, userId: userId, currentState: currentState))
+        if let hook = duringToggle {
+            duringToggle = nil
+            await hook()
+        }
         switch toggleResult {
         case .success(let isFavorite):
             return isFavorite
@@ -76,6 +88,10 @@ final class FakeFavoriteService: FavoriteServicing {
 
     func addFavorites(questionIds: [String]) async throws -> Set<String> {
         addFavoritesCalls.append(questionIds)
+        if let hook = duringAddFavorites {
+            duringAddFavorites = nil
+            await hook()
+        }
         if let addFavoritesError {
             throw addFavoritesError
         }

@@ -97,6 +97,9 @@ final class FavoriteStore: ObservableObject {
         category: "FavoriteStore")
 
     private var identity: FavoriteIdentity = .signedOut
+    /// Counts identity changes, so a reply can tell that it left before a sign-out, also when the
+    /// same user is back by the time it arrives.
+    private var identityGeneration = 0
     private var listener: FavoriteListenerHandle?
 
     /// The backend's answer, before optimistic states are layered on.
@@ -165,6 +168,7 @@ final class FavoriteStore: ObservableObject {
         }
 
         identity = newIdentity
+        identityGeneration += 1
         listener?.cancel()
         listener = nil
         snapshotQuestions = []
@@ -191,11 +195,12 @@ final class FavoriteStore: ObservableObject {
     }
 
     private func startListener(userId: String) async {
+        let generation = identityGeneration
         let handle = await service.favoritesListener(userId: userId) { [weak self] result in
             self?.applySnapshot(result, for: userId)
         }
 
-        guard identity == .account(userId: userId) else {
+        guard generation == identityGeneration else {
             handle.cancel()
             return
         }
@@ -269,6 +274,7 @@ final class FavoriteStore: ObservableObject {
     ) async -> FavoriteToggleOutcome {
         let previousState = state(of: question)
         let desiredState = !previousState
+        let generation = identityGeneration
         applyPendingState(desiredState, for: question)
 
         do {
@@ -277,7 +283,7 @@ final class FavoriteStore: ObservableObject {
                 userId: userId,
                 currentState: previousState
             )
-            guard identity == .account(userId: userId) else { return .failed }
+            guard generation == identityGeneration else { return .failed }
 
             if settledState != desiredState {
                 logger.debug("Favorite toggle settled on \(settledState) for question \(question.id)")
@@ -286,7 +292,7 @@ final class FavoriteStore: ObservableObject {
             error = nil
             return settledState ? .added : .removed
         } catch {
-            guard identity == .account(userId: userId) else { return .failed }
+            guard generation == identityGeneration else { return .failed }
             clearPendingState(for: question.id)
             self.error = error.localizedDescription
             return .failed
@@ -338,9 +344,18 @@ final class FavoriteStore: ObservableObject {
         guard !userId.isEmpty, !questionIds.isEmpty else { return }
         guard guestFavorites.belongs(to: userId) else { return }
 
+        let generation = guestFavorites.ownerGeneration
         do {
             let unavailableIds = try await service.addFavorites(questionIds: questionIds)
-            guestFavorites.completeMigration(unavailableQuestionIds: unavailableIds)
+            // Somebody else may own the device's list by now.
+            guard identity.userID == userId,
+                  guestFavorites.belongs(to: userId),
+                  guestFavorites.ownerGeneration == generation
+            else { return }
+            guestFavorites.completeMigration(
+                submittedQuestionIds: questionIds,
+                unavailableQuestionIds: unavailableIds
+            )
             refreshFavorites()
         } catch {
             logger.error("Guest favorite migration failed: \(error.localizedDescription)")

@@ -501,6 +501,74 @@ final class FavoriteStoreTests: XCTestCase {
         XCTAssertTrue(service.addFavoritesCalls.isEmpty)
     }
 
+    // MARK: - A reply that comes late
+
+    /// Account A uploads, signs out, and guest B stars a question before the reply arrives.
+    func testALateMigrationReplyLeavesTheNextGuestsStarAlsoAfterARestart() async throws {
+        let suite = "FavoriteStoreTests.late.\(UUID().uuidString)"
+        let storage = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let service = FakeFavoriteService()
+        let guest = GuestFavoriteModel(storage: storage)
+        let store = FavoriteStore(
+            service: service,
+            guestFavorites: guest,
+            resolveQuestions: { ids in ids.map { self.question($0) } }
+        )
+        await store.setIdentity(.guest(userId: "user-a"))
+        await store.toggle(question("q1"))
+        await store.setIdentity(.account(userId: "user-a"))
+        service.duringAddFavorites = {
+            await store.setIdentity(.signedOut)
+            await store.setIdentity(.guest(userId: "guest-b"))
+            await store.toggle(self.question("q2"))
+        }
+
+        await store.migrateGuestFavorites(to: "user-a")
+
+        XCTAssertEqual(guest.guestFavorites, ["q2"])
+        XCTAssertNil(guest.migrationSuccessMessage)
+        XCTAssertEqual(GuestFavoriteModel(storage: storage).guestFavorites, ["q2"])
+    }
+
+    func testAStarAddedDuringMigrationStaysForTheNextOne() async {
+        let (store, service, guest) = makeStore()
+        await store.setIdentity(.guest(userId: "user-a"))
+        await store.toggle(question("q1"))
+        await store.setIdentity(.account(userId: "user-a"))
+        service.duringAddFavorites = { guest.addFavorite(questionId: "q2") }
+
+        await store.migrateGuestFavorites(to: "user-a")
+
+        XCTAssertEqual(guest.guestFavorites, ["q2"])
+    }
+
+    func testAListenerThatArrivesAfterASignOutAndBackIsCancelled() async {
+        let (store, service, _) = makeStore()
+        service.duringListen = {
+            await store.setIdentity(.signedOut)
+            await store.setIdentity(.account(userId: "user-a"))
+        }
+
+        await store.setIdentity(.account(userId: "user-a"))
+
+        XCTAssertEqual(service.handles.map(\.isCancelled), [true, false])
+    }
+
+    func testAToggleReplyFromBeforeASignOutIsNotApplied() async {
+        let (store, service, _) = makeStore()
+        await store.setIdentity(.account(userId: "user-a"))
+        service.toggleResult = .success(true)
+        service.duringToggle = {
+            await store.setIdentity(.signedOut)
+            await store.setIdentity(.account(userId: "user-a"))
+        }
+
+        let outcome = await store.toggle(question("q1", isFavorite: true))
+
+        XCTAssertEqual(outcome, .failed)
+        XCTAssertTrue(store.favorites.isEmpty)
+    }
+
     // MARK: - Helpers
 
     private func makeStore(
