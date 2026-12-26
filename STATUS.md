@@ -21,8 +21,10 @@ Ship 1.0. The code is merged: PR #393 (release 1.0) went into `main` on 26.12.20
 
 ## Next step
 
-1. Staging, with the owner's yes: deploy the functions that hold the new "deletion was started" answer (`f230ed3`,
-   `functions/deletedAccounts.js` and `functions/pexelsImageSuggestions.js`), and the web pages. Then try them.
+1. Staging, with the owner's yes: deploy **all** functions (34, in 12 groups of at most 3) to
+   `triq-staging-20261217`, because the new "deletion was started" answer (`f230ed3`) is used by 20 of them, not only
+   the picture ones. Use `--project staging`, so that `functions/.env.staging` is loaded. Then the web pages, to the
+   staging site. Then try them.
 2. Production, each step with the owner's yes, functions before the app: with the old `toggleQuestionFavorite` the
    star cleanup after a block can put a star back. Before `storage.rules`, the Storage service account needs
    `roles/firebaserules.firestoreServiceAgent`, or every photo upload is refused.
@@ -36,6 +38,7 @@ Ship 1.0. The code is merged: PR #393 (release 1.0) went into `main` on 26.12.20
   button open the support page. Age (13, in the EU 16), reply time (usually 2 working days) and law (Türkiye) are a
   draft: the owner sees them again before the pages go live.
 - The store submission.
+- Close the seven release leftovers, already in `main` but still open: #378, #380, #381, #382, #385, #389, #390.
 - #139 (server copies before launch): decide the copy cap once there is a release date; it needs a deploy.
 
 ## Accepted limits in 1.0
