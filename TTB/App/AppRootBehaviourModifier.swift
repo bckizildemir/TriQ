@@ -232,7 +232,7 @@ struct AppRootBehaviourModifier: ViewModifier {
                 }
                 // Without the block list, blocked people's questions would show again.
                 Task {
-                    await environment.contentSafety.retry()
+                    await environment.contentSafety.revalidate()
                 }
             }
     }

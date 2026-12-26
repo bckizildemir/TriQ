@@ -380,6 +380,65 @@ struct ContentSafetyStoreTests {
         #expect(store.listState == .signedOut)
     }
 
+    // MARK: - Losing the confirmation
+
+    private var friendsAndMine: [Question] {
+        [
+            question("other", source: .userCreated, createdBy: "friend"),
+            question("own", source: .userCreated, createdBy: "reader"),
+            question("app", source: .seeded, createdBy: "admin"),
+        ]
+    }
+
+    @Test func otherPeopleWaitUntilTheStoreKnowsWhoIsReading() async {
+        #expect(store.visible(friendsAndMine).map(\.id) == ["app"])
+
+        await store.setUser(nil)
+
+        #expect(store.visible(friendsAndMine).map(\.id) == ["other", "own", "app"])
+    }
+
+    @Test func aFailureAfterAConfirmedListHidesOtherPeopleUntilTheNextOne() async {
+        await store.setUser("reader")
+        service.emit([])
+
+        service.emitFailure()
+        #expect(store.visible(friendsAndMine).map(\.id) == ["own", "app"])
+        #expect(store.needsRetry)
+
+        await store.retry()
+        #expect(store.visible(friendsAndMine).map(\.id) == ["own", "app"])
+
+        service.emit([BlockedPerson(id: "friend", blockedAt: nil)])
+        #expect(store.visible(friendsAndMine).map(\.id) == ["own", "app"])
+        #expect(store.isBlockListPending == false)
+    }
+
+    @Test func aCacheEventAfterAConfirmedListHidesOtherPeopleAndKeepsTheBlocks() async {
+        await store.setUser("reader")
+        service.emit([BlockedPerson(id: "author", blockedAt: nil)])
+
+        service.emit([], isConfirmed: false)
+
+        #expect(store.visible(friendsAndMine).map(\.id) == ["own", "app"])
+        #expect(store.blockedPeople.map(\.id) == ["author"])
+
+        await serverWait.end()
+        #expect(store.needsRetry)
+    }
+
+    @Test func comingBackToTheAppAsksTheServerAgain() async {
+        await store.setUser("reader")
+        service.emit([])
+
+        await store.revalidate()
+
+        #expect(store.visible(friendsAndMine).map(\.id) == ["own", "app"])
+        #expect(service.listenerUserIDs == ["reader", "reader"])
+        service.emit([])
+        #expect(store.visible(friendsAndMine).map(\.id) == ["other", "own", "app"])
+    }
+
     private func question(_ id: String, source: QuestionSource, createdBy: String) -> Question {
         Question(id: id, text: "Question \(id)?", category: "Daily", source: source, createdBy: createdBy)
     }

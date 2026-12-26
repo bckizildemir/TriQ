@@ -19,9 +19,10 @@ final class ContentSafetyStore {
     /// Newest block first.
     private(set) var blockedPeople: [BlockedPerson] = []
     private(set) var listState: ListState = .signedOut
-    /// True from the start of a user until the server confirms their list, also after a failure.
-    /// A stored list never ends it.
-    private(set) var isBlockListPending = false
+    /// True whenever the store does not know the server's list as of now: before it knows who reads,
+    /// until the first confirmed list, and again after a failure, a cached event or a return to the
+    /// app. A stored list never ends it.
+    private(set) var isBlockListPending = true
 
     /// Blocks of this session that no confirmed list has shown yet. A list that left the server before
     /// the block must not bring the person back.
@@ -34,6 +35,7 @@ final class ContentSafetyStore {
     @ObservationIgnored private let waitForServer: @Sendable () async throws -> Void
     @ObservationIgnored private var serverWait: Task<Void, Never>?
     @ObservationIgnored private var userID: String?
+    @ObservationIgnored private var isReaderKnown = false
     @ObservationIgnored private var listener: (any BlockedPeopleListenerHandle)?
     /// Counts listener starts, so a late callback or registration of an earlier one is ignored,
     /// also when it belongs to the same user.
@@ -59,7 +61,8 @@ final class ContentSafetyStore {
     /// Points the store at the signed-in user, guest or account. `nil` or an empty id signs out.
     func setUser(_ newUserID: String?) async {
         let newUserID = newUserID.flatMap { $0.isEmpty ? nil : $0 }
-        guard newUserID != userID else { return }
+        guard newUserID != userID || !isReaderKnown else { return }
+        isReaderKnown = true
 
         // The next person on this phone must not find the names.
         if let userID {
@@ -70,6 +73,14 @@ final class ContentSafetyStore {
         freshBlocks = []
         unconfirmedBlockIDs = []
         isBlockListPending = newUserID != nil
+        await restartListener()
+    }
+
+    /// Asks the server again, for example on the way back to the app: a block made elsewhere in the
+    /// meantime is not in the list this store holds.
+    func revalidate() async {
+        guard userID != nil else { return }
+        isBlockListPending = true
         await restartListener()
     }
 
@@ -108,7 +119,10 @@ final class ContentSafetyStore {
 
         switch result {
         case .success(let snapshot):
-            guard snapshot.isConfirmed else { return }
+            guard snapshot.isConfirmed else {
+                loseConfirmation(generation: generation)
+                return
+            }
             freshBlocks.removeAll { fresh in snapshot.people.contains { $0.id == fresh.id } }
             unconfirmedBlockIDs.subtract(snapshot.people.map(\.id))
             show(snapshot.people + freshBlocks)
@@ -116,9 +130,19 @@ final class ContentSafetyStore {
             listState = .loaded
             saveConfirmedList()
         case .failure:
+            isBlockListPending = true
             listState = .failed
             showStoredList()
         }
+    }
+
+    /// The known blocks stay; everyone else waits for the server again.
+    private func loseConfirmation(generation: Int) {
+        guard !isBlockListPending else { return }
+        isBlockListPending = true
+        listState = .loading
+        serverWait?.cancel()
+        startServerWait(generation: generation)
     }
 
     /// Offline, Firestore neither confirms a list nor fails.
