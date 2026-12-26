@@ -230,6 +230,9 @@ struct AppRootBehaviourModifier: ViewModifier {
                 Task {
                     await refreshNotificationRegistration()
                 }
+                Task {
+                    await environment.profileModel.checkRequestedEmailChange()
+                }
                 // Without the block list, blocked people's questions would show again.
                 Task {
                     await environment.contentSafety.revalidate()

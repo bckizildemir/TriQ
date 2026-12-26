@@ -44,6 +44,7 @@ final class FakeProfileEmailChanger: ProfileEmailChanging, Sendable {
         var writeError: (any Error)?
         var sentTo: [String] = []
         var writeRecords: [Write] = []
+        var reloadCount = 0
     }
 
     private let state: Mutex<State>
@@ -62,6 +63,7 @@ final class FakeProfileEmailChanger: ProfileEmailChanging, Sendable {
 
     var sentTo: [String] { state.withLock { $0.sentTo } }
     var writeRecords: [Write] { state.withLock { $0.writeRecords } }
+    var reloadCount: Int { state.withLock { $0.reloadCount } }
     var writes: [String] { writeRecords.map(\.email) }
 
     func update(_ change: (inout State) -> Void) {
@@ -74,6 +76,7 @@ final class FakeProfileEmailChanger: ProfileEmailChanging, Sendable {
 
     func reloadedAuthEmail(forUserId userId: String) async throws -> String? {
         await reloadGate?.pass()
+        state.withLock { $0.reloadCount += 1 }
         return state.withLock { $0.authEmail }
     }
 

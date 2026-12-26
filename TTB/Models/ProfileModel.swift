@@ -78,6 +78,7 @@ class ProfileModel: ObservableObject {
     documentReader: any ProfileDocumentReading = LiveProfileDocumentReader(),
     photoRemover: any ProfilePhotoRemoving = LiveProfilePhotoRemover(),
     emailChanger: any ProfileEmailChanging = LiveProfileEmailChanger(),
+    emailChangeMarker: EmailChangeMarker = EmailChangeMarker(),
     usernameClaimer: any ProfileUsernameClaiming = LiveProfileUsernameClaimer(),
     editSaver: any ProfileEditSaving = LiveProfileEditSaver()
   ) {
@@ -87,7 +88,7 @@ class ProfileModel: ObservableObject {
     self.photoRemover = photoRemover
     self.usernameClaimer = usernameClaimer
     self.editSaver = editSaver
-    self.emailChange = EmailChangeStore(changer: emailChanger)
+    self.emailChange = EmailChangeStore(changer: emailChanger, marker: emailChangeMarker)
     if startsAuthListener {
       setupAuthListener()
     }
@@ -111,6 +112,7 @@ class ProfileModel: ObservableObject {
     profileImageURL: String? = nil,
     photoRemover: any ProfilePhotoRemoving = LiveProfilePhotoRemover(),
     emailChanger: any ProfileEmailChanging = LiveProfileEmailChanger(),
+    emailChangeMarker: EmailChangeMarker = EmailChangeMarker(),
     usernameClaimer: any ProfileUsernameClaiming = LiveProfileUsernameClaimer(),
     editSaver: any ProfileEditSaving = LiveProfileEditSaver()
   ) {
@@ -120,6 +122,7 @@ class ProfileModel: ObservableObject {
       loadsRemoteData: false,
       photoRemover: photoRemover,
       emailChanger: emailChanger,
+      emailChangeMarker: emailChangeMarker,
       usernameClaimer: usernameClaimer,
       editSaver: editSaver
     )
@@ -242,6 +245,13 @@ class ProfileModel: ObservableObject {
     if email == storedEmail {
       email = syncedEmail
     }
+  }
+
+  /// Runs when the app comes back to the front. A user who opened the link in the mail app would
+  /// otherwise see the old email until the next launch (#314).
+  func checkRequestedEmailChange() async {
+    guard !userId.isEmpty, emailChange.isChangeRequested else { return }
+    await syncStoredEmail(forUserId: userId)
   }
 
   /// The saved username to send with the email sync, or `nil` when the sync no longer applies: the
@@ -531,6 +541,7 @@ class ProfileModel: ObservableObject {
 
     do {
       try Auth.auth().signOut()
+      emailChange.forgetRequest()
     } catch {
       alertMessage = String(
         format: String(localized: "profile.error.signOut"),

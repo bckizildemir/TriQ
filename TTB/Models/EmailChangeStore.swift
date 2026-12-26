@@ -27,8 +27,14 @@ final class EmailChangeStore {
 
     @ObservationIgnored private let changer: any ProfileEmailChanging
 
-    init(changer: any ProfileEmailChanging = LiveProfileEmailChanger()) {
+    @ObservationIgnored private let marker: EmailChangeMarker
+
+    init(
+        changer: any ProfileEmailChanging = LiveProfileEmailChanger(),
+        marker: EmailChangeMarker = EmailChangeMarker()
+    ) {
         self.changer = changer
+        self.marker = marker
     }
 
     var isSending: Bool { state == .sending }
@@ -56,6 +62,7 @@ final class EmailChangeStore {
             try await changer.reauthenticate(password: password)
             try await changer.sendVerification(beforeUpdatingEmail: trimmedEmail)
             pendingEmail = trimmedEmail
+            marker.set()
             state = .idle
         } catch {
             state = .failed(EmailChangeFailure(error: error))
@@ -94,10 +101,19 @@ final class EmailChangeStore {
         } catch {
             return nil
         }
+        marker.clear()
         if let pendingEmail, pendingEmail.caseInsensitiveCompare(authEmail) == .orderedSame {
             self.pendingEmail = nil
         }
         return authEmail
+    }
+
+    /// Whether a link was mailed and its change was not seen yet, also before a relaunch.
+    var isChangeRequested: Bool { marker.isSet }
+
+    /// The user signs out by hand, so the sign-in screen has nothing to explain (#314).
+    func forgetRequest() {
+        marker.clear()
     }
 
     /// Clears the state when the signed-in user changes, so the next user sees no stale banner.

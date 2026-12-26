@@ -12,6 +12,8 @@ class AuthModel: ObservableObject {
   }
 
   // MARK: - Properties
+  /// The session ended after a "change email" link was mailed: the sign-in screen says so (#314).
+  @Published private(set) var asksToSignInAfterEmailChange = false
   @Published var identifier = ""
   @Published var email = ""
   @Published var password = ""
@@ -173,6 +175,10 @@ class AuthModel: ObservableObject {
     }
 
     authState = .authenticated
+    // Only a sign-in after the notice ends it: at launch the old session can still be here.
+    if asksToSignInAfterEmailChange {
+      forgetEmailChange()
+    }
     logger.info("User is signed in: \(user.uid)")
     let sixMonthsInSeconds: TimeInterval = 180 * 24 * 60 * 60
     UserDefaults.standard.set(
@@ -196,9 +202,15 @@ class AuthModel: ObservableObject {
   }
 
   private func handleSignedOutUser() {
+    asksToSignInAfterEmailChange = dependencies.emailChangeMarker.isSet
     authState = .signedOut
     logger.info("User is signed out")
     UserDefaults.standard.removeObject(forKey: "authExpirationDate")
+  }
+
+  private func forgetEmailChange() {
+    dependencies.emailChangeMarker.clear()
+    asksToSignInAfterEmailChange = false
   }
 
   @MainActor
@@ -325,6 +337,7 @@ class AuthModel: ObservableObject {
   func signOut() async {
     do {
       try dependencies.auth.signOut()
+      forgetEmailChange()
       showMainView = false
     } catch {
       showError(message: error.localizedDescription)
@@ -344,6 +357,7 @@ class AuthModel: ObservableObject {
 
     do {
       try await dependencies.accountDeletionService.deleteCurrentAccount(password: password)
+      forgetEmailChange()
       showMainView = false
       clearFields()
     } catch {
