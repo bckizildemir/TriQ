@@ -1,3 +1,4 @@
+import FirebaseFirestore
 import SwiftUI
 
 @MainActor
@@ -29,7 +30,7 @@ final class ContentReleaseDetailViewModel: ObservableObject {
         do {
             guard let release = try await releaseService.fetchRelease(id: releaseID) else {
                 clearLoadedContent()
-                errorMessage = "This release could not be found."
+                errorMessage = Self.goneMessage
                 return
             }
 
@@ -45,8 +46,21 @@ final class ContentReleaseDetailViewModel: ObservableObject {
             self.errorMessage = nil
         } catch {
             clearLoadedContent()
-            self.errorMessage = error.localizedDescription
+            self.errorMessage = Self.message(for: error)
         }
+    }
+
+    static var goneMessage: String {
+        String(localized: "safety.error.contentUnavailable")
+    }
+
+    /// The rules answer a read of a release that does not exist with "permission denied", not "not found".
+    private static func message(for error: Error) -> String {
+        let nsError = error as NSError
+        let isGone = nsError.domain == FirestoreErrorDomain
+            && (nsError.code == FirestoreErrorCode.permissionDenied.rawValue
+                || nsError.code == FirestoreErrorCode.notFound.rawValue)
+        return isGone ? goneMessage : error.localizedDescription
     }
 
     private func clearLoadedContent() {
@@ -94,7 +108,7 @@ struct ContentReleaseDetailView: View {
                     ContentUnavailableView(
                         "Release Unavailable",
                         systemImage: "bell.slash",
-                        description: Text(viewModel.errorMessage ?? "The requested release is no longer available.")
+                        description: Text(viewModel.errorMessage ?? ContentReleaseDetailViewModel.goneMessage)
                     )
                 }
             }

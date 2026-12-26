@@ -1,3 +1,5 @@
+import FirebaseAuth
+import Foundation
 import Testing
 @testable import TTB
 
@@ -14,6 +16,23 @@ struct AuthModelAccountDeletionFailureTests {
         await model.deleteAccount(password: nil)
 
         #expect(model.errorState.isShowing)
+        #expect(model.errorState.isAccountDeletionFailure)
+    }
+
+    @Test(arguments: [AuthErrorCode.wrongPassword, .invalidCredential])
+    func aWrongPasswordShowsPlainWords(code: AuthErrorCode) async {
+        let deletion = MockAccountDeletionPerforming()
+        await deletion.setDeleteError(NSError(
+            domain: AuthErrors.domain,
+            code: code.rawValue,
+            userInfo: [NSLocalizedDescriptionKey: "The supplied auth credential is malformed or has expired."]
+        ))
+        let (model, _, _, _) = makeAuthModelForTesting(accountDeletionService: deletion)
+
+        await model.deleteAccount(password: "wrong-password")
+
+        let expected = AppLocalization.prefersEnglish ? "The password is wrong." : "Şifre yanlış."
+        #expect(model.errorState.message == expected)
         #expect(model.errorState.isAccountDeletionFailure)
     }
 

@@ -347,7 +347,10 @@ class AuthModel: ObservableObject {
       showMainView = false
       clearFields()
     } catch {
-      showError(message: error.localizedDescription, isAccountDeletionFailure: true)
+      // Only the password was asked for, so a rejected one is named alone, as in the email change.
+      let failure = EmailChangeFailure(error: error)
+      let message = failure == .wrongPassword ? failure.localizedDescription : error.localizedDescription
+      showError(message: message, isAccountDeletionFailure: true)
     }
   }
 

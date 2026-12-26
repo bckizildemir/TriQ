@@ -1,3 +1,4 @@
+import FirebaseFirestore
 import Foundation
 import Testing
 @testable import TTB
@@ -58,6 +59,41 @@ struct ContentReleaseClientFlowTests {
         #expect(viewModel.categories.isEmpty)
         #expect(viewModel.questions.isEmpty)
         #expect(viewModel.errorMessage == failingError.localizedDescription)
+    }
+
+    /// The rules answer a read of a release that does not exist with "permission denied".
+    @Test(arguments: [FirestoreErrorCode.Code.permissionDenied, .notFound])
+    func aReleaseThatCannotBeReadShowsCalmWords(code: FirestoreErrorCode.Code) async {
+        let error = NSError(
+            domain: FirestoreErrorDomain,
+            code: code.rawValue,
+            userInfo: [NSLocalizedDescriptionKey: "Missing or insufficient permissions."]
+        )
+        let viewModel = ContentReleaseDetailViewModel(
+            releaseID: "no-such-release",
+            releaseService: MockContentReleaseReader(releaseError: error),
+            categoryService: MockCategoryReader()
+        )
+
+        await viewModel.load()
+
+        #expect(viewModel.errorMessage == expectedGoneMessage)
+    }
+
+    @Test func aMissingReleaseShowsCalmWords() async {
+        let viewModel = ContentReleaseDetailViewModel(
+            releaseID: "no-such-release",
+            releaseService: MockContentReleaseReader(),
+            categoryService: MockCategoryReader()
+        )
+
+        await viewModel.load()
+
+        #expect(viewModel.errorMessage == expectedGoneMessage)
+    }
+
+    private var expectedGoneMessage: String {
+        AppLocalization.prefersEnglish ? "This content is no longer here." : "Bu içerik artık burada değil."
     }
 
     private func sampleRelease(categoryIDs: [String], questionIDs: [String]) -> ContentRelease {

@@ -15099,7 +15099,14 @@
 
     },
     "Release Unavailable" : {
-
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duyuru Açılamıyor"
+          }
+        }
+      }
     },
     "Remove from Home" : {
 
@@ -15298,7 +15305,14 @@
 
     },
     "What’s New" : {
-
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yenilikler"
+          }
+        }
+      }
     },
     "Your current answers for this shared list will be sent back to the list owner." : {
 
