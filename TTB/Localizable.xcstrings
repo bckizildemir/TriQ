@@ -10062,6 +10062,24 @@
         }
       }
     },
+    "safety.error.contentCannotOpen" : {
+      "comment" : "A read was refused: the content may or may not exist.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can’t open this content."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu içerik açılamıyor."
+          }
+        }
+      }
+    },
     "safety.error.contentUnavailable" : {
       "comment" : "Report or block failed: the content is gone.",
       "extractionState" : "manual",

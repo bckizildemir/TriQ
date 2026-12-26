@@ -87,29 +87,30 @@ actor AccountDeletionService {
         await operations.signOut()
     }
 
+    @discardableResult
     static func validatePermanentUserReauthentication(
         user: any AccountDeletionAuthUser,
         password: String?
-    ) throws {
+    ) throws -> String {
         guard let email = user.email, !email.isEmpty else {
             throw AccountDeletionError.missingEmail
         }
 
-        let trimmedPassword = password?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        guard !trimmedPassword.isEmpty else {
+        // Never trimmed: Sign Up keeps the spaces, so they are part of the password.
+        guard let password, !password.isEmpty else {
             throw AccountDeletionError.missingPassword
         }
+        return password
     }
 
     nonisolated(nonsending) static func reauthenticatePermanentUser(user: User, password: String?) async throws {
-        try validatePermanentUserReauthentication(
+        let password = try validatePermanentUserReauthentication(
             user: AccountDeletionUserSnapshot(user),
             password: password
         )
 
         let email = user.email ?? ""
-        let trimmedPassword = password?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let credential = EmailAuthProvider.credential(withEmail: email, password: trimmedPassword)
+        let credential = EmailAuthProvider.credential(withEmail: email, password: password)
         try await user.reauthenticateAsync(with: credential)
     }
 }

@@ -33,6 +33,15 @@ final class AccountDeletionServiceTests: XCTestCase {
         XCTAssertEqual(operations.callLog.first, "deleteAccountData")
     }
 
+    func testReauthentication_keepsLeadingAndTrailingSpaces() throws {
+        let user = MockAccountDeletionUser(uid: "user-1", isAnonymous: false, email: "user@example.com")
+
+        for password in [" secret", "secret "] {
+            let used = try AccountDeletionService.validatePermanentUserReauthentication(user: user, password: password)
+            XCTAssertEqual(used, password)
+        }
+    }
+
     func testDelete_requiresPasswordForPermanentUser() async {
         let operations = MockAccountDeletionOperations()
         let auth = MockAccountDeletionAuth(

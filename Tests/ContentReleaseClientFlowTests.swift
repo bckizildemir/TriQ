@@ -61,23 +61,36 @@ struct ContentReleaseClientFlowTests {
         #expect(viewModel.errorMessage == failingError.localizedDescription)
     }
 
-    /// The rules answer a read of a release that does not exist with "permission denied".
-    @Test(arguments: [FirestoreErrorCode.Code.permissionDenied, .notFound])
-    func aReleaseThatCannotBeReadShowsCalmWords(code: FirestoreErrorCode.Code) async {
+    /// The rules answer "permission denied" both for a release that does not exist and for one that
+    /// cannot be read, so a denial must not claim that the content was removed.
+    @Test func aDeniedReadDoesNotClaimRemoval() async {
+        let viewModel = viewModel(failingWith: .permissionDenied)
+
+        await viewModel.load()
+
+        let expected = AppLocalization.prefersEnglish ? "Can’t open this content." : "Bu içerik açılamıyor."
+        #expect(viewModel.errorMessage == expected)
+    }
+
+    @Test func aNotFoundReleaseShowsItIsGone() async {
+        let viewModel = viewModel(failingWith: .notFound)
+
+        await viewModel.load()
+
+        #expect(viewModel.errorMessage == expectedGoneMessage)
+    }
+
+    private func viewModel(failingWith code: FirestoreErrorCode.Code) -> ContentReleaseDetailViewModel {
         let error = NSError(
             domain: FirestoreErrorDomain,
             code: code.rawValue,
             userInfo: [NSLocalizedDescriptionKey: "Missing or insufficient permissions."]
         )
-        let viewModel = ContentReleaseDetailViewModel(
+        return ContentReleaseDetailViewModel(
             releaseID: "no-such-release",
             releaseService: MockContentReleaseReader(releaseError: error),
             categoryService: MockCategoryReader()
         )
-
-        await viewModel.load()
-
-        #expect(viewModel.errorMessage == expectedGoneMessage)
     }
 
     @Test func aMissingReleaseShowsCalmWords() async {

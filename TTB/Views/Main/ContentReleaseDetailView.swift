@@ -54,13 +54,19 @@ final class ContentReleaseDetailViewModel: ObservableObject {
         String(localized: "safety.error.contentUnavailable")
     }
 
-    /// The rules answer a read of a release that does not exist with "permission denied", not "not found".
+    /// The rules deny a release that does not exist and one that cannot be read alike, so only
+    /// "not found" says that it is gone.
     private static func message(for error: Error) -> String {
         let nsError = error as NSError
-        let isGone = nsError.domain == FirestoreErrorDomain
-            && (nsError.code == FirestoreErrorCode.permissionDenied.rawValue
-                || nsError.code == FirestoreErrorCode.notFound.rawValue)
-        return isGone ? goneMessage : error.localizedDescription
+        guard nsError.domain == FirestoreErrorDomain else { return error.localizedDescription }
+        switch nsError.code {
+        case FirestoreErrorCode.notFound.rawValue:
+            return goneMessage
+        case FirestoreErrorCode.permissionDenied.rawValue:
+            return String(localized: "safety.error.contentCannotOpen")
+        default:
+            return error.localizedDescription
+        }
     }
 
     private func clearLoadedContent() {

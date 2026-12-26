@@ -62,7 +62,7 @@ struct DeleteAccountPasswordSheetView: View {
         }
         .buttonStyle(.borderedProminent)
         .tint(.red)
-        .disabled(isDeleting || password.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        .disabled(isDeleting || password.isEmpty)
     }
 
     private var warningCard: some View {
@@ -129,11 +129,10 @@ struct DeleteAccountPasswordSheetView: View {
     }
 
     private func deleteAccount() {
-        let trimmedPassword = password.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedPassword.isEmpty else { return }
+        guard !password.isEmpty else { return }
 
         Task {
-            await onDelete(trimmedPassword)
+            await onDelete(password)
         }
     }
 }
