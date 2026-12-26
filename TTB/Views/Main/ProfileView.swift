@@ -865,6 +865,17 @@ struct ProfileView: View {
       .onChange(of: authModel.isAnonymous) { _, isAnonymous in
         handleAnonymousStateChange(isAnonymous)
       }
+      // The flag falls only once the sheet is off screen, so the two dismissals never overlap.
+      .onChange(of: guestFavoriteModel.shouldShowGuestUpgrade) { wasUp, isUp in
+        if ProfileUpgradeClose.shouldClose(
+          sheetWasUp: wasUp,
+          sheetIsUp: isUp,
+          isAnonymous: authModel.isAnonymous,
+          hasError: authModel.errorState.isShowing
+        ) {
+          dismiss()
+        }
+      }
       .onChange(of: badgeModel.newlyUnlockedBadge) { _, newBadge in
         if let newBadge {
           activeSheet = .badgeUnlock(newBadge)
