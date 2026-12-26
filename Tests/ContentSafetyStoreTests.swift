@@ -414,29 +414,53 @@ struct ContentSafetyStoreTests {
         #expect(store.isBlockListPending == false)
     }
 
-    @Test func aCacheEventAfterAConfirmedListHidesOtherPeopleAndKeepsTheBlocks() async {
+    /// A cached event also follows an unblock, so it gets the same time as a return to the app.
+    @Test func aCacheEventAfterAConfirmedListGivesTheServerTimeBeforeHiding() async {
         await store.setUser("reader")
         service.emit([BlockedPerson(id: "author", blockedAt: nil)])
 
-        service.emit([], isConfirmed: false)
+        service.emit([BlockedPerson(id: "friend", blockedAt: nil)], isConfirmed: false)
 
-        #expect(store.visible(friendsAndMine).map(\.id) == ["own", "app"])
-        #expect(store.blockedPeople.map(\.id) == ["author"])
+        #expect(store.visible(friendsAndMine).map(\.id) == ["own", "app"], "a person known as blocked is hidden")
+        #expect(store.blockedPeople.map(\.id).sorted() == ["author", "friend"])
+        #expect(store.isBlockListPending == false)
 
         await serverWait.end()
+        #expect(store.isBlockListPending)
         #expect(store.needsRetry)
     }
 
-    @Test func comingBackToTheAppAsksTheServerAgain() async {
+    @Test func comingBackToTheAppKeepsTheListOnScreenWhileTheServerIsAsked() async {
         await store.setUser("reader")
         service.emit([])
 
         await store.revalidate()
 
-        #expect(store.visible(friendsAndMine).map(\.id) == ["own", "app"])
-        #expect(service.listenerUserIDs == ["reader", "reader"])
-        service.emit([])
         #expect(store.visible(friendsAndMine).map(\.id) == ["other", "own", "app"])
+        #expect(service.listenerUserIDs == ["reader", "reader"])
+
+        service.emit([], isConfirmed: false)
+        service.emit([BlockedPerson(id: "friend", blockedAt: nil)])
+        await serverWait.end()
+
+        #expect(store.visible(friendsAndMine).map(\.id) == ["own", "app"])
+        #expect(store.isBlockListPending == false, "an answer in time ends the wait")
+    }
+
+    @Test(arguments: [true, false])
+    func comingBackWithoutAFreshAnswerHidesOtherPeople(listenerFails: Bool) async {
+        await store.setUser("reader")
+        service.emit([])
+        await store.revalidate()
+
+        if listenerFails {
+            service.emitFailure()
+        } else {
+            await serverWait.end()
+        }
+
+        #expect(store.visible(friendsAndMine).map(\.id) == ["own", "app"])
+        #expect(store.needsRetry)
     }
 
     private func question(_ id: String, source: QuestionSource, createdBy: String) -> Question {

@@ -19,9 +19,9 @@ final class ContentSafetyStore {
     /// Newest block first.
     private(set) var blockedPeople: [BlockedPerson] = []
     private(set) var listState: ListState = .signedOut
-    /// True whenever the store does not know the server's list as of now: before it knows who reads,
-    /// until the first confirmed list, and again after a failure, a cached event or a return to the
-    /// app. A stored list never ends it.
+    /// True whenever the store cannot trust its list: before it knows who reads, until the first
+    /// confirmed list, and again after a failure, or when a return to the app or a cached event is not
+    /// followed by a confirmed list in time. A stored list never ends it.
     private(set) var isBlockListPending = true
 
     /// Blocks of this session that no confirmed list has shown yet. A list that left the server before
@@ -77,10 +77,10 @@ final class ContentSafetyStore {
     }
 
     /// Asks the server again, for example on the way back to the app: a block made elsewhere in the
-    /// meantime is not in the list this store holds.
+    /// meantime is not in the list this store holds. A list confirmed earlier in this session stays
+    /// in use while the server has time to answer.
     func revalidate() async {
         guard userID != nil else { return }
-        isBlockListPending = true
         await restartListener()
     }
 
@@ -93,7 +93,7 @@ final class ContentSafetyStore {
     private func restartListener() async {
         listener?.cancel()
         listener = nil
-        serverWait?.cancel()
+        stopServerWait()
         listenerGeneration += 1
         let generation = listenerGeneration
 
@@ -120,9 +120,13 @@ final class ContentSafetyStore {
         switch result {
         case .success(let snapshot):
             guard snapshot.isConfirmed else {
-                loseConfirmation(generation: generation)
+                // It can only add: a person known as blocked is always hidden.
+                let known = Set(blockedPeople.map(\.id))
+                show(blockedPeople + snapshot.people.filter { !known.contains($0.id) })
+                startServerWait(generation: generation)
                 return
             }
+            stopServerWait()
             freshBlocks.removeAll { fresh in snapshot.people.contains { $0.id == fresh.id } }
             unconfirmedBlockIDs.subtract(snapshot.people.map(\.id))
             show(snapshot.people + freshBlocks)
@@ -136,27 +140,25 @@ final class ContentSafetyStore {
         }
     }
 
-    /// The known blocks stay; everyone else waits for the server again.
-    private func loseConfirmation(generation: Int) {
-        guard !isBlockListPending else { return }
-        isBlockListPending = true
-        listState = .loading
-        serverWait?.cancel()
-        startServerWait(generation: generation)
-    }
-
-    /// Offline, Firestore neither confirms a list nor fails.
+    /// Offline, Firestore neither confirms a list nor fails. A running wait keeps its deadline.
     private func startServerWait(generation: Int) {
-        guard isBlockListPending else { return }
+        guard serverWait == nil else { return }
         serverWait = Task { [weak self, waitForServer] in
-            guard (try? await waitForServer()) != nil else { return }
+            guard (try? await waitForServer()) != nil, !Task.isCancelled else { return }
             self?.serverWaitEnded(generation: generation)
         }
     }
 
+    private func stopServerWait() {
+        serverWait?.cancel()
+        serverWait = nil
+    }
+
     /// The listener stays: a list that arrives later still counts.
     private func serverWaitEnded(generation: Int) {
-        guard generation == listenerGeneration, isBlockListPending else { return }
+        guard generation == listenerGeneration else { return }
+        serverWait = nil
+        isBlockListPending = true
         showStoredList()
         listState = .failed
     }
@@ -164,7 +166,8 @@ final class ContentSafetyStore {
     /// Names the people known to be blocked. Everyone else stays hidden.
     private func showStoredList() {
         guard isBlockListPending, let userID, let people = storage.people(for: userID) else { return }
-        show(people)
+        let known = Set(blockedPeople.map(\.id))
+        show(blockedPeople + people.filter { !known.contains($0.id) })
     }
 
     private func show(_ people: [BlockedPerson]) {
