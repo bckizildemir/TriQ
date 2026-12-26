@@ -139,8 +139,6 @@ struct EmailChangeSignInAgainTests {
         #expect(model.asksToSignInAfterEmailChange == false)
     }
 
-    // MARK: Coming back from the mail app
-
     private func makeProfile(changer: FakeProfileEmailChanger) -> ProfileModel {
         ProfileModel(
             uiTestUsername: "berke",

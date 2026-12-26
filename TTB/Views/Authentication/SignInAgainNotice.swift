@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Says why a user who confirmed a new email is back on the sign-in screen (#314).
 struct SignInAgainNotice: View {
     var body: some View {
         Label {

@@ -108,10 +108,8 @@ final class EmailChangeStore {
         return authEmail
     }
 
-    /// Whether a link was mailed and its change was not seen yet, also before a relaunch.
     var isChangeRequested: Bool { marker.isSet }
 
-    /// The user signs out by hand, so the sign-in screen has nothing to explain (#314).
     func forgetRequest() {
         marker.clear()
     }

@@ -12,7 +12,6 @@ class AuthModel: ObservableObject {
   }
 
   // MARK: - Properties
-  /// The session ended after a "change email" link was mailed: the sign-in screen says so (#314).
   @Published private(set) var asksToSignInAfterEmailChange = false
   @Published var identifier = ""
   @Published var email = ""
