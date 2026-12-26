@@ -30,7 +30,7 @@ struct BadgeOrderTests {
 }
 
 /// Lists one complete definition per id, in the order given.
-private struct ListingBadgeStore: BadgeStoring {
+struct ListingBadgeStore: BadgeStoring {
     let ids: [String]
 
     func getBadgeDefinitionDocuments() async throws -> [(id: String, data: [String: Any])] {
@@ -45,6 +45,6 @@ private struct ListingBadgeStore: BadgeStoring {
     }
 }
 
-private struct NoListening: BadgeUserListening {
+struct NoListening: BadgeUserListening {
     func remove() {}
 }
