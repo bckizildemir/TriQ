@@ -11316,13 +11316,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Onboarding state could not be loaded. The intro flow will be shown again."
+            "value" : "Your setup could not be loaded. You will see the introduction again."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Onboarding durumu yüklenemedi. Başlangıç akışı tekrar gösterilecek."
+            "value" : "Tanıtımda kaldığın yer yüklenemedi. Tanıtım baştan gösterilecek."
           }
         }
       }
@@ -15336,9 +15336,6 @@
           }
         }
       }
-    },
-    "TTB" : {
-
     },
     "What’s New" : {
       "localizations" : {
