@@ -77,6 +77,10 @@ final class AnswerDraftStore {
     /// Numbers the plans, so the newest save of a question can be told from an older one.
     private var plannedSaves = 0
 
+    /// Who wrote each question a save was made for. Every pending and failed answer comes from a
+    /// save, so this is enough to find them by author.
+    private var questionAuthors: [String: String] = [:]
+
     /// What keeps overlapping saves of one question from undoing each other.
     private var queues: [AnswerSaveQueue.Key: AnswerSaveQueue] = [:]
 
@@ -104,8 +108,10 @@ final class AnswerDraftStore {
         baseline: NormalizedAnswer,
         for questionId: String,
         previewImages: [Int: UIImage] = [:],
+        authorID: String? = nil,
         in host: any AnswerDraftHost
     ) -> Bool {
+        remember(authorID, of: questionId)
         guard let plan = plan(
             for: draft,
             baseline: baseline,
@@ -121,6 +127,14 @@ final class AnswerDraftStore {
         queue(for: plan).start(plan)
         Task { await finish(plan, in: host) }
         return true
+    }
+
+    /// Whether an answer of the reader on any question of this author is not safely saved. It does
+    /// not depend on which questions are loaded or on screen.
+    func hasUnsafeAnswer(byAuthor authorID: String?, in host: any AnswerDraftHost) -> Bool {
+        guard let authorID else { return false }
+        let questionIds = questionAuthors.filter { $0.value == authorID }.map(\.key)
+        return hasUnsafeAnswer(for: questionIds, in: host)
     }
 
     /// Whether one of these questions has an answer that is not safely saved: its save still runs,
@@ -142,8 +156,10 @@ final class AnswerDraftStore {
         baseline: NormalizedAnswer,
         for questionId: String,
         previewImages: [Int: UIImage] = [:],
+        authorID: String? = nil,
         in host: any AnswerDraftHost
     ) async -> Bool {
+        remember(authorID, of: questionId)
         guard let plan = plan(
             for: draft,
             baseline: baseline,
@@ -157,6 +173,12 @@ final class AnswerDraftStore {
         applyOptimistically(plan, in: host)
         queue(for: plan).start(plan)
         return await finish(plan, in: host)
+    }
+
+    private func remember(_ authorID: String?, of questionId: String) {
+        if let authorID {
+            questionAuthors[questionId] = authorID
+        }
     }
 
     /// Decides whether this draft is worth saving, and what saving it means.

@@ -1273,6 +1273,7 @@ struct QuestionCardExpandedView: View {
                 baseline: openedAnswer,
                 for: question.id,
                 previewImages: loadedPreviewImages(),
+                authorID: question.createdBy,
                 in: model
             )
             // The reader can have discarded the answer meanwhile.
@@ -1301,6 +1302,7 @@ struct QuestionCardExpandedView: View {
             baseline: openedAnswer,
             for: question.id,
             previewImages: loadedPreviewImages(),
+            authorID: question.createdBy,
             in: model
         )
 

@@ -107,11 +107,8 @@ struct ContentSafetyMenu: View {
     }
 
     private func confirmBlock() {
-        let authorQuestionIDs = questionModel.questions
-            .filter { $0.createdBy == question.createdBy }
-            .map(\.id)
         asksAboutAnswer = hasUnsavedAnswer
-            || answerDraftStore.hasUnsafeAnswer(for: authorQuestionIDs + [question.id], in: questionModel)
+            || answerDraftStore.hasUnsafeAnswer(byAuthor: question.createdBy, in: questionModel)
         isConfirmingBlock = true
     }
 

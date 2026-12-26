@@ -31,6 +31,24 @@ struct AnswerDraftStoreBeforeABlockTests {
         #expect(!subject.hasUnsafeAnswer(for: ["q-1"], in: host))
     }
 
+    /// Neither question has to be in any list on screen.
+    @Test func theAuthorOfARunningOrFailedAnswerIsKnownWithoutAnyList() async throws {
+        let subject = store(failingCalls: [1])
+
+        let save = Task {
+            await subject.saveConfirmed(draft, baseline: .empty, for: "trio-1", authorID: "author", in: host)
+        }
+        while host.cacheWrites == 0 { await Task.yield() }
+        #expect(subject.hasUnsafeAnswer(byAuthor: "author", in: host), "saving")
+        #expect(!subject.hasUnsafeAnswer(byAuthor: "other", in: host))
+
+        #expect(await save.value == false)
+        #expect(subject.hasUnsafeAnswer(byAuthor: "author", in: host), "failed")
+
+        #expect(await subject.saveConfirmed(draft, baseline: .empty, for: "trio-1", authorID: "author", in: host))
+        #expect(!subject.hasUnsafeAnswer(byAuthor: "author", in: host))
+    }
+
     @Test func aSaveThatFailsIsNotConfirmed() async {
         let subject = store(failingCalls: [1])
 
