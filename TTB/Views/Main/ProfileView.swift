@@ -844,8 +844,8 @@ struct ProfileView: View {
     case .badgeUnlock(let badge):
       BadgeUnlockView(badge: badge) {
         activeSheet = nil
-        badgeModel.newlyUnlockedBadge = nil
       }
+      .onAppear { badgeModel.celebrationAppeared(for: badge) }
       .accessibilityIdentifier("profile-badge-unlock-sheet")
     }
   }
@@ -882,10 +882,8 @@ struct ProfileView: View {
           syncErrorAlert()
         }
       }
-      .onChange(of: badgeModel.newlyUnlockedBadge) { _, newBadge in
-        if let newBadge {
-          activeSheet = .badgeUnlock(newBadge)
-        }
+      .onChange(of: badgeModel.newlyUnlockedBadge) { _, _ in
+        celebrateNewBadge()
       }
       .onChange(of: authModel.isAuthenticated) { _, isAuthenticated in
         if !isAuthenticated && activeSheet?.isDeletePassword == true {
@@ -906,11 +904,25 @@ struct ProfileView: View {
           authModel.dismissError()
         }
 
-        guard newSheetID == nil, shouldShowDeletePasswordAfterEditDismiss else { return }
+        guard newSheetID == nil else { return }
+        guard shouldShowDeletePasswordAfterEditDismiss else {
+          celebrateNewBadge()
+          return
+        }
 
         shouldShowDeletePasswordAfterEditDismiss = false
         handleDeleteAccountRequest()
       }
+  }
+
+  /// Waits while another sheet is open; its dismissal calls this again.
+  private func celebrateNewBadge() {
+    guard activeSheet == nil,
+      !shouldShowDeletePasswordAfterEditDismiss,
+      canAccessBadgesAndProgress,
+      let badge = badgeModel.newlyUnlockedBadge
+    else { return }
+    activeSheet = .badgeUnlock(badge)
   }
 
   private func handleAnonymousStateChange(_ isAnonymous: Bool) {
