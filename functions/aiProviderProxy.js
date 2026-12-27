@@ -36,7 +36,7 @@ const PROVIDERS = {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
         "HTTP-Referer": "com.ttb.app",
-        "X-Title": "TTB",
+        "X-Title": "TriQ",
       };
     },
   },
@@ -632,25 +632,25 @@ En fazla ${limit} kısa, chip içinde rahat görünen, yaygın ve makul cevap ve
 
 function buildQuestionCreationPrompt({ idea, category, languageName }) {
   if (languageName === "English") {
-    return `You are a creative editor who writes questions for TTB.
+    return `You are a creative editor who writes questions for TriQ.
 
 Goal: From the user's idea, generate exactly one question that is best answered with exactly 3 answers.
 
 Category: ${category}
 User idea: ${idea}
 
-Write only 1 natural, simple question that strongly suggests a trio structure. It must match TTB's tone: favorites, tastes, memories, daily moments, and conversation starters. The sentence must end with a question mark. Write in ${languageName}.
+Write only 1 natural, simple question that strongly suggests a trio structure. It must match TriQ's tone: favorites, tastes, memories, daily moments, and conversation starters. The sentence must end with a question mark. Write in ${languageName}.
 
 Return only the question text.`;
   }
-  return `Sen TTB için soru yazan yaratıcı bir editörsün.
+  return `Sen TriQ için soru yazan yaratıcı bir editörsün.
 
 Amaç: Kullanıcının fikrinden, tam olarak 3 cevapla yanıtlanmaya uygun tek bir soru üret.
 
 Kategori: ${category}
 Kullanıcı fikri: ${idea}
 
-Sadece 1 doğal, sade soru yaz. Soru üçlü yapıyı hissettirsin ve TTB'nin tonuna uygun olsun: favoriler, zevkler, anılar, günlük anlar, sohbet başlatıcıları. Sorunun sonu soru işareti ile bitsin. ${languageName} yaz.
+Sadece 1 doğal, sade soru yaz. Soru üçlü yapıyı hissettirsin ve TriQ uygulamasının tonuna uygun olsun: favoriler, zevkler, anılar, günlük anlar, sohbet başlatıcıları. Sorunun sonu soru işareti ile bitsin. ${languageName} yaz.
 
 Sadece soru metnini ver.`;
 }
@@ -679,7 +679,7 @@ function buildTrioSuggestionPrompt({ topic, count, excluding, availableCategoryI
   const categoryText = availableCategoryIds.join(", ");
 
   if (languageName === "English") {
-    return `You are a creative question editor for TTB, a Top 3 style Q&A app.
+    return `You are a creative question editor for TriQ, a Top 3 style Q&A app.
 
 Generate ${count} distinct question suggestions from the user's text. Each suggestion must be answerable with exactly 3 items, use a different angle, feel conversational, and end with a question mark.
 
@@ -694,7 +694,7 @@ Return only valid JSON with this exact shape:
 Use only one of the available category IDs. Write the questions in ${languageName}.`;
   }
 
-  return `TTB için yaratıcı bir soru editörüsün. TTB, "Top 3" tarzı bir soru-cevap uygulamasıdır.
+  return `TriQ için yaratıcı bir soru editörüsün. TriQ, "Top 3" tarzı bir soru-cevap uygulamasıdır.
 
 Kullanıcının metninden ${count} farklı soru önerisi üret. Her öneri tam olarak 3 öğe ile cevaplanabilir olmalı, farklı bir açı kullanmalı, konuşma diline yakın olmalı ve soru işareti ile bitmeli.
 

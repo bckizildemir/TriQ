@@ -200,6 +200,30 @@ test("exact-count contract is preserved for 3-answer flows", async () => {
   );
 });
 
+test("the AI hears the app's real name in both languages", async () => {
+  const sent = [];
+  const capture = (content) => successFetch(content, (url, options) => sent.push(options.body + options.headers["X-Title"]));
+
+  for (const languageName of ["English", "Turkish"]) {
+    await generateQuestionPrompt({
+      ...baseOptions,
+      data: { idea: "movies", category: "Entertainment", languageName },
+      fetchImpl: capture("What are your top 3 comfort movies?"),
+    });
+    await generateTrioQuestionSuggestions({
+      ...baseOptions,
+      data: { topic: "movies", count: 1, availableCategoryIds: ["Daily"], excluding: [], languageName },
+      fetchImpl: capture(JSON.stringify({ suggestions: ["Which 3 films?"], suggestedCategoryId: "Daily" })),
+    });
+  }
+
+  assert.equal(sent.length, 4);
+  for (const request of sent) {
+    assert.match(request, /TriQ/);
+    assert.doesNotMatch(request, /TTB/);
+  }
+});
+
 test("quick answers, prompt generation, and variations normalize payloads", async () => {
   const quick = await suggestQuickAnswers({
     ...baseOptions,
