@@ -97,6 +97,7 @@ final class EmailChangeStore {
         currentUsername: @MainActor () -> String?
     ) async -> String? {
         guard !isSending, let username = currentUsername(), !username.isEmpty else { return nil }
+        let requestsBefore = requestCount
         guard let authEmail = try? await changer.reloadedAuthEmail(forUserId: userId),
               !authEmail.isEmpty,
               authEmail.caseInsensitiveCompare(storedEmail) != .orderedSame
@@ -104,7 +105,6 @@ final class EmailChangeStore {
         // The reload suspended: the user may have switched, edited or saved a new username meanwhile.
         guard currentUsername() == username else { return nil }
 
-        let requestsBefore = requestCount
         do {
             try await changer.writeStoredEmail(userId: userId, username: username, email: authEmail)
         } catch {

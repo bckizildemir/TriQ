@@ -284,9 +284,14 @@ struct EmailChangeSignInAgainTests {
         #expect(marker.isRequested(by: requester.uid))
     }
 
-    @Test func savingAnEarlierChangeKeepsALaterRequestAfterASignOut() async {
+    @Test(arguments: [true, false])
+    func savingAnEarlierChangeKeepsALaterRequestAfterASignOut(duringReload: Bool) async {
         let gate = TestGate()
-        let changer = FakeProfileEmailChanger(authEmail: "first@example.com", writeGate: gate)
+        let changer = FakeProfileEmailChanger(
+            authEmail: "first@example.com",
+            reloadGate: duringReload ? gate : nil,
+            writeGate: duringReload ? nil : gate
+        )
         let store = EmailChangeStore(changer: changer, marker: marker)
         let sync = Task {
             await store.syncStoredEmailIfNeeded(
