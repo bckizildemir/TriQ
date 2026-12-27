@@ -5,6 +5,7 @@ const {
   addQuestionFavorites,
   saveQuestionAnswers,
   toggleQuestionFavorite,
+  updatedPeriodCounts,
 } = require("./questionMutations");
 
 test("toggleQuestionFavorite updates only the authenticated user's membership", async () => {
@@ -304,6 +305,55 @@ test("saveQuestionAnswers writes per-user answers and aggregate stats", async ()
   assert.deepEqual(db.getDocument("users/user-1").categoryAnswers, { Daily: 1 });
   assert.deepEqual(db.getDocument("users/user-1").unlockedBadges, ["first"]);
   assert.deepEqual(db.getDocument("users/user-1").badgeProgress, { first: 1 });
+});
+
+test("saveQuestionAnswers starts today's and this week's counts over after eight days", async () => {
+  const db = createFakeDb({
+    "questions/q1": { source: "seeded", category: "Daily", answerStats: {}, todayDate: "" },
+    "users/user-1": {
+      totalAnswered: 9,
+      dailyAnswers: 4,
+      weeklyAnswers: 9,
+      lastAnsweredDate: new Date(Date.now() - 8 * 86_400_000),
+    },
+  });
+
+  await saveQuestionAnswers({
+    db,
+    user: { uid: "user-1", isAnonymous: false },
+    data: {
+      questionId: "q1",
+      answers: ["One", "Two", "Three"],
+      imageURLs: ["", "", ""],
+      imageAttributions: [{}, {}, {}],
+    },
+    createTimestampFromDate: (date) => date,
+  });
+
+  const user = db.getDocument("users/user-1");
+  assert.deepEqual([user.dailyAnswers, user.weeklyAnswers, user.totalAnswered], [1, 1, 10]);
+});
+
+test("updatedPeriodCounts counts per UTC day and per week from Monday", () => {
+  // 2026-12-28 is a Monday.
+  const monday = new Date("2026-12-28T00:00:00Z");
+  const cases = [
+    ["the same day", "2026-12-28T00:00:00Z", "2026-12-28T23:59:59Z", 5, 8],
+    ["the next day of the week", "2026-12-28T23:59:59Z", "2026-12-29T00:00:00Z", 1, 8],
+    ["Monday to Sunday", "2026-12-28T12:00:00Z", "2027-01-03T23:59:59Z", 1, 8],
+    ["Sunday to Monday", "2026-12-27T23:59:59Z", "2026-12-28T00:00:00Z", 1, 1],
+    ["the same weekday a week later", "2026-12-21T12:00:00Z", "2026-12-28T12:00:00Z", 1, 1],
+  ];
+  assert.equal(monday.getUTCDay(), 1);
+
+  for (const [name, last, now, dailyAnswers, weeklyAnswers] of cases) {
+    assert.deepEqual(
+      updatedPeriodCounts({ dailyAnswers: 4, weeklyAnswers: 7 }, new Date(last), new Date(now)),
+      { dailyAnswers, weeklyAnswers },
+      name
+    );
+  }
+  assert.deepEqual(updatedPeriodCounts({}, null, monday), { dailyAnswers: 1, weeklyAnswers: 1 });
 });
 
 test("saveQuestionAnswers edits previous answers without double-counting completion", async () => {
