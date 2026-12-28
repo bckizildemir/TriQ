@@ -16,7 +16,8 @@ class BadgeModel: ObservableObject {
     
     private let store: BadgeStoring
     private let seenBadges: SeenBadges
-    private var shownUserId: String?
+    /// The account whose badges these are.
+    private(set) var shownUserId: String?
     private var listenedUserId: String?
     /// Oldest first: the server appends.
     private var earnedIDs: [String] = []
@@ -255,11 +256,10 @@ class BadgeModel: ObservableObject {
         isLoading = false
     }
 
-    /// A badge earned while the celebration opens is not in it and gets its own.
-    func celebrationAppeared(for celebrated: [Badge]) {
-        guard let shownUserId else { return }
-        seenBadges.add(Set(celebrated.map(\.id)), for: shownUserId)
-        newBadges = unseenBadges(for: shownUserId)
+    /// A badge earned while the celebration is up is not in it and gets its own.
+    func celebrationWasSeen(of badgeIDs: Set<String>, by userId: String) {
+        seenBadges.add(badgeIDs, for: userId)
+        if let shownUserId { newBadges = unseenBadges(for: shownUserId) }
     }
 
     private func unseenBadges(for userId: String) -> [Badge] {

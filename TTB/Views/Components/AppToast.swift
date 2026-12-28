@@ -52,6 +52,8 @@ struct AppToast: Identifiable {
     /// Actionable toasts live longer: a tap target that expires before it can be reached
     /// is decoration.
     static let actionableDuration: TimeInterval = 6.0
+    /// Counted from the toast's appearance, and shorter than the shortest duration.
+    static let readingTime: Duration = .seconds(3)
 
     let id = UUID()
     let title: String
@@ -61,6 +63,9 @@ struct AppToast: Identifiable {
     let accessibilityIdentifier: String
     let playsHaptic: Bool
     let action: ToastAction?
+    /// Runs once the toast has been on the screen long enough to read. Another toast, a change of
+    /// account or the app leaving the foreground can end it before.
+    let onSeen: (() -> Void)?
 
     init(
         title: String,
@@ -69,7 +74,8 @@ struct AppToast: Identifiable {
         duration: TimeInterval? = nil,
         accessibilityIdentifier: String = "app-toast",
         playsHaptic: Bool = false,
-        action: ToastAction? = nil
+        action: ToastAction? = nil,
+        onSeen: (() -> Void)? = nil
     ) {
         self.title = title
         self.subtitle = subtitle
@@ -78,6 +84,7 @@ struct AppToast: Identifiable {
         self.accessibilityIdentifier = accessibilityIdentifier
         self.playsHaptic = playsHaptic
         self.action = action
+        self.onSeen = onSeen
     }
 }
 
@@ -179,6 +186,17 @@ final class ToastCenter: ObservableObject {
         case .removed:
             analytics.capture(.favoriteRemoved)
         }
+    }
+
+    func toastWasSeen(id: UUID) {
+        guard let currentToast, currentToast.id == id else { return }
+        currentToast.onSeen?()
+    }
+
+    /// A badge belongs to the account that earned it. Other toasts may be about the change itself.
+    func accountChanged() {
+        guard let currentToast, case .badge = currentToast.style else { return }
+        dismiss(id: currentToast.id)
     }
 
     func dismiss(id: UUID? = nil) {
@@ -485,11 +503,14 @@ private struct ToastOverlayContainer: View {
             AppToastView(
                 toast: toast,
                 onDismiss: {
+                    // Only a toast on the screen can be swiped or tapped away.
+                    toastCenter.toastWasSeen(id: toast.id)
                     toastCenter.dismiss(id: toast.id)
                 }
             )
             .padding(.horizontal, 16)
             .padding(.top, 14)
+            .modifier(ToastReadingTime { toastCenter.toastWasSeen(id: toast.id) })
             .id(toast.id)
             .onGeometryChange(for: CGRect.self) { proxy in
                 proxy.frame(in: .global)
@@ -506,5 +527,24 @@ private struct ToastOverlayContainer: View {
             )
             .zIndex(100)
         }
+    }
+}
+
+/// Runs `onRead` when the view has been on the screen for the reading time without the app leaving
+/// the foreground. The overlay window has no `scenePhase`, so the application tells.
+private struct ToastReadingTime: ViewModifier {
+    let onRead: () -> Void
+    @State private var wasInterrupted = false
+
+    func body(content: Content) -> some View {
+        content
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
+                wasInterrupted = true
+            }
+            .task {
+                guard UIApplication.shared.applicationState == .active else { return }
+                try? await Task.sleep(for: AppToast.readingTime)
+                if !Task.isCancelled, !wasInterrupted { onRead() }
+            }
     }
 }
