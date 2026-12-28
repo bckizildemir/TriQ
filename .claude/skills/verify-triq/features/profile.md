@@ -86,7 +86,7 @@ Permanent account (the signed-in profile has no "Delete Account" row; it lives i
 - A wrong password does not delete: a red line under the field reads "The supplied auth credential is
   malformed or has expired." (2026-11-12; no alert, no server call). The failed-delete alert with
   "Try again" (a server failure) was not reproduced.
-- Expect sign-in, no alert. Signing in with the same email and password shows "Wrong username or password."
+- Expect sign-in, no alert. Signing in with the same email and password shows "Wrong username, email or password."
   That alert is the proof the account is gone. Take no shot while the
   password is shown.
 - Server check: use only the staging UI result and authorized staging evidence. Do not query production.

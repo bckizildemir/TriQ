@@ -3,9 +3,7 @@ import UIKit
 
 struct OnboardingFlowView: View {
   @ObservedObject var viewModel: OnboardingViewModel
-  @EnvironmentObject private var analyticsConsent: AnalyticsConsentModel
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @Environment(\.analytics) private var analytics
 
   var body: some View {
     VStack(spacing: 24) {
@@ -31,10 +29,7 @@ struct OnboardingFlowView: View {
       topProgressBar
     }
     .safeAreaInset(edge: .bottom, spacing: 0) {
-      footer
-        .padding(.horizontal, 24)
-        .padding(.top, 16)
-        .padding(.bottom, 8)
+      OnboardingFooter(viewModel: viewModel)
         .background {
           Color.theme.background
             .ignoresSafeArea(edges: .bottom)
@@ -278,115 +273,6 @@ struct OnboardingFlowView: View {
     .frame(maxWidth: .infinity, alignment: .leading)
   }
 
-  private var footer: some View {
-    VStack(spacing: 10) {
-      if viewModel.currentStep == .analytics {
-        AuthPrimaryChipButton(
-          title: String(localized: "onboarding.analytics.allow"),
-          isLoading: false,
-          loadingAccessibilityLabel: String(localized: "onboarding.analytics.allow")
-        ) {
-          viewModel.allowAnalytics(analyticsConsent)
-        }
-        .accessibilityIdentifier("onboarding-analytics-allow-button")
-
-        // Fills the place Continue has on the other pages: a user who keeps tapping there never allows.
-        Button {
-          viewModel.postponeAnalytics(analyticsConsent)
-        } label: {
-          Text("onboarding.analytics.notNow")
-            .font(.subheadline.weight(.semibold))
-            .frame(maxWidth: .infinity, minHeight: AuthFormMetrics.primaryButtonHeight)
-            .contentShape(.rect)
-        }
-        .foregroundStyle(.secondary)
-        .accessibilityIdentifier("onboarding-analytics-not-now-button")
-      } else {
-        AuthPrimaryChipButton(
-          title: viewModel.primaryButtonTitle,
-          isLoading: viewModel.isCompleting,
-          loadingAccessibilityLabel: String(localized: "onboarding.primaryButton.final"),
-          isEnabled: viewModel.isPrimaryActionEnabled
-        ) {
-          handlePrimaryAction()
-        }
-        .accessibilityIdentifier("onboarding-continue-button")
-      }
-
-      if viewModel.currentStep.isFinalStep {
-        legalConsent
-      }
-    }
-  }
-
-  private var legalConsent: some View {
-    HStack(alignment: .top, spacing: 10) {
-      Button {
-        viewModel.hasAcceptedLegal.toggle()
-      } label: {
-        Image(systemName: viewModel.hasAcceptedLegal ? "checkmark.circle.fill" : "circle")
-          .font(.body)
-          .foregroundStyle(viewModel.hasAcceptedLegal ? Color.accentColor : .secondary)
-          .frame(width: 24, height: 24)
-      }
-      .buttonStyle(.plain)
-      .accessibilityLabel(String(localized: "onboarding.legal.toggleAccessibility"))
-
-      legalConsentText
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .multilineTextAlignment(.leading)
-    }
-  }
-
-  private var legalConsentText: some View {
-    ViewThatFits(in: .horizontal) {
-      inlineLegalLine
-      VStack(alignment: .leading, spacing: 4) {
-        Text(OnboardingContent.legalInlinePrefix)
-          .font(.caption)
-          .foregroundStyle(.secondary)
-        HStack(spacing: 4) {
-          legalLinks
-        }
-        .font(.caption)
-      }
-    }
-  }
-
-  private var inlineLegalLine: some View {
-    HStack(spacing: 0) {
-      Text(OnboardingContent.legalInlinePrefix + " ")
-        .font(.caption)
-        .foregroundStyle(.secondary)
-      legalLinks
-    }
-    .frame(maxWidth: .infinity, alignment: .leading)
-  }
-
-  private var legalLinks: some View {
-    HStack(spacing: 4) {
-      if let termsURL = viewModel.termsURL {
-        Link(String(localized: "onboarding.legal.terms"), destination: termsURL)
-          .font(.caption.weight(.semibold))
-      }
-
-      Text(OnboardingContent.legalMiddle)
-        .font(.caption)
-        .foregroundStyle(.secondary)
-
-      HStack(spacing: 0) {
-        if let privacyURL = viewModel.privacyURL {
-          Link(String(localized: "onboarding.legal.privacy"), destination: privacyURL)
-            .font(.caption.weight(.semibold))
-        }
-
-        Text(OnboardingContent.legalInlineSuffix)
-          .font(.caption)
-          .foregroundStyle(.secondary)
-      }
-    }
-  }
-
   private var backgroundLayer: some View {
     ZStack {
       Color.theme.background
@@ -415,18 +301,6 @@ struct OnboardingFlowView: View {
         }
       }
     )
-  }
-
-  private func handlePrimaryAction() {
-    if viewModel.currentStep.isFinalStep {
-      let analytics = analytics
-      Task {
-        await viewModel.completeOnboarding()
-        if !viewModel.shouldShowOnboarding { analytics.capture(.onboardingCompleted) }
-      }
-    } else {
-      viewModel.goToNextStep()
-    }
   }
 
   private func titleBlock(title: String, body: String) -> some View {

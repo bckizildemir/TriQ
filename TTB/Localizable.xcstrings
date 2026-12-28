@@ -7508,13 +7508,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wrong username or password."
+            "value" : "Wrong username, email or password."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kullanıcı adı veya şifre yanlış."
+            "value" : "Kullanıcı adı, e-posta veya şifre yanlış."
           }
         }
       }

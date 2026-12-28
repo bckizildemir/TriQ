@@ -14,7 +14,7 @@ final class OnboardingViewModel: ObservableObject {
   /// The step a request has chosen but not yet shown. The flow view commits it one render later.
   @Published private(set) var pendingStep: OnboardingStep?
   /// True from a step request until its slide ends; further requests are dropped meanwhile.
-  private(set) var isChangingStep = false
+  @Published private(set) var isChangingStep = false
   @Published var hasAcceptedLegal = false
   /// `nil` until iOS answers.
   @Published private(set) var notificationStatus: OnboardingPermissionStatus?
