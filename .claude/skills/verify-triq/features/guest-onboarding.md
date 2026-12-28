@@ -34,7 +34,7 @@ the finish writes onboarding fields to `users/<uid>`. One disposable guest per r
   `onboarding-continue-button` (label "Continue") reach `80 percent`, the usage-data step. A "Skip" button shows on all steps but the last (Skip jumps to the last step). From step 2
   a Button with label "Back" and identifier `chevron.left` goes one step back.
 - `usage-data` step four, "Help improve TriQ". `onboarding-analytics-allow-button` ("Allow") gives consent, but
-  only once the page stands still. `onboarding-analytics-not-now-button` ("Not now") is the other answer. Both go to
+  only once the page stands still: every intro button is `[disabled]` while a page moves. `onboarding-analytics-not-now-button` ("Not now") is the other answer. Both go to
   the last step. Not now takes back an earlier Allow (#372) and leaves an earlier firm no alone.
 - `usage-data-home` after Not now, Home shows the sheet "Share anonymous usage data?" once
   (`analytics-prompt-allow-button`, `analytics-prompt-decline-button` "No thanks"). Both lie above the place

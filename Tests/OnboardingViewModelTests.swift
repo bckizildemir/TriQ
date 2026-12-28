@@ -137,6 +137,20 @@ struct OnboardingViewModelTests {
         #expect(viewModel.isMovingBack)
     }
 
+    /// The slide's end is reported by the view, so a view that goes away meanwhile never reports it.
+    @Test func aNewViewEndsTheSlideOfTheFormerOne() {
+        let viewModel = OnboardingViewModel()
+        viewModel.goToNextStep()
+
+        viewModel.endStepChangeOfFormerView()
+        #expect(viewModel.isChangingStep, "The requested step is not shown yet")
+        #expect(viewModel.pendingStep == .example)
+
+        viewModel.commit(.example)
+        viewModel.endStepChangeOfFormerView()
+        #expect(viewModel.isChangingStep == false)
+    }
+
     /// Two fast taps on Continue: the second one landed on Allow while the usage-data page slid in.
     @Test func aTapDuringThePageChangeGivesNoConsent() throws {
         let suite = "OnboardingViewModelTests-\(UUID().uuidString)"

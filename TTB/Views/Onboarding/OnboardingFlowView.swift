@@ -5,9 +5,12 @@ struct OnboardingFlowView: View {
   @ObservedObject var viewModel: OnboardingViewModel
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+  // A tap while the page moves would be dropped, so all three parts with buttons are off meanwhile.
+  // The background and the progress bar are not: the accent color turns gray in a disabled view.
   var body: some View {
     VStack(spacing: 24) {
       header
+        .disabled(viewModel.isChangingStep)
 
       // The ScrollView itself is the transitioning view: a `.move` on a child of a ScrollView's
       // content did not travel. The ZStack lets the old and new step overlap while they slide.
@@ -22,6 +25,7 @@ struct OnboardingFlowView: View {
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .clipped()
+      .disabled(viewModel.isChangingStep)
     }
     .padding(.horizontal, 24)
     .padding(.top, 12)
@@ -30,6 +34,7 @@ struct OnboardingFlowView: View {
     }
     .safeAreaInset(edge: .bottom, spacing: 0) {
       OnboardingFooter(viewModel: viewModel)
+        .disabled(viewModel.isChangingStep)
         .background {
           Color.theme.background
             .ignoresSafeArea(edges: .bottom)
@@ -37,7 +42,9 @@ struct OnboardingFlowView: View {
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(backgroundLayer)
-    .onChange(of: viewModel.pendingStep) { _, step in
+    .onAppear { viewModel.endStepChangeOfFormerView() }
+    // `initial`: a view that comes back must still show the step the one before had only requested.
+    .onChange(of: viewModel.pendingStep, initial: true) { _, step in
       guard let step else { return }
       withAnimation(Motion.stepChange, completionCriteria: .logicallyComplete) {
         viewModel.commit(step)
@@ -69,6 +76,7 @@ struct OnboardingFlowView: View {
               .font(.headline)
               .frame(width: 44, height: 44)
               .background(Color.theme.secondaryBackground, in: Circle())
+              .modifier(DimmedWhileDisabled())
           }
           .accessibilityLabel(String(localized: "onboarding.nav.back"))
         } else {
@@ -85,6 +93,7 @@ struct OnboardingFlowView: View {
           .font(.subheadline.weight(.semibold))
           .foregroundStyle(.secondary)
           .frame(minWidth: 44, minHeight: 44)
+          .modifier(DimmedWhileDisabled())
         }
       }
 

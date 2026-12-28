@@ -73,7 +73,7 @@ struct AnalyticsConsentPromptFooter: View {
         Text("analytics.prompt.decline")
           .font(.headline)
           .lineLimit(1)
-          .minimumScaleFactor(0.5)
+          .minimumScaleFactor(0.7)
           .foregroundStyle(Color.theme.text)
           .padding(.horizontal, 16)
           .frame(maxWidth: .infinity)
@@ -83,6 +83,8 @@ struct AnalyticsConsentPromptFooter: View {
       }
       .accessibilityIdentifier("analytics-prompt-decline-button")
     }
+    // One size for both. Beyond it the longer answer alone would shrink to fit its line.
+    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
   }
 }
 

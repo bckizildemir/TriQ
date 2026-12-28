@@ -151,6 +151,12 @@ final class OnboardingViewModel: ObservableObject {
     isChangingStep = false
   }
 
+  /// A view that left during the slide never reports its end, and the buttons would stay off. A step
+  /// that was only requested is left alone: the new view still shows it.
+  func endStepChangeOfFormerView() {
+    if pendingStep == nil { isChangingStep = false }
+  }
+
   func refreshPermissionStatuses() async {
     photoStatus = currentPhotoStatus()
     notificationQuestion += 1

@@ -18,8 +18,7 @@ struct OnboardingFooter: View {
         AuthPrimaryChipButton(
           title: String(localized: "onboarding.analytics.allow"),
           isLoading: false,
-          loadingAccessibilityLabel: String(localized: "onboarding.analytics.allow"),
-          isEnabled: !viewModel.isChangingStep
+          loadingAccessibilityLabel: String(localized: "onboarding.analytics.allow")
         ) {
           viewModel.allowAnalytics(analyticsConsent)
         }
@@ -32,11 +31,10 @@ struct OnboardingFooter: View {
           Text("onboarding.analytics.notNow")
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(Color.secondary)
-            .opacity(viewModel.isChangingStep ? 0.4 : 1)
+            .modifier(DimmedWhileDisabled())
             .frame(maxWidth: .infinity, minHeight: AuthFormMetrics.primaryButtonHeight)
             .contentShape(.rect)
         }
-        .disabled(viewModel.isChangingStep)
         .accessibilityIdentifier("onboarding-analytics-not-now-button")
       } else {
         AuthPrimaryChipButton(
