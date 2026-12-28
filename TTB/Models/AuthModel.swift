@@ -69,7 +69,6 @@ class AuthModel: ObservableObject {
     case invalidEmail
     case invalidPassword
     case passwordsDontMatch
-    case wrongCredentials
     case unknown(Error)
 
     var errorDescription: String? {
@@ -84,8 +83,6 @@ class AuthModel: ObservableObject {
         return String(localized: "auth.error.invalidPassword")
       case .passwordsDontMatch:
         return String(localized: "auth.error.passwordsDontMatch")
-      case .wrongCredentials:
-        return String(localized: "auth.error.wrongCredentials")
       case .unknown(let error):
         return error.localizedDescription
       }
@@ -241,26 +238,10 @@ class AuthModel: ObservableObject {
       showMainView = true
       clearFields()
     } catch {
-      showError(message: Self.signInFailureMessage(for: error))
+      showError(message: AuthFailureMessage.text(for: error))
     }
 
     isLoading = false
-  }
-
-  /// Firebase Auth with email enumeration protection answers a wrong password with
-  /// `invalidCredential`, whose SDK text is technical. Both codes mean the username or
-  /// password is wrong: the user just typed them.
-  static func signInFailureMessage(for error: Error) -> String {
-    let nsError = error as NSError
-    if nsError.domain == AuthErrors.domain, let code = AuthErrorCode(rawValue: nsError.code) {
-      switch code {
-      case .wrongPassword, .invalidCredential:
-        return AuthError.wrongCredentials.localizedDescription
-      default:
-        break
-      }
-    }
-    return error.localizedDescription
   }
 
   @MainActor
@@ -317,7 +298,7 @@ class AuthModel: ObservableObject {
       showMainView = true
       clearFields()
     } catch {
-      showError(message: error.localizedDescription)
+      showError(message: AuthFailureMessage.text(for: error))
     }
   }
 
@@ -421,7 +402,7 @@ class AuthModel: ObservableObject {
       clearFields()
       return true
     } catch {
-      showError(message: error.localizedDescription)
+      showError(message: AuthFailureMessage.text(for: error))
       return false
     }
   }
@@ -471,7 +452,7 @@ class AuthModel: ObservableObject {
       showMainView = true
       clearFields()
     } catch {
-      showError(message: error.localizedDescription)
+      showError(message: AuthFailureMessage.text(for: error))
     }
 
     isLoading = false
@@ -491,7 +472,7 @@ class AuthModel: ObservableObject {
       showError(message: String(localized: "auth.error.passwordResetEmailSent"))
       logger.info("Password reset email sent")
     } catch {
-      showError(message: error.localizedDescription)
+      showError(message: AuthFailureMessage.text(for: error))
       logger.error("Password reset error: \(error.localizedDescription)")
     }
   }

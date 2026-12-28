@@ -137,6 +137,45 @@ struct OnboardingViewModelTests {
         #expect(viewModel.isMovingBack)
     }
 
+    /// Two fast taps on Continue: the second one landed on Allow while the usage-data page slid in.
+    @Test func aTapDuringThePageChangeGivesNoConsent() throws {
+        let suite = "OnboardingViewModelTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = AnalyticsConsentStore(userDefaults: defaults)
+        let consentModel = AnalyticsConsentModel(store: store, service: NoOpAnalyticsService())
+        let viewModel = OnboardingViewModel()
+        viewModel.currentStep = .value
+
+        viewModel.goToNextStep()
+        viewModel.allowAnalytics(consentModel)
+        #expect(store.consent == .undetermined, "The usage-data page is not shown yet")
+
+        viewModel.commit(.analytics)
+        viewModel.allowAnalytics(consentModel)
+        #expect(store.consent == .undetermined, "The usage-data page is still sliding in")
+
+        viewModel.finishStepChange()
+        viewModel.allowAnalytics(consentModel)
+        #expect(store.consent == .granted)
+        #expect(viewModel.pendingStep == .permissions)
+    }
+
+    @Test(arguments: OnboardingStep.allCases.filter { $0 != .analytics })
+    func noOtherPageGivesConsent(step: OnboardingStep) throws {
+        let suite = "OnboardingViewModelTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = AnalyticsConsentStore(userDefaults: defaults)
+        let viewModel = OnboardingViewModel()
+        viewModel.currentStep = step
+
+        viewModel.allowAnalytics(AnalyticsConsentModel(store: store, service: NoOpAnalyticsService()))
+
+        #expect(store.consent == .undetermined)
+        #expect(viewModel.pendingStep == nil)
+    }
+
     /// The answer belongs to the device, so a new guest can reach this step with an old one saved.
     @Test(
         "Not now takes back an Allow, and changes no other saved answer",

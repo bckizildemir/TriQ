@@ -7281,6 +7281,23 @@
         }
       }
     },
+    "auth.error.emailTaken" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There is already an account with this email address. Try signing in."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu e-posta adresiyle zaten bir hesap var. Giriş yapmayı dene."
+          }
+        }
+      }
+    },
     "auth.error.enterEmail" : {
       "extractionState" : "manual",
       "localizations" : {

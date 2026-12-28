@@ -317,11 +317,13 @@ struct QuestionCardExpandedView: View {
                 }
                 .accessibilityIdentifier("question-card-fullscreen-close")
                 .accessibilityLabel(String(localized: "common.close"))
-                // On the X itself, so iOS 26 anchors the dialog to it like Mail's draft menu.
+                // On the X itself, so iOS 26 anchors the dialog to it like Mail's draft menu. It covers
+                // the X there, so the title has to show: without it "Save and Close" takes the place
+                // of the X and gets the second of two taps.
                 .confirmationDialog(
                     String(localized: "question.expanded.unsavedChangesTitle"),
                     isPresented: $isConfirmingClose,
-                    titleVisibility: .hidden
+                    titleVisibility: .visible
                 ) {
                     Button(String(localized: "question.expanded.saveAndClose"), action: saveAndClose)
                     Button(

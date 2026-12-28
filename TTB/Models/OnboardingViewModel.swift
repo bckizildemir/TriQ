@@ -41,11 +41,9 @@ final class OnboardingViewModel: ObservableObject {
   }
 
   var primaryButtonTitle: String {
-    switch currentStep {
-    case .permissions: String(localized: "onboarding.primaryButton.final")
-    case .analytics: String(localized: "onboarding.analytics.allow")
-    default: String(localized: "onboarding.button.continue")
-    }
+    currentStep.isFinalStep
+      ? String(localized: "onboarding.primaryButton.final")
+      : String(localized: "onboarding.button.continue")
   }
 
   var canGoBack: Bool {
@@ -108,6 +106,14 @@ final class OnboardingViewModel: ObservableObject {
   func goBack() {
     guard let previousStep = currentStep.previous else { return }
     requestStep(previousStep, movingBack: true)
+  }
+
+  /// "Allow" on the usage-data step. A consent counts only once that page has settled: the second of
+  /// two fast taps on Continue arrives while it slides in.
+  func allowAnalytics(_ consent: AnalyticsConsentModel) {
+    guard currentStep == .analytics, !isChangingStep else { return }
+    consent.allow()
+    goToNextStep()
   }
 
   /// "Not now" on the usage-data step. The user may have tapped Allow and come back.

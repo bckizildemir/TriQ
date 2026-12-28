@@ -7,6 +7,7 @@ final class MockAuthUser: AuthModelUser {
     let isAnonymous: Bool
     let email: String?
     var linkShouldFail = false
+    var linkError: Error?
     var refreshShouldFail = false
     private(set) var deleteCalled = false
 
@@ -22,6 +23,7 @@ final class MockAuthUser: AuthModelUser {
 
     func linkAccount(with credential: AuthCredential) async throws -> AuthModelUser {
         _ = credential
+        if let linkError { throw linkError }
         if linkShouldFail {
             throw NSError(domain: "MockAuthUser", code: 1, userInfo: nil)
         }

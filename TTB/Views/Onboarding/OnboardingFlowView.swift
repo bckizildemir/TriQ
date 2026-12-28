@@ -280,17 +280,17 @@ struct OnboardingFlowView: View {
 
   private var footer: some View {
     VStack(spacing: 10) {
-      AuthPrimaryChipButton(
-        title: viewModel.primaryButtonTitle,
-        isLoading: viewModel.isCompleting,
-        loadingAccessibilityLabel: String(localized: "onboarding.primaryButton.final"),
-        isEnabled: viewModel.isPrimaryActionEnabled
-      ) {
-        handlePrimaryAction()
-      }
-      .accessibilityIdentifier("onboarding-continue-button")
-
       if viewModel.currentStep == .analytics {
+        // Its own button, not Continue with another title: a tap that began on Continue ends with it.
+        AuthPrimaryChipButton(
+          title: String(localized: "onboarding.analytics.allow"),
+          isLoading: false,
+          loadingAccessibilityLabel: String(localized: "onboarding.analytics.allow")
+        ) {
+          viewModel.allowAnalytics(analyticsConsent)
+        }
+        .accessibilityIdentifier("onboarding-analytics-allow-button")
+
         Button(String(localized: "onboarding.analytics.notNow")) {
           viewModel.postponeAnalytics(analyticsConsent)
         }
@@ -298,6 +298,16 @@ struct OnboardingFlowView: View {
         .foregroundStyle(.secondary)
         .frame(minHeight: 44)
         .accessibilityIdentifier("onboarding-analytics-not-now-button")
+      } else {
+        AuthPrimaryChipButton(
+          title: viewModel.primaryButtonTitle,
+          isLoading: viewModel.isCompleting,
+          loadingAccessibilityLabel: String(localized: "onboarding.primaryButton.final"),
+          isEnabled: viewModel.isPrimaryActionEnabled
+        ) {
+          handlePrimaryAction()
+        }
+        .accessibilityIdentifier("onboarding-continue-button")
       }
 
       if viewModel.currentStep.isFinalStep {
@@ -411,9 +421,6 @@ struct OnboardingFlowView: View {
         await viewModel.completeOnboarding()
         if !viewModel.shouldShowOnboarding { analytics.capture(.onboardingCompleted) }
       }
-    } else if viewModel.currentStep == .analytics {
-      analyticsConsent.allow()
-      viewModel.goToNextStep()
     } else {
       viewModel.goToNextStep()
     }

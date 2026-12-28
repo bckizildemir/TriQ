@@ -52,7 +52,7 @@ struct AuthModelSignInFailureTests {
         #expect(model.errorState.message == Self.expectedWrongCredentialsMessage)
     }
 
-    @Test func aNetworkFailureKeepsItsOwnMessage() async {
+    @Test func aNetworkFailureSaysThereIsNoConnection() async {
         let (model, auth, _, _) = makeAuthModelForTesting()
         let networkText = "Network error (such as timeout, interrupted connection or unreachable host) has occurred."
         auth.signInError = NSError(
@@ -65,8 +65,12 @@ struct AuthModelSignInFailureTests {
 
         await model.signIn()
 
-        #expect(model.errorState.message == networkText)
-        #expect(model.errorState.message != Self.expectedWrongCredentialsMessage)
+        #expect(
+            model.errorState.message
+                == (AppLocalization.prefersEnglish
+                    ? "No connection. Check your internet and try again."
+                    : "Bağlantı yok. İnternetini kontrol edip tekrar dene.")
+        )
     }
 
     @Test func anUnknownUsernameKeepsTheUserNotFoundMessage() async {
