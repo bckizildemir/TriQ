@@ -34,8 +34,6 @@ struct MotionTests {
 
     @Test func revealTokensKeepTheirValues() {
         #expect(Motion.reveal == .spring(response: 0.56, dampingFraction: 0.86))
-        #expect(Motion.badgeEnter == .spring(duration: 0.5, bounce: 0.3))
-        #expect(Motion.badgeTextEnter == .easeOut(duration: 0.3).delay(0.12))
     }
 
     @Test(arguments: [0, 1, 4])

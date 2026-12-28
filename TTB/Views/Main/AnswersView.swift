@@ -10,22 +10,10 @@ struct AnswersContentView: View {
 
     private let expansionSourceID = "answers"
 
-    /// Questions the current user has fully answered (all 3 slots filled), sorted newest first.
-    ///
-    /// Decorated in a single pass: the previous version read the answer record once in the filter
-    /// and twice more per comparison inside the sort.
     private var answeredQuestions: [Question] {
-        contentSafety.visible(questionModel.questions)
-            .compactMap { question -> (question: Question, answeredAt: Date)? in
-                guard let answer = questionModel.currentUserAnswers[question.id],
-                      answer.answers.reduce(into: 0, { count, slot in
-                          if !slot.isEmpty { count += 1 }
-                      }) == 3
-                else { return nil }
-                return (question, answer.answeredAt)
-            }
-            .sorted { $0.answeredAt > $1.answeredAt }
-            .map(\.question)
+        questionModel.currentUserAnswers.answeredQuestions(
+            among: contentSafety.visible(questionModel.questions)
+        )
     }
 
     var body: some View {

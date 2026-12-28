@@ -11,12 +11,13 @@ class BadgeModel: ObservableObject {
     // MARK: - Badge Progress
     @Published private(set) var unlockedBadges: Set<String> = []
     @Published private(set) var badgeProgress: [String: Double] = [:]
-    /// The newest earned badge this account has not seen celebrated on this device.
-    @Published private(set) var newlyUnlockedBadge: Badge?
+    /// The earned badges this account has not seen celebrated on this device, the newest first.
+    @Published private(set) var newBadges: [Badge] = []
     
     private let store: BadgeStoring
     private let seenBadges: SeenBadges
-    private var shownUserId: String?
+    /// The account whose badges these are.
+    private(set) var shownUserId: String?
     private var listenedUserId: String?
     /// Oldest first: the server appends.
     private var earnedIDs: [String] = []
@@ -155,7 +156,7 @@ class BadgeModel: ObservableObject {
         
         isLoading = true
         listenedUserId = userId
-        newlyUnlockedBadge = nil
+        newBadges = []
         clearBadges(unlessOf: userId)
         
         // Cancel any existing listener
@@ -205,7 +206,7 @@ class BadgeModel: ObservableObject {
         badgeProgress = [:]
         earnedIDs = []
         shownUserId = nil
-        newlyUnlockedBadge = nil
+        newBadges = []
     }
 
     func applyUserDocument(_ userData: [String: Any], userId: String) async {
@@ -241,7 +242,7 @@ class BadgeModel: ObservableObject {
             self.badgeProgress = badgeProgress
             self.earnedIDs = earnedIDs
             shownUserId = userId
-            newlyUnlockedBadge = newestUnseenBadge(for: userId)
+            newBadges = unseenBadges(for: userId)
         } catch {
             guard generation == documentGeneration else { return }
             showError(
@@ -255,19 +256,18 @@ class BadgeModel: ObservableObject {
         isLoading = false
     }
 
-    /// One celebration covers the badges earned before it. One earned meanwhile gets its own.
-    func celebrationAppeared(for badge: Badge) {
-        guard let shownUserId, let index = earnedIDs.firstIndex(of: badge.id) else { return }
-        seenBadges.add(Set(earnedIDs[...index]), for: shownUserId)
-        newlyUnlockedBadge = newestUnseenBadge(for: shownUserId)
+    /// A badge earned while the celebration is up is not in it and gets its own.
+    func celebrationWasSeen(of badgeIDs: Set<String>, by userId: String) {
+        seenBadges.add(badgeIDs, for: userId)
+        if let shownUserId { newBadges = unseenBadges(for: shownUserId) }
     }
 
-    private func newestUnseenBadge(for userId: String) -> Badge? {
+    private func unseenBadges(for userId: String) -> [Badge] {
         let seen = seenBadges.ids(for: userId)
         return earnedIDs
+            .reversed()
             .filter { !seen.contains($0) }
             .compactMap { id in badges.first { $0.id == id } }
-            .last
     }
 
     /// `isolated` so the cleanup can read the main-actor listener handles. Below iOS 18.4 the

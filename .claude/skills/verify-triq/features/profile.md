@@ -38,7 +38,8 @@ gets the username. It makes a permanent account, so it needs the owner's yes for
   Today, 0, This Week, 0, Total"), `profile-edit-button` ("Edit Profile"), "Sign Out"; no upgrade card, no
   favorites strip and no "Delete Account" row. Sheet identifiers in the source: `profile-photo-sheet`,
   `profile-edit-sheet` (seen), `profile-statistics-sheet`, `profile-delete-password-sheet` (seen),
-  `profile-badge-detail-sheet`, `profile-badge-unlock-sheet`. A tap on a locked badge opened nothing on
+  `profile-badge-detail-sheet`. A new badge shows as the toast `badge-unlock-toast`. It counts as seen after three seconds
+  on the screen or a swipe; a toast cut short comes back at the next chance. A tap on a locked badge opened nothing on
   2026-11-12.
 
 ## How to get to it (user POV)

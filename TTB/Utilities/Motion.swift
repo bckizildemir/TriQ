@@ -12,8 +12,8 @@ enum Motion {
     // MARK: - Feedback
 
     /// `easeOut` over 0.2 s. A small state flip that needs no travel: the favorite star in the
-    /// question card, the expanded card and Most Answered, and the badge-unlock fade under
-    /// Reduce Motion. Ease-out so the first frames respond at once.
+    /// question card, the expanded card and Most Answered. Ease-out so the first frames respond
+    /// at once.
     static let quickFade = Animation.easeOut(duration: 0.2)
 
     /// `easeOut` over 0.16 s. The pressed state of a button style (`ProfileView`).
@@ -78,13 +78,6 @@ enum Motion {
     static func chipStagger(index: Int) -> Animation {
         .easeOut.delay(Double(index) * 0.05)
     }
-
-    /// Spring over 0.5 s with 0.3 bounce. The badge growing in (`BadgeUnlockMotion`).
-    static let badgeEnter = Animation.spring(duration: 0.5, bounce: 0.3)
-
-    /// `easeOut` over 0.3 s, started 0.12 s late. The badge-unlock title, description and button
-    /// fading in after the badge (`BadgeUnlockMotion`).
-    static let badgeTextEnter = Animation.easeOut(duration: 0.3).delay(0.12)
 
     // MARK: - Launch
 

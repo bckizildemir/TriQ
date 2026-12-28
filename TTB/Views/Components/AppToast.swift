@@ -18,6 +18,8 @@ struct AppToast: Identifiable {
         case success
         case status
         case favorite
+        /// An earned badge, under its own symbol.
+        case badge(systemImage: String)
 
         var systemImage: String {
             switch self {
@@ -27,6 +29,8 @@ struct AppToast: Identifiable {
                 return "info.circle.fill"
             case .favorite:
                 return "star.fill"
+            case .badge(let systemImage):
+                return systemImage
             }
         }
 
@@ -38,6 +42,8 @@ struct AppToast: Identifiable {
                 return nil
             case .favorite:
                 return .yellow
+            case .badge:
+                return .accentColor
             }
         }
     }
@@ -46,6 +52,8 @@ struct AppToast: Identifiable {
     /// Actionable toasts live longer: a tap target that expires before it can be reached
     /// is decoration.
     static let actionableDuration: TimeInterval = 6.0
+    /// Counted from the toast's appearance, and shorter than the shortest duration.
+    static let readingTime: Duration = .seconds(3)
 
     let id = UUID()
     let title: String
@@ -55,6 +63,9 @@ struct AppToast: Identifiable {
     let accessibilityIdentifier: String
     let playsHaptic: Bool
     let action: ToastAction?
+    /// Runs once the toast has been on the screen long enough to read. Another toast, a change of
+    /// account or the app leaving the foreground can end it before.
+    let onSeen: (() -> Void)?
 
     init(
         title: String,
@@ -63,7 +74,8 @@ struct AppToast: Identifiable {
         duration: TimeInterval? = nil,
         accessibilityIdentifier: String = "app-toast",
         playsHaptic: Bool = false,
-        action: ToastAction? = nil
+        action: ToastAction? = nil,
+        onSeen: (() -> Void)? = nil
     ) {
         self.title = title
         self.subtitle = subtitle
@@ -72,6 +84,7 @@ struct AppToast: Identifiable {
         self.accessibilityIdentifier = accessibilityIdentifier
         self.playsHaptic = playsHaptic
         self.action = action
+        self.onSeen = onSeen
     }
 }
 
@@ -84,14 +97,24 @@ final class ToastCenter: ObservableObject {
     /// used to publish on the side.
     @Published var isGuestFavoriteLimitPromptPresented = false
     private var dismissalTask: Task<Void, Never>?
+    private var appearedToastID: UUID?
+    /// Badge toasts in a row that ended without ever being on the screen.
+    private var badgeToastsNeverShown = 0
+    private let wait: @MainActor @Sendable (Duration) async -> Void
 
     /// Nonisolated so the environment default (`unhosted`) can be built off the main actor. It
-    /// touches no isolated state: every stored property starts from its declared default.
-    nonisolated init() {}
+    /// touches no isolated state: the stored properties start from their defaults.
+    nonisolated init(
+        wait: @escaping @MainActor @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) }
+    ) {
+        self.wait = wait
+    }
+
+    /// Without a screen that shows toasts, a badge that comes back until it is seen would come
+    /// back for ever.
+    var canRetryBadgeToast: Bool { badgeToastsNeverShown < 2 }
 
     func show(_ toast: AppToast) {
-        dismissalTask?.cancel()
-
         withAnimation(Motion.toastIn) {
             currentToast = toast
         }
@@ -105,11 +128,30 @@ final class ToastCenter: ObservableObject {
             argument: [toast.title, toast.subtitle].compactMap { $0 }.joined(separator: ". ")
         )
 
-        dismissalTask = Task { [weak self] in
-            let nanoseconds = UInt64(Self.effectiveDuration(for: toast) * 1_000_000_000)
-            try? await Task.sleep(nanoseconds: nanoseconds)
-            self?.dismiss(id: toast.id)
+        startExpiry(of: toast)
+    }
+
+    /// Gives the toast its whole time from here on: it can appear later than it was raised.
+    func toastAppeared(id: UUID) {
+        guard let currentToast, currentToast.id == id else { return }
+        appearedToastID = id
+        badgeToastsNeverShown = 0
+        startExpiry(of: currentToast)
+    }
+
+    private func startExpiry(of toast: AppToast) {
+        dismissalTask?.cancel()
+        dismissalTask = Task { [weak self, wait] in
+            await wait(.seconds(Self.effectiveDuration(for: toast)))
+            guard !Task.isCancelled else { return }
+            self?.expire(toast)
         }
+    }
+
+    private func expire(_ toast: AppToast) {
+        guard currentToast?.id == toast.id else { return }
+        if case .badge = toast.style, appearedToastID != toast.id { badgeToastsNeverShown += 1 }
+        dismiss(id: toast.id)
     }
 
     /// VoiceOver reads the toast aloud after it appears, so an actionable toast that
@@ -173,6 +215,17 @@ final class ToastCenter: ObservableObject {
         case .removed:
             analytics.capture(.favoriteRemoved)
         }
+    }
+
+    func toastWasSeen(id: UUID) {
+        guard let currentToast, currentToast.id == id else { return }
+        currentToast.onSeen?()
+    }
+
+    /// A badge belongs to the account that earned it. Other toasts may be about the change itself.
+    func accountChanged() {
+        guard let currentToast, case .badge = currentToast.style else { return }
+        dismiss(id: currentToast.id)
     }
 
     func dismiss(id: UUID? = nil) {
@@ -479,11 +532,15 @@ private struct ToastOverlayContainer: View {
             AppToastView(
                 toast: toast,
                 onDismiss: {
+                    // Only a toast on the screen can be swiped or tapped away.
+                    toastCenter.toastWasSeen(id: toast.id)
                     toastCenter.dismiss(id: toast.id)
                 }
             )
             .padding(.horizontal, 16)
             .padding(.top, 14)
+            .onAppear { toastCenter.toastAppeared(id: toast.id) }
+            .modifier(ToastReadingTime { toastCenter.toastWasSeen(id: toast.id) })
             .id(toast.id)
             .onGeometryChange(for: CGRect.self) { proxy in
                 proxy.frame(in: .global)
@@ -500,5 +557,24 @@ private struct ToastOverlayContainer: View {
             )
             .zIndex(100)
         }
+    }
+}
+
+/// Runs `onRead` when the view has been on the screen for the reading time without the app leaving
+/// the foreground. The overlay window has no `scenePhase`, so the application tells.
+private struct ToastReadingTime: ViewModifier {
+    let onRead: () -> Void
+    @State private var wasInterrupted = false
+
+    func body(content: Content) -> some View {
+        content
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
+                wasInterrupted = true
+            }
+            .task {
+                guard UIApplication.shared.applicationState == .active else { return }
+                try? await Task.sleep(for: AppToast.readingTime)
+                if !Task.isCancelled, !wasInterrupted { onRead() }
+            }
     }
 }
