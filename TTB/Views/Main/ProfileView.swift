@@ -531,7 +531,6 @@ private enum ProfileSheet: Identifiable {
   case statistics
   case deletePassword(email: String)
   case badge(Badge)
-  case badgeUnlock(Badge)
 
   static let deletePasswordID = "deletePassword"
 
@@ -547,8 +546,6 @@ private enum ProfileSheet: Identifiable {
       return Self.deletePasswordID
     case .badge(let badge):
       return "badge-\(badge.id)"
-    case .badgeUnlock(let badge):
-      return "badgeUnlock-\(badge.id)"
     }
   }
 
@@ -564,6 +561,7 @@ private enum ProfileSheet: Identifiable {
 struct ProfileView: View {
   @EnvironmentObject var authModel: AuthModel
   @Environment(\.analytics) private var analytics
+  @Environment(\.toastCenter) private var toastCenter
   @EnvironmentObject var categoryModel: CategoryModel
   @EnvironmentObject var guestFavoriteModel: GuestFavoriteModel
   @Environment(\.dismiss) private var dismiss
@@ -591,6 +589,12 @@ struct ProfileView: View {
 
   private var canAccessBadgesAndProgress: Bool {
     GuestCapabilityPolicy.canAccessBadgesAndProgress(isAnonymous: authModel.isAnonymous)
+  }
+
+  /// A badge waits while a sheet is open, or about to open, over the profile.
+  private var canCelebrateBadges: Bool {
+    canAccessBadgesAndProgress && authModel.isAuthenticated
+      && activeSheet == nil && !shouldShowDeletePasswordAfterEditDismiss
   }
 
   private var actionsDisabled: Bool {
@@ -840,13 +844,6 @@ struct ProfileView: View {
     case .badge(let badge):
       BadgeDetailView(badge: badge)
         .accessibilityIdentifier("profile-badge-detail-sheet")
-
-    case .badgeUnlock(let badge):
-      BadgeUnlockView(badge: badge) {
-        activeSheet = nil
-      }
-      .onAppear { badgeModel.celebrationAppeared(for: badge) }
-      .accessibilityIdentifier("profile-badge-unlock-sheet")
     }
   }
 
@@ -882,9 +879,9 @@ struct ProfileView: View {
           syncErrorAlert()
         }
       }
-      .onChange(of: badgeModel.newlyUnlockedBadge) { _, _ in
-        celebrateNewBadge()
-      }
+      .badgeCelebrationToast(
+        badgeModel: badgeModel, toastCenter: toastCenter, isEnabled: canCelebrateBadges
+      )
       .onChange(of: authModel.isAuthenticated) { _, isAuthenticated in
         if !isAuthenticated && activeSheet?.isDeletePassword == true {
           activeSheet = nil
@@ -904,25 +901,11 @@ struct ProfileView: View {
           authModel.dismissError()
         }
 
-        guard newSheetID == nil else { return }
-        guard shouldShowDeletePasswordAfterEditDismiss else {
-          celebrateNewBadge()
-          return
-        }
+        guard newSheetID == nil, shouldShowDeletePasswordAfterEditDismiss else { return }
 
         shouldShowDeletePasswordAfterEditDismiss = false
         handleDeleteAccountRequest()
       }
-  }
-
-  /// Waits while another sheet is open; its dismissal calls this again.
-  private func celebrateNewBadge() {
-    guard activeSheet == nil,
-      !shouldShowDeletePasswordAfterEditDismiss,
-      canAccessBadgesAndProgress,
-      let badge = badgeModel.newlyUnlockedBadge
-    else { return }
-    activeSheet = .badgeUnlock(badge)
   }
 
   private func handleAnonymousStateChange(_ isAnonymous: Bool) {

@@ -18,6 +18,8 @@ struct AppToast: Identifiable {
         case success
         case status
         case favorite
+        /// An earned badge, under its own symbol.
+        case badge(systemImage: String)
 
         var systemImage: String {
             switch self {
@@ -27,6 +29,8 @@ struct AppToast: Identifiable {
                 return "info.circle.fill"
             case .favorite:
                 return "star.fill"
+            case .badge(let systemImage):
+                return systemImage
             }
         }
 
@@ -38,6 +42,8 @@ struct AppToast: Identifiable {
                 return nil
             case .favorite:
                 return .yellow
+            case .badge:
+                return .accentColor
             }
         }
     }

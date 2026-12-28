@@ -8335,36 +8335,19 @@
         }
       }
     },
-    "badge.unlock.accessibility" : {
+    "badge.unlock.newestAndMore" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Badge unlocked: %@"
+            "value" : "%1$@ and %2$lld more"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rozet kazanıldı: %@"
-          }
-        }
-      }
-    },
-    "badge.unlock.cta" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Awesome!"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Harika!"
+            "value" : "%1$@ ve %2$lld rozet daha"
           }
         }
       }

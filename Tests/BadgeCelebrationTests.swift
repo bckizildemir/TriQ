@@ -28,53 +28,97 @@ struct BadgeCelebrationTests {
 
     @Test func aNewBadgeIsCelebratedOnce() async {
         let model = await makeModel(earned: ["first_answer"])
-        #expect(model.newlyUnlockedBadge?.id == "first_answer")
+        #expect(model.newBadges.map(\.id) == ["first_answer"])
 
-        model.celebrateNewest()
+        model.celebrateNew()
 
-        #expect(model.newlyUnlockedBadge == nil)
-        #expect(await makeModel(earned: ["first_answer"]).newlyUnlockedBadge == nil)
+        #expect(model.newBadges.isEmpty)
+        #expect(await makeModel(earned: ["first_answer"]).newBadges.isEmpty)
     }
 
     @Test func theNextBadgeIsCelebratedToo() async {
-        await makeModel(earned: ["first_answer"]).celebrateNewest()
+        await makeModel(earned: ["first_answer"]).celebrateNew()
 
         let model = await makeModel(earned: ["first_answer", "five_answers"])
 
-        #expect(model.newlyUnlockedBadge?.id == "five_answers")
+        #expect(model.newBadges.map(\.id) == ["five_answers"])
     }
 
-    @Test func severalNewBadgesShareOneCelebrationOfTheNewest() async {
-        let earned = ["first_answer", "ten_answers", "five_answers"]
+    @Test func twoBadgesAtOnceShareOneToastThatNamesBoth() async throws {
+        let earned = ["first_answer", "five_answers"]
         let model = await makeModel(earned: earned)
-        #expect(model.newlyUnlockedBadge?.id == "five_answers")
+        let toastCenter = ToastCenter()
 
-        model.celebrateNewest()
+        toastCenter.celebrateNewBadges(of: model)
 
-        #expect(await makeModel(earned: earned).newlyUnlockedBadge == nil)
+        let toast = try #require(toastCenter.currentToast)
+        #expect(toast.title == (AppLocalization.prefersEnglish ? "Badge Unlocked!" : "Rozet Kazandın!"))
+        let subtitle = try #require(toast.subtitle)
+        let newest = try #require(subtitle.range(of: "five_answers"))
+        let older = try #require(subtitle.range(of: "first_answer"))
+        #expect(newest.lowerBound < older.lowerBound)
+        #expect(model.newBadges.isEmpty)
+        #expect(await makeModel(earned: earned).newBadges.isEmpty)
+    }
+
+    @Test func manyBadgesAtOnceNameTheNewestAndCountTheRest() async throws {
+        let model = await makeModel(earned: ["first_answer", "five_answers", "ten_answers", "twentyfive_answers"])
+        let toastCenter = ToastCenter()
+
+        toastCenter.celebrateNewBadges(of: model)
+
+        #expect(
+            toastCenter.currentToast?.subtitle
+                == (AppLocalization.prefersEnglish ? "twentyfive_answers and 3 more" : "twentyfive_answers ve 3 rozet daha")
+        )
+        #expect(model.newBadges.isEmpty)
+    }
+
+    @Test func aBadgeWaitsForTheToastThatIsUp() async throws {
+        let model = await makeModel(earned: ["first_answer"])
+        let toastCenter = ToastCenter()
+        toastCenter.showError("Not saved")
+
+        toastCenter.celebrateNewBadges(of: model)
+        #expect(toastCenter.currentToast?.title == "Not saved")
+        #expect(model.newBadges.map(\.id) == ["first_answer"])
+
+        toastCenter.dismiss()
+        toastCenter.celebrateNewBadges(of: model)
+        #expect(toastCenter.currentToast?.accessibilityIdentifier == "badge-unlock-toast")
+        #expect(model.newBadges.isEmpty)
+    }
+
+    @Test func noNewBadgeRaisesNoToast() async {
+        let model = await makeModel(earned: [])
+        let toastCenter = ToastCenter()
+
+        toastCenter.celebrateNewBadges(of: model)
+
+        #expect(toastCenter.currentToast == nil)
     }
 
     @Test func anotherAccountOnTheSameDeviceGetsItsOwnCelebration() async {
-        await makeModel(earned: ["first_answer"]).celebrateNewest()
+        await makeModel(earned: ["first_answer"]).celebrateNew()
 
         let model = await makeModel(earned: ["first_answer"], for: "user-2")
 
-        #expect(model.newlyUnlockedBadge?.id == "first_answer")
+        #expect(model.newBadges.map(\.id) == ["first_answer"])
     }
 
     @Test(arguments: [[], ["a_badge_the_server_removed"]])
     func nothingIsCelebratedWithoutABadgeToShow(earned: [String]) async {
-        #expect(await makeModel(earned: earned).newlyUnlockedBadge == nil)
+        #expect(await makeModel(earned: earned).newBadges.isEmpty)
     }
 
-    @Test func aBadgeEarnedWhileTheCelebrationOpensGetsItsOwn() async throws {
+    @Test func aBadgeEarnedWhileTheCelebrationOpensGetsItsOwn() async {
         let model = await makeModel(earned: ["first_answer"])
-        let first = try #require(model.newlyUnlockedBadge)
+        let first = model.newBadges
         await model.applyUserDocument(["unlockedBadges": ["first_answer", "five_answers"]], userId: userId)
 
         model.celebrationAppeared(for: first)
 
-        #expect(model.newlyUnlockedBadge?.id == "five_answers")
+        #expect(model.newBadges.map(\.id) == ["five_answers"])
     }
 
     @Test func theNextAccountStartsWithoutTheBadgesOfTheOneBefore() async {
@@ -86,7 +130,7 @@ struct BadgeCelebrationTests {
         model.clearBadges(unlessOf: "another-user")
         #expect(model.badges.isEmpty)
         #expect(model.unlockedBadges.isEmpty)
-        #expect(model.newlyUnlockedBadge == nil)
+        #expect(model.newBadges.isEmpty)
     }
 
     /// Account A's document can still be loading when account B opens Profile.
@@ -101,15 +145,15 @@ struct BadgeCelebrationTests {
         store.gate.open()
         await late.value
 
-        #expect(model.newlyUnlockedBadge == nil)
+        #expect(model.newBadges.isEmpty)
         #expect(model.unlockedBadges.isEmpty)
         #expect(model.badges.count { !$0.isLocked } == 0)
     }
 }
 
 private extension BadgeModel {
-    func celebrateNewest() {
-        if let newlyUnlockedBadge { celebrationAppeared(for: newlyUnlockedBadge) }
+    func celebrateNew() {
+        celebrationAppeared(for: newBadges)
     }
 }
 
