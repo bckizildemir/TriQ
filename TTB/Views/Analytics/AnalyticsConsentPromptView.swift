@@ -4,6 +4,7 @@ import SwiftUI
 /// anyone who chose Not now in onboarding). It cannot be swiped away: both buttons record an answer.
 struct AnalyticsConsentPromptView: View {
   @EnvironmentObject private var analyticsConsent: AnalyticsConsentModel
+  @State private var tapFilter = HurriedTapFilter(screenAppearedAt: .now)
 
   var body: some View {
     ScrollView {
@@ -30,7 +31,8 @@ struct AnalyticsConsentPromptView: View {
           loadingAccessibilityLabel: String(localized: "onboarding.analytics.allow"),
           isEnabled: true
         ) {
-          analyticsConsent.allow()
+          // The question opens over the end of the intro, under a finger that may still be tapping.
+          if tapFilter.accepts(tapAt: .now) { analyticsConsent.allow() }
         }
         .accessibilityIdentifier("analytics-prompt-allow-button")
 
@@ -47,6 +49,7 @@ struct AnalyticsConsentPromptView: View {
       .background(Color.theme.background)
     }
     .background(Color.theme.background)
+    .onAppear { tapFilter = HurriedTapFilter(screenAppearedAt: .now) }
     .interactiveDismissDisabled()
   }
 }
