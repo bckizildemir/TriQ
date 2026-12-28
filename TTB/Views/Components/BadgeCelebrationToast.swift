@@ -2,10 +2,13 @@ import SwiftUI
 
 extension ToastCenter {
     /// Celebrates every new badge in one toast. Waits for a toast that is up, and counts the badges
-    /// as seen only when this one was.
-    func celebrateNewBadges(of badgeModel: BadgeModel) {
+    /// as seen only when this one was. The model can still hold the account before, so its badges
+    /// must belong to `signedInUserId`.
+    func celebrateNewBadges(of badgeModel: BadgeModel, signedInUserId: String?) {
         let badges = badgeModel.newBadges
-        guard currentToast == nil, let newest = badges.first, let userId = badgeModel.shownUserId else { return }
+        guard currentToast == nil, canRetryBadgeToast, let newest = badges.first,
+              let userId = badgeModel.shownUserId, userId == signedInUserId
+        else { return }
         let badgeIDs = Set(badges.map(\.id))
 
         show(
@@ -42,27 +45,36 @@ private struct BadgeCelebrationToastModifier: ViewModifier {
     @ObservedObject var badgeModel: BadgeModel
     @ObservedObject var toastCenter: ToastCenter
     let isEnabled: Bool
+    /// Asked at the moment of showing, not remembered from the last update of the view.
+    let signedInUserId: () -> String?
     @Environment(\.scenePhase) private var scenePhase
 
     func body(content: Content) -> some View {
         content
             .onChange(of: isWaiting, initial: true) { _, isWaiting in
-                if isWaiting { toastCenter.celebrateNewBadges(of: badgeModel) }
+                if isWaiting { toastCenter.celebrateNewBadges(of: badgeModel, signedInUserId: signedInUserId()) }
             }
     }
 
     private var isWaiting: Bool {
         isEnabled && scenePhase == .active && toastCenter.currentToast == nil && !badgeModel.newBadges.isEmpty
+            && badgeModel.shownUserId == signedInUserId()
     }
 }
 
 extension View {
     func badgeCelebrationToast(
-        badgeModel: BadgeModel, toastCenter: ToastCenter, isEnabled: Bool
+        badgeModel: BadgeModel,
+        toastCenter: ToastCenter,
+        isEnabled: Bool,
+        signedInUserId: @escaping () -> String?
     ) -> some View {
         modifier(
             BadgeCelebrationToastModifier(
-                badgeModel: badgeModel, toastCenter: toastCenter, isEnabled: isEnabled
+                badgeModel: badgeModel,
+                toastCenter: toastCenter,
+                isEnabled: isEnabled,
+                signedInUserId: signedInUserId
             )
         )
     }

@@ -880,7 +880,10 @@ struct ProfileView: View {
         }
       }
       .badgeCelebrationToast(
-        badgeModel: badgeModel, toastCenter: toastCenter, isEnabled: canCelebrateBadges
+        badgeModel: badgeModel,
+        toastCenter: toastCenter,
+        isEnabled: canCelebrateBadges,
+        signedInUserId: { authModel.currentUserId }
       )
       .onChange(of: authModel.isAuthenticated) { _, isAuthenticated in
         if !isAuthenticated && activeSheet?.isDeletePassword == true {

@@ -49,7 +49,7 @@ struct BadgeCelebrationTests {
         let model = await makeModel(earned: earned)
         let toastCenter = ToastCenter()
 
-        toastCenter.celebrateNewBadges(of: model)
+        toastCenter.celebrateNewBadges(of: model, signedInUserId: userId)
 
         let toast = try #require(toastCenter.currentToast)
         #expect(toast.title == (AppLocalization.prefersEnglish ? "Badge Unlocked!" : "Rozet Kazandın!"))
@@ -67,7 +67,7 @@ struct BadgeCelebrationTests {
         let model = await makeModel(earned: ["first_answer", "five_answers", "ten_answers", "twentyfive_answers"])
         let toastCenter = ToastCenter()
 
-        toastCenter.celebrateNewBadges(of: model)
+        toastCenter.celebrateNewBadges(of: model, signedInUserId: userId)
 
         let toast = try #require(toastCenter.currentToast)
         #expect(
@@ -84,12 +84,12 @@ struct BadgeCelebrationTests {
         let toastCenter = ToastCenter()
         toastCenter.showError("Not saved")
 
-        toastCenter.celebrateNewBadges(of: model)
+        toastCenter.celebrateNewBadges(of: model, signedInUserId: userId)
         #expect(toastCenter.currentToast?.title == "Not saved")
         #expect(model.newBadges.map(\.id) == ["first_answer"])
 
         toastCenter.dismiss()
-        toastCenter.celebrateNewBadges(of: model)
+        toastCenter.celebrateNewBadges(of: model, signedInUserId: userId)
         #expect(toastCenter.currentToast?.accessibilityIdentifier == "badge-unlock-toast")
     }
 
@@ -97,7 +97,7 @@ struct BadgeCelebrationTests {
         let model = await makeModel(earned: ["first_answer"])
         let toastCenter = ToastCenter()
 
-        toastCenter.celebrateNewBadges(of: model)
+        toastCenter.celebrateNewBadges(of: model, signedInUserId: userId)
         #expect(model.newBadges.map(\.id) == ["first_answer"])
 
         toastCenter.dismiss()
@@ -108,7 +108,7 @@ struct BadgeCelebrationTests {
     @Test func anotherToastDoesNotSwallowTheBadge() async throws {
         let model = await makeModel(earned: ["first_answer"])
         let toastCenter = ToastCenter()
-        toastCenter.celebrateNewBadges(of: model)
+        toastCenter.celebrateNewBadges(of: model, signedInUserId: userId)
         let badgeToast = try #require(toastCenter.currentToast)
 
         toastCenter.showError("Not saved")
@@ -117,14 +117,14 @@ struct BadgeCelebrationTests {
         #expect(model.newBadges.map(\.id) == ["first_answer"])
 
         toastCenter.dismiss()
-        toastCenter.celebrateNewBadges(of: model)
+        toastCenter.celebrateNewBadges(of: model, signedInUserId: userId)
         #expect(toastCenter.currentToast?.accessibilityIdentifier == "badge-unlock-toast")
     }
 
     @Test func theBadgeToastLeavesWithItsAccount() async throws {
         let model = await makeModel(earned: ["first_answer"])
         let toastCenter = ToastCenter()
-        toastCenter.celebrateNewBadges(of: model)
+        toastCenter.celebrateNewBadges(of: model, signedInUserId: userId)
         let badgeToast = try #require(toastCenter.currentToast)
 
         toastCenter.accountChanged()
@@ -132,6 +132,65 @@ struct BadgeCelebrationTests {
 
         #expect(toastCenter.currentToast == nil)
         #expect(await makeModel(earned: ["first_answer"]).newBadges.map(\.id) == ["first_answer"])
+    }
+
+    /// The next account can be signed in while the model still holds the one before.
+    @Test func theBadgeOfTheAccountBeforeIsNotShownToTheNextOne() async {
+        let model = await makeModel(earned: ["first_answer"])
+        let toastCenter = ToastCenter()
+        toastCenter.celebrateNewBadges(of: model, signedInUserId: userId)
+        toastCenter.accountChanged()
+
+        toastCenter.celebrateNewBadges(of: model, signedInUserId: "user-2")
+        #expect(toastCenter.currentToast == nil)
+
+        toastCenter.celebrateNewBadges(of: model, signedInUserId: nil)
+        #expect(toastCenter.currentToast == nil)
+
+        await model.applyUserDocument(["unlockedBadges": ["five_answers"]], userId: "user-2")
+        toastCenter.celebrateNewBadges(of: model, signedInUserId: "user-2")
+        #expect(toastCenter.currentToast?.subtitle == "five_answers")
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func theTimeOfAToastStartsWhenItAppears() async throws {
+        let raised = TestGate()
+        let appeared = TestGate()
+        let gates = Mutex([raised, appeared])
+        let toastCenter = ToastCenter(wait: { _ in await gates.withLock { $0.removeFirst() }.pass() })
+        toastCenter.showSuccess(title: "Saved")
+        let toast = try #require(toastCenter.currentToast)
+        await raised.waitUntilStarted()
+
+        toastCenter.toastAppeared(id: toast.id)
+        await appeared.waitUntilStarted()
+        raised.open()
+        for _ in 0..<50 { await Task.yield() }
+        #expect(toastCenter.currentToast?.id == toast.id, "The time since it was raised is over, not its own")
+
+        appeared.open()
+        while toastCenter.currentToast != nil { await Task.yield() }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aBadgeToastThatNeverAppearsIsTriedTwice() async throws {
+        let model = await makeModel(earned: ["first_answer"])
+        let toastCenter = ToastCenter(wait: { _ in })
+
+        for _ in 0..<2 {
+            toastCenter.celebrateNewBadges(of: model, signedInUserId: userId)
+            #expect(toastCenter.currentToast != nil)
+            while toastCenter.currentToast != nil { await Task.yield() }
+        }
+        toastCenter.celebrateNewBadges(of: model, signedInUserId: userId)
+        #expect(toastCenter.currentToast == nil)
+        #expect(model.newBadges.map(\.id) == ["first_answer"], "It is still not seen")
+
+        toastCenter.showSuccess(title: "Saved")
+        toastCenter.toastAppeared(id: try #require(toastCenter.currentToast).id)
+        toastCenter.dismiss()
+        toastCenter.celebrateNewBadges(of: model, signedInUserId: userId)
+        #expect(toastCenter.currentToast != nil, "Toasts appear again")
     }
 
     @Test func aChangeOfAccountLeavesOtherToastsUp() {
@@ -147,7 +206,7 @@ struct BadgeCelebrationTests {
     @Test func aSeenBadgeCountsForTheAccountThatEarnedIt() async throws {
         let model = await makeModel(earned: ["first_answer"])
         let toastCenter = ToastCenter()
-        toastCenter.celebrateNewBadges(of: model)
+        toastCenter.celebrateNewBadges(of: model, signedInUserId: userId)
         let badgeToast = try #require(toastCenter.currentToast)
         await model.applyUserDocument(["unlockedBadges": ["first_answer"]], userId: "user-2")
 
@@ -161,7 +220,7 @@ struct BadgeCelebrationTests {
         let model = await makeModel(earned: [])
         let toastCenter = ToastCenter()
 
-        toastCenter.celebrateNewBadges(of: model)
+        toastCenter.celebrateNewBadges(of: model, signedInUserId: userId)
 
         #expect(toastCenter.currentToast == nil)
     }

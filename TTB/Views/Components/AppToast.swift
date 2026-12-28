@@ -97,14 +97,22 @@ final class ToastCenter: ObservableObject {
     /// used to publish on the side.
     @Published var isGuestFavoriteLimitPromptPresented = false
     private var dismissalTask: Task<Void, Never>?
+    private var appearedToastID: UUID?
+    /// Badge toasts in a row that ended without ever being on the screen.
+    private var badgeToastsNeverShown = 0
+    private let wait: @Sendable (Duration) async -> Void
 
     /// Nonisolated so the environment default (`unhosted`) can be built off the main actor. It
-    /// touches no isolated state: every stored property starts from its declared default.
-    nonisolated init() {}
+    /// touches no isolated state: the stored properties start from their defaults.
+    nonisolated init(wait: @escaping @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) }) {
+        self.wait = wait
+    }
+
+    /// Without a screen that shows toasts, a badge that comes back until it is seen would come
+    /// back for ever.
+    var canRetryBadgeToast: Bool { badgeToastsNeverShown < 2 }
 
     func show(_ toast: AppToast) {
-        dismissalTask?.cancel()
-
         withAnimation(Motion.toastIn) {
             currentToast = toast
         }
@@ -118,11 +126,30 @@ final class ToastCenter: ObservableObject {
             argument: [toast.title, toast.subtitle].compactMap { $0 }.joined(separator: ". ")
         )
 
-        dismissalTask = Task { [weak self] in
-            let nanoseconds = UInt64(Self.effectiveDuration(for: toast) * 1_000_000_000)
-            try? await Task.sleep(nanoseconds: nanoseconds)
-            self?.dismiss(id: toast.id)
+        startExpiry(of: toast)
+    }
+
+    /// Gives the toast its whole time from here on: it can appear later than it was raised.
+    func toastAppeared(id: UUID) {
+        guard let currentToast, currentToast.id == id else { return }
+        appearedToastID = id
+        badgeToastsNeverShown = 0
+        startExpiry(of: currentToast)
+    }
+
+    private func startExpiry(of toast: AppToast) {
+        dismissalTask?.cancel()
+        dismissalTask = Task { [weak self, wait] in
+            await wait(.seconds(Self.effectiveDuration(for: toast)))
+            guard !Task.isCancelled else { return }
+            self?.expire(toast)
         }
+    }
+
+    private func expire(_ toast: AppToast) {
+        guard currentToast?.id == toast.id else { return }
+        if case .badge = toast.style, appearedToastID != toast.id { badgeToastsNeverShown += 1 }
+        dismiss(id: toast.id)
     }
 
     /// VoiceOver reads the toast aloud after it appears, so an actionable toast that
@@ -510,6 +537,7 @@ private struct ToastOverlayContainer: View {
             )
             .padding(.horizontal, 16)
             .padding(.top, 14)
+            .onAppear { toastCenter.toastAppeared(id: toast.id) }
             .modifier(ToastReadingTime { toastCenter.toastWasSeen(id: toast.id) })
             .id(toast.id)
             .onGeometryChange(for: CGRect.self) { proxy in
