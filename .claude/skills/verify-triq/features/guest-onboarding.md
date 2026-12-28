@@ -24,7 +24,7 @@ the finish writes onboarding fields to `users/<uid>`. One disposable guest per r
 - `login-username` the first field takes an email or a username: a username goes through the callable
   `resolveUsername` first. An unknown name shows an alert (a `Sheet` named "Error") with "User not
   found." and an OK button; the server log shows `resolveusername` 404. An unknown email with a
-  password shows "Wrong username or password." instead.
+  password shows "Wrong username, email or password." instead.
 - `login-register` "Don't have an account?" pushes a Sign Up screen: `Heading` "Sign Up", `BackButton`,
   Username / Email / Password / Confirm password fields, two eye buttons, "Sign Up". The recipe does
   not use it (a run's account comes from the guest upgrade, see [Profile](./profile.md)); `BackButton`
@@ -33,11 +33,12 @@ the finish writes onboarding fields to `users/<uid>`. One disposable guest per r
 - `intro` the steps read `20`, `40`, `60`, `80` and `100 percent`. Three taps on
   `onboarding-continue-button` (label "Continue") reach `80 percent`, the usage-data step. A "Skip" button shows on all steps but the last (Skip jumps to the last step). From step 2
   a Button with label "Back" and identifier `chevron.left` goes one step back.
-- `usage-data` step four, "Help improve TriQ". **`onboarding-continue-button` reads "Allow" here: a blind
-  tap gives consent.** `onboarding-analytics-not-now-button` ("Not now") is the other answer. Both go to
+- `usage-data` step four, "Help improve TriQ". `onboarding-analytics-allow-button` ("Allow") gives consent, but
+  only once the page stands still: every intro button is `[disabled]` while a page moves. `onboarding-analytics-not-now-button` ("Not now") is the other answer. Both go to
   the last step. Not now takes back an earlier Allow (#372) and leaves an earlier firm no alone.
 - `usage-data-home` after Not now, Home shows the sheet "Share anonymous usage data?" once
-  (`analytics-prompt-allow-button`, `analytics-prompt-decline-button` "No thanks"). It cannot be swiped
+  (`analytics-prompt-allow-button`, `analytics-prompt-decline-button` "No thanks"). Both lie above the place
+  of the last intro button: a tap that lands there answers nothing. The sheet cannot be swiped
   away, it comes back after a relaunch until it is answered, and that answer is final.
 - `permissions` the last step has two "Allow" buttons (Notifications, Photos). They are optional;
   a tap opens the system prompt. The recipe does not tap them.
@@ -69,8 +70,8 @@ Preconditions: a fresh run through `vt doctor` (exit 0, `appcheck:` line present
   `vt shot onboarding-welcome`, `vt tree onboarding-welcome`.
 - `vt tap --id onboarding-continue-button`: expect `40 percent` and the Back button. `vt tap --id
   chevron.left`: expect `20 percent`. This checks Back.
-- Three times: `vt tap --id onboarding-continue-button`. Expect `80 percent`, "Help improve TriQ" and the
-  button label "Allow".
+- Three times: `vt tap --id onboarding-continue-button`. Expect `80 percent`, "Help improve TriQ" and
+  `onboarding-analytics-allow-button`.
 - `vt tap --id onboarding-analytics-not-now-button` (the default answer; see "The usage-data answer" to
   test consent). Expect `100 percent`, two "Allow" buttons
   (do not tap), no "Skip", and `See Today's Questions … [disabled]`.

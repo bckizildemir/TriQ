@@ -3,13 +3,14 @@ import UIKit
 
 struct OnboardingFlowView: View {
   @ObservedObject var viewModel: OnboardingViewModel
-  @EnvironmentObject private var analyticsConsent: AnalyticsConsentModel
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @Environment(\.analytics) private var analytics
 
+  // A tap while the page moves would be dropped, so all three parts with buttons are off meanwhile.
+  // The background and the progress bar are not: the accent color turns gray in a disabled view.
   var body: some View {
     VStack(spacing: 24) {
       header
+        .disabled(viewModel.isChangingStep)
 
       // The ScrollView itself is the transitioning view: a `.move` on a child of a ScrollView's
       // content did not travel. The ZStack lets the old and new step overlap while they slide.
@@ -24,6 +25,7 @@ struct OnboardingFlowView: View {
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .clipped()
+      .disabled(viewModel.isChangingStep)
     }
     .padding(.horizontal, 24)
     .padding(.top, 12)
@@ -31,10 +33,8 @@ struct OnboardingFlowView: View {
       topProgressBar
     }
     .safeAreaInset(edge: .bottom, spacing: 0) {
-      footer
-        .padding(.horizontal, 24)
-        .padding(.top, 16)
-        .padding(.bottom, 8)
+      OnboardingFooter(viewModel: viewModel)
+        .disabled(viewModel.isChangingStep)
         .background {
           Color.theme.background
             .ignoresSafeArea(edges: .bottom)
@@ -42,7 +42,9 @@ struct OnboardingFlowView: View {
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(backgroundLayer)
-    .onChange(of: viewModel.pendingStep) { _, step in
+    .onAppear { viewModel.endStepChangeOfFormerView() }
+    // `initial`: a view that comes back must still show the step the one before had only requested.
+    .onChange(of: viewModel.pendingStep, initial: true) { _, step in
       guard let step else { return }
       withAnimation(Motion.stepChange, completionCriteria: .logicallyComplete) {
         viewModel.commit(step)
@@ -74,6 +76,7 @@ struct OnboardingFlowView: View {
               .font(.headline)
               .frame(width: 44, height: 44)
               .background(Color.theme.secondaryBackground, in: Circle())
+              .modifier(DimmedWhileDisabled())
           }
           .accessibilityLabel(String(localized: "onboarding.nav.back"))
         } else {
@@ -90,6 +93,7 @@ struct OnboardingFlowView: View {
           .font(.subheadline.weight(.semibold))
           .foregroundStyle(.secondary)
           .frame(minWidth: 44, minHeight: 44)
+          .modifier(DimmedWhileDisabled())
         }
       }
 
@@ -278,102 +282,6 @@ struct OnboardingFlowView: View {
     .frame(maxWidth: .infinity, alignment: .leading)
   }
 
-  private var footer: some View {
-    VStack(spacing: 10) {
-      AuthPrimaryChipButton(
-        title: viewModel.primaryButtonTitle,
-        isLoading: viewModel.isCompleting,
-        loadingAccessibilityLabel: String(localized: "onboarding.primaryButton.final"),
-        isEnabled: viewModel.isPrimaryActionEnabled
-      ) {
-        handlePrimaryAction()
-      }
-      .accessibilityIdentifier("onboarding-continue-button")
-
-      if viewModel.currentStep == .analytics {
-        Button(String(localized: "onboarding.analytics.notNow")) {
-          viewModel.postponeAnalytics(analyticsConsent)
-        }
-        .font(.subheadline.weight(.semibold))
-        .foregroundStyle(.secondary)
-        .frame(minHeight: 44)
-        .accessibilityIdentifier("onboarding-analytics-not-now-button")
-      }
-
-      if viewModel.currentStep.isFinalStep {
-        legalConsent
-      }
-    }
-  }
-
-  private var legalConsent: some View {
-    HStack(alignment: .top, spacing: 10) {
-      Button {
-        viewModel.hasAcceptedLegal.toggle()
-      } label: {
-        Image(systemName: viewModel.hasAcceptedLegal ? "checkmark.circle.fill" : "circle")
-          .font(.body)
-          .foregroundStyle(viewModel.hasAcceptedLegal ? Color.accentColor : .secondary)
-          .frame(width: 24, height: 24)
-      }
-      .buttonStyle(.plain)
-      .accessibilityLabel(String(localized: "onboarding.legal.toggleAccessibility"))
-
-      legalConsentText
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .multilineTextAlignment(.leading)
-    }
-  }
-
-  private var legalConsentText: some View {
-    ViewThatFits(in: .horizontal) {
-      inlineLegalLine
-      VStack(alignment: .leading, spacing: 4) {
-        Text(OnboardingContent.legalInlinePrefix)
-          .font(.caption)
-          .foregroundStyle(.secondary)
-        HStack(spacing: 4) {
-          legalLinks
-        }
-        .font(.caption)
-      }
-    }
-  }
-
-  private var inlineLegalLine: some View {
-    HStack(spacing: 0) {
-      Text(OnboardingContent.legalInlinePrefix + " ")
-        .font(.caption)
-        .foregroundStyle(.secondary)
-      legalLinks
-    }
-    .frame(maxWidth: .infinity, alignment: .leading)
-  }
-
-  private var legalLinks: some View {
-    HStack(spacing: 4) {
-      if let termsURL = viewModel.termsURL {
-        Link(String(localized: "onboarding.legal.terms"), destination: termsURL)
-          .font(.caption.weight(.semibold))
-      }
-
-      Text(OnboardingContent.legalMiddle)
-        .font(.caption)
-        .foregroundStyle(.secondary)
-
-      HStack(spacing: 0) {
-        if let privacyURL = viewModel.privacyURL {
-          Link(String(localized: "onboarding.legal.privacy"), destination: privacyURL)
-            .font(.caption.weight(.semibold))
-        }
-
-        Text(OnboardingContent.legalInlineSuffix)
-          .font(.caption)
-          .foregroundStyle(.secondary)
-      }
-    }
-  }
-
   private var backgroundLayer: some View {
     ZStack {
       Color.theme.background
@@ -402,21 +310,6 @@ struct OnboardingFlowView: View {
         }
       }
     )
-  }
-
-  private func handlePrimaryAction() {
-    if viewModel.currentStep.isFinalStep {
-      let analytics = analytics
-      Task {
-        await viewModel.completeOnboarding()
-        if !viewModel.shouldShowOnboarding { analytics.capture(.onboardingCompleted) }
-      }
-    } else if viewModel.currentStep == .analytics {
-      analyticsConsent.allow()
-      viewModel.goToNextStep()
-    } else {
-      viewModel.goToNextStep()
-    }
   }
 
   private func titleBlock(title: String, body: String) -> some View {

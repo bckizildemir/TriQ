@@ -137,6 +137,79 @@ struct OnboardingViewModelTests {
         #expect(viewModel.isMovingBack)
     }
 
+    /// The slide's end is reported by the view, so a view that goes away meanwhile never reports it.
+    @Test func aNewViewEndsTheSlideOfTheFormerOne() {
+        let viewModel = OnboardingViewModel()
+        viewModel.goToNextStep()
+
+        viewModel.endStepChangeOfFormerView()
+        #expect(viewModel.isChangingStep, "The requested step is not shown yet")
+        #expect(viewModel.pendingStep == .example)
+
+        viewModel.commit(.example)
+        viewModel.endStepChangeOfFormerView()
+        #expect(viewModel.isChangingStep == false)
+    }
+
+    /// Two fast taps on Continue: the second one landed on Allow while the usage-data page slid in.
+    @Test func aTapDuringThePageChangeGivesNoConsent() throws {
+        let suite = "OnboardingViewModelTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = AnalyticsConsentStore(userDefaults: defaults)
+        let consentModel = AnalyticsConsentModel(store: store, service: NoOpAnalyticsService())
+        let viewModel = OnboardingViewModel()
+        viewModel.currentStep = .value
+
+        viewModel.goToNextStep()
+        viewModel.allowAnalytics(consentModel)
+        #expect(store.consent == .undetermined, "The usage-data page is not shown yet")
+
+        viewModel.commit(.analytics)
+        viewModel.allowAnalytics(consentModel)
+        #expect(store.consent == .undetermined, "The usage-data page is still sliding in")
+
+        viewModel.finishStepChange()
+        viewModel.allowAnalytics(consentModel)
+        #expect(store.consent == .granted)
+        #expect(viewModel.pendingStep == .permissions)
+    }
+
+    @Test func aTapDuringThePageChangeTakesNoConsentBack() throws {
+        let suite = "OnboardingViewModelTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = AnalyticsConsentStore(userDefaults: defaults)
+        store.save(.granted)
+        let consentModel = AnalyticsConsentModel(store: store, service: NoOpAnalyticsService())
+        let viewModel = OnboardingViewModel()
+        viewModel.currentStep = .value
+        viewModel.goToNextStep()
+        viewModel.commit(.analytics)
+
+        viewModel.postponeAnalytics(consentModel)
+        #expect(store.consent == .granted, "The usage-data page is still sliding in")
+
+        viewModel.finishStepChange()
+        viewModel.postponeAnalytics(consentModel)
+        #expect(store.consent == .undetermined)
+    }
+
+    @Test(arguments: OnboardingStep.allCases.filter { $0 != .analytics })
+    func noOtherPageGivesConsent(step: OnboardingStep) throws {
+        let suite = "OnboardingViewModelTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = AnalyticsConsentStore(userDefaults: defaults)
+        let viewModel = OnboardingViewModel()
+        viewModel.currentStep = step
+
+        viewModel.allowAnalytics(AnalyticsConsentModel(store: store, service: NoOpAnalyticsService()))
+
+        #expect(store.consent == .undetermined)
+        #expect(viewModel.pendingStep == nil)
+    }
+
     /// The answer belongs to the device, so a new guest can reach this step with an old one saved.
     @Test(
         "Not now takes back an Allow, and changes no other saved answer",

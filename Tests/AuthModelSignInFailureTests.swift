@@ -52,7 +52,7 @@ struct AuthModelSignInFailureTests {
         #expect(model.errorState.message == Self.expectedWrongCredentialsMessage)
     }
 
-    @Test func aNetworkFailureKeepsItsOwnMessage() async {
+    @Test func aNetworkFailureSaysThereIsNoConnection() async {
         let (model, auth, _, _) = makeAuthModelForTesting()
         let networkText = "Network error (such as timeout, interrupted connection or unreachable host) has occurred."
         auth.signInError = NSError(
@@ -65,8 +65,12 @@ struct AuthModelSignInFailureTests {
 
         await model.signIn()
 
-        #expect(model.errorState.message == networkText)
-        #expect(model.errorState.message != Self.expectedWrongCredentialsMessage)
+        #expect(
+            model.errorState.message
+                == (AppLocalization.prefersEnglish
+                    ? "No connection. Check your internet and try again."
+                    : "Bağlantı yok. İnternetini kontrol edip tekrar dene.")
+        )
     }
 
     @Test func anUnknownUsernameKeepsTheUserNotFoundMessage() async {
@@ -84,8 +88,8 @@ struct AuthModelSignInFailureTests {
     }
 
     @Test(arguments: [
-        ("en", "Wrong username or password."),
-        ("tr", "Kullanıcı adı veya şifre yanlış.")
+        ("en", "Wrong username, email or password."),
+        ("tr", "Kullanıcı adı, e-posta veya şifre yanlış.")
     ])
     func catalogHasThePlainWords(language: String, expected: String) throws {
         let strings = try #require(try catalog()["strings"] as? [String: Any])
@@ -106,8 +110,8 @@ struct AuthModelSignInFailureTests {
 
     private static var expectedWrongCredentialsMessage: String {
         AppLocalization.prefersEnglish
-            ? "Wrong username or password."
-            : "Kullanıcı adı veya şifre yanlış."
+            ? "Wrong username, email or password."
+            : "Kullanıcı adı, e-posta veya şifre yanlış."
     }
 
     private static func invalidCredentialError() -> NSError {
