@@ -157,7 +157,12 @@ struct BadgeCelebrationTests {
         let raised = TestGate()
         let appeared = TestGate()
         let gates = Mutex([raised, appeared])
-        let toastCenter = ToastCenter(wait: { _ in await gates.withLock { $0.removeFirst() }.pass() })
+        let (waitsOver, waitOver) = AsyncStream<Void>.makeStream()
+        // The wait runs on the main actor, so the toast center has dealt with its end before this test goes on.
+        let toastCenter = ToastCenter(wait: { _ in
+            await gates.withLock { $0.removeFirst() }.pass()
+            waitOver.yield()
+        })
         toastCenter.showSuccess(title: "Saved")
         let toast = try #require(toastCenter.currentToast)
         await raised.waitUntilStarted()
@@ -165,7 +170,7 @@ struct BadgeCelebrationTests {
         toastCenter.toastAppeared(id: toast.id)
         await appeared.waitUntilStarted()
         raised.open()
-        for _ in 0..<50 { await Task.yield() }
+        for await _ in waitsOver { break }
         #expect(toastCenter.currentToast?.id == toast.id, "The time since it was raised is over, not its own")
 
         appeared.open()

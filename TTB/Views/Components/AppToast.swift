@@ -100,11 +100,13 @@ final class ToastCenter: ObservableObject {
     private var appearedToastID: UUID?
     /// Badge toasts in a row that ended without ever being on the screen.
     private var badgeToastsNeverShown = 0
-    private let wait: @Sendable (Duration) async -> Void
+    private let wait: @MainActor @Sendable (Duration) async -> Void
 
     /// Nonisolated so the environment default (`unhosted`) can be built off the main actor. It
     /// touches no isolated state: the stored properties start from their defaults.
-    nonisolated init(wait: @escaping @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) }) {
+    nonisolated init(
+        wait: @escaping @MainActor @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) }
+    ) {
         self.wait = wait
     }
 
