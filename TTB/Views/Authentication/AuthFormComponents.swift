@@ -116,12 +116,23 @@ struct AuthLabeledFieldRow<Field: Hashable>: View {
   }
 }
 
+/// For button labels with a color of their own, which SwiftUI does not dim.
+struct DimmedWhileDisabled: ViewModifier {
+  @Environment(\.isEnabled) private var isEnabled
+
+  func body(content: Content) -> some View {
+    content.opacity(isEnabled ? 1 : 0.4)
+  }
+}
+
 struct AuthPrimaryChipButton: View {
   let title: String
   let isLoading: Bool
   let loadingAccessibilityLabel: String
   var isEnabled = true
   let action: () -> Void
+  /// Off when a view around the button is disabled.
+  @Environment(\.isEnabled) private var isEnabledByParent
 
   var body: some View {
     Button(action: action) {
@@ -139,7 +150,7 @@ struct AuthPrimaryChipButton: View {
       .frame(height: AuthFormMetrics.primaryButtonHeight)
     }
     .foregroundStyle(.white)
-    .background(isEnabled ? Color.accentColor : Color.accentColor.opacity(0.4))
+    .background(isEnabled && isEnabledByParent ? Color.accentColor : Color.accentColor.opacity(0.4))
     .clipShape(Capsule())
     .contentShape(Capsule())
     .disabled(isLoading || !isEnabled)
@@ -163,6 +174,7 @@ struct AuthSecondaryChipButton: View {
           Text(title)
             .font(.subheadline)
             .foregroundStyle(Color.accentColor)
+            .modifier(DimmedWhileDisabled())
         }
       }
       .frame(maxWidth: .infinity)
