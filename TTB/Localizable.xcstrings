@@ -7281,6 +7281,23 @@
         }
       }
     },
+    "auth.error.accountDisabled" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This account has been disabled."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu hesap devre dışı bırakılmış."
+          }
+        }
+      }
+    },
     "auth.error.emailTaken" : {
       "extractionState" : "manual",
       "localizations" : {

@@ -281,7 +281,6 @@ struct OnboardingFlowView: View {
   private var footer: some View {
     VStack(spacing: 10) {
       if viewModel.currentStep == .analytics {
-        // Its own button, not Continue with another title: a tap that began on Continue ends with it.
         AuthPrimaryChipButton(
           title: String(localized: "onboarding.analytics.allow"),
           isLoading: false,
@@ -291,12 +290,16 @@ struct OnboardingFlowView: View {
         }
         .accessibilityIdentifier("onboarding-analytics-allow-button")
 
-        Button(String(localized: "onboarding.analytics.notNow")) {
+        // Fills the place Continue has on the other pages: a user who keeps tapping there never allows.
+        Button {
           viewModel.postponeAnalytics(analyticsConsent)
+        } label: {
+          Text("onboarding.analytics.notNow")
+            .font(.subheadline.weight(.semibold))
+            .frame(maxWidth: .infinity, minHeight: AuthFormMetrics.primaryButtonHeight)
+            .contentShape(.rect)
         }
-        .font(.subheadline.weight(.semibold))
         .foregroundStyle(.secondary)
-        .frame(minHeight: 44)
         .accessibilityIdentifier("onboarding-analytics-not-now-button")
       } else {
         AuthPrimaryChipButton(

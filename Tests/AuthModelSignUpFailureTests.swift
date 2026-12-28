@@ -4,7 +4,6 @@ import Foundation
 import Testing
 @testable import TTB
 
-/// Sign-up and guest upgrade showed the English text of Firebase and of the server.
 @MainActor
 struct AuthModelSignUpFailureTests {
     nonisolated private static let rawText = "RAW SDK TEXT"
@@ -99,6 +98,20 @@ struct AuthModelSignUpFailureTests {
         await model.signUp()
 
         #expect(model.errorState.message == failure.expected)
+    }
+
+    @Test func aDisabledAccountIsNotToldToCheckTheConnection() async {
+        let (model, auth, _, _) = makeAuthModelForTesting()
+        auth.signInError = Case.auth(.userDisabled, "", "").error
+        model.email = "user@example.com"
+        model.password = "password"
+
+        await model.signIn()
+
+        #expect(
+            model.errorState.message
+                == (AppLocalization.prefersEnglish ? "This account has been disabled." : "Bu hesap devre dışı bırakılmış.")
+        )
     }
 
     @Test func aTakenNameKeepsItsOwnMessage() async {

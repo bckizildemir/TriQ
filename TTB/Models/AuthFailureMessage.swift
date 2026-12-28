@@ -2,8 +2,8 @@ import FirebaseAuth
 import FirebaseFunctions
 import Foundation
 
-/// What the sign-in, sign-up and guest upgrade forms say about a failure. Firebase and the server
-/// describe theirs in English, so only the app's own errors keep their text.
+/// What the account forms say about a failure. Firebase and the server describe theirs in English,
+/// so only the app's own errors keep their text.
 enum AuthFailureMessage {
     static func text(for error: any Error) -> String {
         switch error {
@@ -42,6 +42,8 @@ enum AuthFailureMessage {
             String(localized: "auth.error.invalidPassword")
         case .invalidEmail:
             String(localized: "auth.error.invalidEmail")
+        case .userDisabled:
+            String(localized: "auth.error.accountDisabled")
         case .networkError:
             String(localized: "profile.emailChange.error.network")
         case .tooManyRequests:
