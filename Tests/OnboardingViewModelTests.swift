@@ -161,6 +161,26 @@ struct OnboardingViewModelTests {
         #expect(viewModel.pendingStep == .permissions)
     }
 
+    @Test func aTapDuringThePageChangeTakesNoConsentBack() throws {
+        let suite = "OnboardingViewModelTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = AnalyticsConsentStore(userDefaults: defaults)
+        store.save(.granted)
+        let consentModel = AnalyticsConsentModel(store: store, service: NoOpAnalyticsService())
+        let viewModel = OnboardingViewModel()
+        viewModel.currentStep = .value
+        viewModel.goToNextStep()
+        viewModel.commit(.analytics)
+
+        viewModel.postponeAnalytics(consentModel)
+        #expect(store.consent == .granted, "The usage-data page is still sliding in")
+
+        viewModel.finishStepChange()
+        viewModel.postponeAnalytics(consentModel)
+        #expect(store.consent == .undetermined)
+    }
+
     @Test(arguments: OnboardingStep.allCases.filter { $0 != .analytics })
     func noOtherPageGivesConsent(step: OnboardingStep) throws {
         let suite = "OnboardingViewModelTests-\(UUID().uuidString)"
