@@ -82,7 +82,7 @@ struct AuthModelDependencies {
             usernameService: UsernameService(),
             userDocumentManager: LiveAuthUserDocumentManager(),
             accountDeletionService: AccountDeletionService(),
-            emailChangeMarker: EmailChangeMarker()
+            emailChangeMarker: .shared
         )
     }
 }

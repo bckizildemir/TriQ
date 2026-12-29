@@ -79,7 +79,7 @@ class ProfileModel: ObservableObject {
     documentReader: any ProfileDocumentReading = LiveProfileDocumentReader(),
     photoRemover: any ProfilePhotoRemoving = LiveProfilePhotoRemover(),
     emailChanger: any ProfileEmailChanging = LiveProfileEmailChanger(),
-    emailChangeMarker: EmailChangeMarker = EmailChangeMarker(),
+    emailChangeMarker: EmailChangeMarker = .shared,
     usernameClaimer: any ProfileUsernameClaiming = LiveProfileUsernameClaimer(),
     editSaver: any ProfileEditSaving = LiveProfileEditSaver()
   ) {
@@ -113,7 +113,7 @@ class ProfileModel: ObservableObject {
     profileImageURL: String? = nil,
     photoRemover: any ProfilePhotoRemoving = LiveProfilePhotoRemover(),
     emailChanger: any ProfileEmailChanging = LiveProfileEmailChanger(),
-    emailChangeMarker: EmailChangeMarker = EmailChangeMarker(),
+    emailChangeMarker: EmailChangeMarker = .shared,
     usernameClaimer: any ProfileUsernameClaiming = LiveProfileUsernameClaimer(),
     editSaver: any ProfileEditSaving = LiveProfileEditSaver()
   ) {
@@ -201,7 +201,7 @@ class ProfileModel: ObservableObject {
         hasLoadedProfile = true
         username = data["username"] as? String ?? ""
         loadedUsername = username
-        email = data["email"] as? String ?? ""
+        email = emailChange.registryRetryEmail(for: userId) ?? (data["email"] as? String ?? "")
         loadedEmail = email
         isAdmin = data["isAdmin"] as? Bool ?? false
 
@@ -228,7 +228,7 @@ class ProfileModel: ObservableObject {
 
   /// After the user opens the verification link, Auth has the new email but the profile and the
   /// username registry still hold the old one, so username sign-in would fail (#262). Write the Auth
-  /// email once it differs, then show it. A load for another user, or an email the screen changed
+  /// email once it differs; show Auth’s result even when the registry write must be retried. A load for another user, or an email the screen changed
   /// meanwhile, is left alone.
   ///
   /// The write re-sends the username, so it runs only while that username is still the saved one:
@@ -238,6 +238,9 @@ class ProfileModel: ObservableObject {
     guard let syncedEmail = await emailChange.syncStoredEmailIfNeeded(
       userId: loadedUserId,
       storedEmail: storedEmail,
+      confirmed: { [self] confirmedEmail in
+        if email == storedEmail { email = confirmedEmail }
+      },
       currentUsername: { [self] in
         usernameToSync(forUserId: loadedUserId, storedEmail: storedEmail)
       }
@@ -327,7 +330,7 @@ class ProfileModel: ObservableObject {
         loadedUsername = username
       }
       if loadedEmail == savedEmail {
-        email = data["email"] as? String ?? ""
+        email = emailChange.registryRetryEmail(for: userId) ?? (data["email"] as? String ?? "")
         loadedEmail = email
       }
       await syncRequestedEmailChange()

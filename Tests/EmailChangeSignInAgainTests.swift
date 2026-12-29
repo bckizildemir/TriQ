@@ -248,6 +248,27 @@ struct EmailChangeSignInAgainTests {
         #expect(marker.isRequested(by: requester.uid))
     }
 
+    @Test(arguments: [true, false])
+    func aLateMailAnswerUpdatesTheAlreadyVisibleSignInScreen(success: Bool) async {
+        let gate = TestGate()
+        let changer = FakeProfileEmailChanger(signedInUserId: requester.uid, sendGate: gate)
+        if !success { changer.update { $0.sendError = URLError(.timedOut) } }
+        let store = EmailChangeStore(changer: changer, marker: marker)
+        let (model, auth) = await makeModel(signedIn: requester)
+        let task = Task {
+            await store.requestChange(to: "new@example.com", password: "secret", currentEmail: "old@example.com")
+        }
+        await gate.waitUntilStarted()
+        await endSession(on: model, auth)
+        store.reset()
+        #expect(!model.asksToSignInAfterEmailChange)
+        gate.open()
+        await task.value
+        #expect(model.authState == .signedOut)
+        #expect(model.asksToSignInAfterEmailChange == success)
+        #expect(store.pendingEmail == nil)
+    }
+
     @Test func aSessionThatEndsWhileTheUserDocumentLoadsIsExplained() async {
         let documents = MockUserDocumentManager()
         let (model, auth) = await makeModel(signedIn: requester, userDocumentManager: documents)
@@ -344,6 +365,22 @@ struct EmailChangeSignInAgainTests {
 
         await profile.syncRequestedEmailChange()
 
+        #expect(profile.email == "new@example.com")
+    }
+
+    @Test func aRegistryFailureDoesNotUndoTheConfirmedProfileEmail() async {
+        await requestChange()
+        let changer = FakeProfileEmailChanger(authEmail: "new@example.com")
+        changer.update { $0.writeError = URLError(.timedOut) }
+        let profile = makeProfile(userId: requester.uid, changer: changer)
+        await profile.syncRequestedEmailChange()
+        #expect(profile.email == "new@example.com")
+        #expect(changer.writes.isEmpty)
+
+        changer.update { $0.writeError = nil }
+        await profile.syncRequestedEmailChange()
+        await profile.syncRequestedEmailChange()
+        #expect(changer.writes == ["new@example.com"])
         #expect(profile.email == "new@example.com")
     }
 

@@ -122,7 +122,7 @@ struct EmailChangeStoreTests {
         #expect(store.pendingEmail == "new@example.com")
     }
 
-    @Test func aFailedSyncWriteKeepsThePendingEmailForTheNextLoad() async {
+    @Test func aFailedRegistryWriteKeepsOnlyTheRegistryRetry() async {
         let changer = FakeProfileEmailChanger(authEmail: "new@example.com")
         changer.update { $0.writeError = URLError(.notConnectedToInternet) }
         let store = EmailChangeStore(changer: changer, marker: .isolated())
@@ -134,8 +134,37 @@ struct EmailChangeStoreTests {
             currentUsername: { "berke" }
         )
 
-        #expect(written == nil)
-        #expect(store.pendingEmail == "new@example.com")
+        #expect(written == "new@example.com")
+        #expect(store.pendingEmail == nil)
+        #expect(store.registryRetryEmail(for: "user-1") == "new@example.com")
+        #expect(!store.isChangeRequested(by: "another-user"))
+        changer.update { $0.writeError = nil }
+        let retried = await store.syncStoredEmailIfNeeded(
+            userId: "user-1", storedEmail: "new@example.com", currentUsername: { "berke" }
+        )
+        #expect(retried == "new@example.com")
+        #expect(changer.writes == ["new@example.com"])
+        #expect(!store.isChangeRequested(by: "user-1"))
+    }
+
+    @Test func aSecondRefreshReturnsWithoutRepeatingTheInFlightWrite() async {
+        let gate = TestGate()
+        let changer = FakeProfileEmailChanger(authEmail: "new@example.com", writeGate: gate)
+        let store = EmailChangeStore(changer: changer, marker: .isolated())
+        let first = Task {
+            await store.syncStoredEmailIfNeeded(
+                userId: "user-1", storedEmail: "old@example.com", currentUsername: { "berke" }
+            )
+        }
+        await gate.waitUntilStarted()
+        let duplicate = await store.syncStoredEmailIfNeeded(
+            userId: "user-1", storedEmail: "new@example.com", currentUsername: { "berke" }
+        )
+        gate.open()
+        _ = await first.value
+        #expect(duplicate == nil)
+        #expect(changer.reloadCount == 1)
+        #expect(changer.writes == ["new@example.com"])
     }
 
     @Test func aWrongPasswordIsReportedAndSendsNothing() async {

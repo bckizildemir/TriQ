@@ -172,7 +172,7 @@ enum UITestAuthModelFactory {
             usernameService: UITestUsernameService(),
             userDocumentManager: UITestUserDocumentManager(),
             accountDeletionService: UITestAccountDeletionService(),
-            emailChangeMarker: EmailChangeMarker()
+            emailChangeMarker: .shared
         )
         return AuthModel(dependencies: dependencies, registersAuthListener: true)
     }
@@ -185,7 +185,7 @@ enum UITestAuthModelFactory {
             usernameService: UITestUsernameService(),
             userDocumentManager: UITestUserDocumentManager(),
             accountDeletionService: UITestAccountDeletionService(),
-            emailChangeMarker: EmailChangeMarker()
+            emailChangeMarker: .shared
         )
         return AuthModel(dependencies: dependencies, registersAuthListener: true)
     }
@@ -196,7 +196,7 @@ enum UITestAuthModelFactory {
             usernameService: UITestUsernameService(),
             userDocumentManager: UITestUserDocumentManager(),
             accountDeletionService: UITestAccountDeletionService(),
-            emailChangeMarker: EmailChangeMarker()
+            emailChangeMarker: .shared
         )
         return AuthModel(dependencies: dependencies, registersAuthListener: true)
     }

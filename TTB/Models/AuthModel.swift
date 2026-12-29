@@ -96,6 +96,7 @@ class AuthModel: ObservableObject {
 
   init(dependencies: AuthModelDependencies, registersAuthListener: Bool = true) {
     self.dependencies = dependencies
+    dependencies.emailChangeMarker.$explainsEndedSession.assign(to: &$asksToSignInAfterEmailChange)
     authState = registersAuthListener ? .checking : .signedOut
     logger.debug("AuthModel initialized")
     if registersAuthListener {
@@ -172,7 +173,6 @@ class AuthModel: ObservableObject {
     }
 
     authState = .authenticated
-    asksToSignInAfterEmailChange = false
     logger.info("User is signed in: \(user.uid)")
     let sixMonthsInSeconds: TimeInterval = 180 * 24 * 60 * 60
     UserDefaults.standard.set(
@@ -200,7 +200,6 @@ class AuthModel: ObservableObject {
       dependencies.emailChangeMarker.forgetSession()
     }
     dependencies.emailChangeMarker.sessionEnded()
-    asksToSignInAfterEmailChange = dependencies.emailChangeMarker.explainsEndedSession
     authState = .signedOut
     logger.info("User is signed out")
     UserDefaults.standard.removeObject(forKey: "authExpirationDate")

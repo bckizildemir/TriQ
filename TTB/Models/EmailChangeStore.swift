@@ -32,6 +32,26 @@ final class EmailChangeStore {
     @ObservationIgnored private var userGeneration = 0
     @ObservationIgnored private var requestCount = 0
 
+    private struct SyncKey: Hashable {
+        let generation: Int
+        let userId: String
+        let username: String
+    }
+
+    @ObservationIgnored private var syncing: Set<SyncKey> = []
+    private struct RegistryRetry: Equatable {
+        let userId: String
+        let username: String
+        let email: String
+    }
+
+    private var registryRetry: RegistryRetry?
+
+    func registryRetryEmail(for userId: String) -> String? {
+        guard registryRetry?.userId == userId else { return nil }
+        return registryRetry?.email
+    }
+
     init(
         changer: any ProfileEmailChanging,
         marker: EmailChangeMarker
@@ -65,10 +85,11 @@ final class EmailChangeStore {
         do {
             let requesterId = try await changer.reauthenticate(password: password)
             guard generation == userGeneration else { return }
+            let session = marker.sessionID
             try await changer.sendVerification(beforeUpdatingEmail: trimmedEmail, forUserId: requesterId)
-            marker.request(by: requesterId)
-            requestCount += 1
+            marker.request(by: requesterId, session: session)
             guard generation == userGeneration else { return }
+            requestCount += 1
             pendingEmail = trimmedEmail
             state = .idle
         } catch {
@@ -80,8 +101,7 @@ final class EmailChangeStore {
     /// Brings the stored email in line with Auth. Run after the profile loads, which covers a
     /// launch, a sign-in and each time Profile opens.
     ///
-    /// - Returns: the email written, or `nil` when nothing changed or the write failed. A failed
-    ///   write is not shown: the next profile load tries again, and the old email still works.
+    /// - Returns: the Auth-confirmed email, independent of registry availability, or `nil` for a stale or unchanged refresh.
     ///
     /// The write sends the username to the server, which re-registers it. A save of a new username
     /// during the reload would then be undone, so `currentUsername` is read before the reload and
@@ -94,33 +114,39 @@ final class EmailChangeStore {
     func syncStoredEmailIfNeeded(
         userId: String,
         storedEmail: String,
+        confirmed: @MainActor (String) -> Void = { _ in },
         currentUsername: @MainActor () -> String?
     ) async -> String? {
         guard !isSending, let username = currentUsername(), !username.isEmpty else { return nil }
+        let key = SyncKey(generation: userGeneration, userId: userId, username: username)
+        guard syncing.insert(key).inserted else { return nil }
+        defer { syncing.remove(key) }
         let requestsBefore = requestCount
         guard let authEmail = try? await changer.reloadedAuthEmail(forUserId: userId),
-              !authEmail.isEmpty,
-              authEmail.caseInsensitiveCompare(storedEmail) != .orderedSame
+              !authEmail.isEmpty, key.generation == userGeneration, currentUsername() == username,
+              authEmail.caseInsensitiveCompare(storedEmail) != .orderedSame || registryRetryEmail(for: userId) != nil
         else { return nil }
-        // The reload suspended: the user may have switched, edited or saved a new username meanwhile.
-        guard currentUsername() == username else { return nil }
 
+        confirmed(authEmail)
+        let retry = RegistryRetry(userId: userId, username: username, email: authEmail)
+        registryRetry = retry
+        if requestsBefore == requestCount,
+           pendingEmail == nil || pendingEmail?.caseInsensitiveCompare(authEmail) == .orderedSame {
+            marker.finish(by: userId)
+            pendingEmail = nil
+        }
         do {
             try await changer.writeStoredEmail(userId: userId, username: username, email: authEmail)
         } catch {
-            return nil
+            return key.generation == userGeneration ? authEmail : nil
         }
-        guard requestsBefore == requestCount else { return authEmail }
-        if let pendingEmail, pendingEmail.caseInsensitiveCompare(authEmail) != .orderedSame {
-            return authEmail
-        }
-        marker.finish(by: userId)
-        pendingEmail = nil
+        guard key.generation == userGeneration else { return nil }
+        if registryRetry == retry { registryRetry = nil }
         return authEmail
     }
 
     func isChangeRequested(by userId: String) -> Bool {
-        marker.isRequested(by: userId)
+        registryRetryEmail(for: userId) != nil || marker.isRequested(by: userId)
     }
 
     func signedOutByHand() {
@@ -130,6 +156,7 @@ final class EmailChangeStore {
     /// Clears the state when the signed-in user changes, so the next user sees no stale banner.
     func reset() {
         userGeneration += 1
+        registryRetry = nil
         state = .idle
         pendingEmail = nil
     }
