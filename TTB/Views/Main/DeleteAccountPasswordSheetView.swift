@@ -15,22 +15,25 @@ struct DeleteAccountPasswordSheetView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     warningCard
                     passwordField
-
-                    if let errorMessage, !errorMessage.isEmpty {
-                        Text(errorMessage)
-                            .font(.footnote)
-                            .foregroundStyle(.red)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-
                 }
                 .padding(20)
             }
             // In the inset, not in the scroll content: the keyboard pushes it up instead of covering it.
             .safeAreaInset(edge: .bottom) {
-                deleteButton
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 12)
+                VStack(spacing: 12) {
+                    if let errorMessage, !errorMessage.isEmpty {
+                        Text(errorMessage)
+                            .font(.footnote)
+                            .foregroundStyle(.red)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityIdentifier("delete-account-error")
+                    }
+
+                    deleteButton
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
+                .background(Color(.systemGroupedBackground))
             }
             .background(Color(.systemGroupedBackground))
             .navigationTitle(String(localized: "profile.deleteSheet.title"))

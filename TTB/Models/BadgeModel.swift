@@ -11,13 +11,23 @@ class BadgeModel: ObservableObject {
     // MARK: - Badge Progress
     @Published private(set) var unlockedBadges: Set<String> = []
     @Published private(set) var badgeProgress: [String: Double] = [:]
-    @Published var newlyUnlockedBadge: Badge?
+    /// The earned badges this account has not seen celebrated on this device, the newest first.
+    @Published private(set) var newBadges: [Badge] = []
     
     private let store: BadgeStoring
+    private let seenBadges: SeenBadges
+    /// The account whose badges these are.
+    private(set) var shownUserId: String?
+    private var listenedUserId: String?
+    /// Oldest first: the server appends.
+    private var earnedIDs: [String] = []
+    /// Goes up with each user document, so an earlier one that loads slower is dropped.
+    private var documentGeneration = 0
     private var userListener: BadgeUserListening?
 
-    init(store: BadgeStoring = LiveBadgeStore()) {
+    init(store: BadgeStoring = LiveBadgeStore(), seenBadges: SeenBadges = SeenBadges()) {
         self.store = store
+        self.seenBadges = seenBadges
     }
 
     #if DEBUG
@@ -128,25 +138,26 @@ class BadgeModel: ObservableObject {
     
     // MARK: - Badge Loading
     func loadBadges() {
+        documentGeneration += 1
         guard let userId = Auth.auth().currentUser?.uid else {
-            badges = []
-            unlockedBadges = []
-            badgeProgress = [:]
+            listenedUserId = nil
+            clear()
             isLoading = false
             return
         }
 
         guard Auth.auth().currentUser?.isAnonymous == false else {
             userListener?.remove()
-            badges = []
-            unlockedBadges = []
-            badgeProgress = [:]
-            newlyUnlockedBadge = nil
+            listenedUserId = nil
+            clear()
             isLoading = false
             return
         }
         
         isLoading = true
+        listenedUserId = userId
+        newBadges = []
+        clearBadges(unlessOf: userId)
         
         // Cancel any existing listener
         userListener?.remove()
@@ -176,51 +187,89 @@ class BadgeModel: ObservableObject {
                     userData = data ?? [:]
                 }
 
-                // Get current user's unlocked badges and progress
-                let unlockedBadges = Set(userData["unlockedBadges"] as? [String] ?? [])
-                let badgeProgress = Self.doubleMap(from: userData["badgeProgress"])
-
-                // Load all badges and update their status
                 Task {
-                    do {
-                        let defs = try await self.fetchBadgeDefinitions()
-                        let badges = defs.map { def in
-                            Badge(
-                                id: def.id,
-                                title: def.title,
-                                description: def.description,
-                                icon: def.icon,
-                                isLocked: !unlockedBadges.contains(def.id),
-                                requirement: def.requirement,
-                                progress: badgeProgress[def.id] ?? 0.0,
-                                targetCount: def.targetCount,
-                                type: def.badgeType,
-                                category: def.category,
-                                titleLocalizations: def.titleLocalizations ?? [:],
-                                descriptionLocalizations: def.descriptionLocalizations ?? [:],
-                                requirementLocalizations: def.requirementLocalizations ?? [:]
-                            )
-                        }
-
-                        self.badges = badges
-                        self.unlockedBadges = unlockedBadges
-                        self.badgeProgress = badgeProgress
-                        self.isLoading = false
-                    } catch {
-                        self.showError(
-                            String(
-                                format: String(localized: "badge.error.load"),
-                                locale: AppLocalization.currentLocale,
-                                error.localizedDescription
-                            )
-                        )
-                        self.isLoading = false
-                    }
+                    guard self.listenedUserId == userId else { return }
+                    await self.applyUserDocument(userData, userId: userId)
                 }
             }
         }
     }
-    
+
+    /// The model outlives Profile, so the badges of the account before can still be here.
+    func clearBadges(unlessOf userId: String) {
+        if shownUserId != userId { clear() }
+    }
+
+    private func clear() {
+        badges = []
+        unlockedBadges = []
+        badgeProgress = [:]
+        earnedIDs = []
+        shownUserId = nil
+        newBadges = []
+    }
+
+    func applyUserDocument(_ userData: [String: Any], userId: String) async {
+        documentGeneration += 1
+        let generation = documentGeneration
+        let earnedIDs = userData["unlockedBadges"] as? [String] ?? []
+        let unlockedBadges = Set(earnedIDs)
+        let badgeProgress = Self.doubleMap(from: userData["badgeProgress"])
+
+        do {
+            let badges = try await fetchBadgeDefinitions().map { def in
+                Badge(
+                    id: def.id,
+                    title: def.title,
+                    description: def.description,
+                    icon: def.icon,
+                    isLocked: !unlockedBadges.contains(def.id),
+                    requirement: def.requirement,
+                    progress: badgeProgress[def.id] ?? 0.0,
+                    targetCount: def.targetCount,
+                    type: def.badgeType,
+                    category: def.category,
+                    titleLocalizations: def.titleLocalizations ?? [:],
+                    descriptionLocalizations: def.descriptionLocalizations ?? [:],
+                    requirementLocalizations: def.requirementLocalizations ?? [:]
+                )
+            }
+
+            guard generation == documentGeneration else { return }
+
+            self.badges = badges.filter { !$0.isLocked } + badges.filter(\.isLocked)
+            self.unlockedBadges = unlockedBadges
+            self.badgeProgress = badgeProgress
+            self.earnedIDs = earnedIDs
+            shownUserId = userId
+            newBadges = unseenBadges(for: userId)
+        } catch {
+            guard generation == documentGeneration else { return }
+            showError(
+                String(
+                    format: String(localized: "badge.error.load"),
+                    locale: AppLocalization.currentLocale,
+                    error.localizedDescription
+                )
+            )
+        }
+        isLoading = false
+    }
+
+    /// A badge earned while the celebration is up is not in it and gets its own.
+    func celebrationWasSeen(of badgeIDs: Set<String>, by userId: String) {
+        seenBadges.add(badgeIDs, for: userId)
+        if let shownUserId { newBadges = unseenBadges(for: shownUserId) }
+    }
+
+    private func unseenBadges(for userId: String) -> [Badge] {
+        let seen = seenBadges.ids(for: userId)
+        return earnedIDs
+            .reversed()
+            .filter { !seen.contains($0) }
+            .compactMap { id in badges.first { $0.id == id } }
+    }
+
     /// `isolated` so the cleanup can read the main-actor listener handles. Below iOS 18.4 the
     /// compiler links a main-actor back-deploy shim, so this needs no deployment-target change.
     isolated deinit {

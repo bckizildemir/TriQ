@@ -196,6 +196,7 @@ struct AppRootBehaviourModifier: ViewModifier {
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb, perform: handleUserActivity)
             .onChange(of: authModel.currentUserId, initial: true) { _, userID in
                 environment.aiConsent.setUser(userID)
+                toastCenter.accountChanged()
             }
             .task(id: authModel.currentUserId) {
                 await environment.contentSafety.setUser(authModel.currentUserId)

@@ -3,16 +3,9 @@ import SwiftUI
 struct OnboardingPermissionCard: View {
   let title: String
   let message: String
-  let status: OnboardingPermissionStatus
+  /// `nil` while unknown: the card then offers no action, as asking again could be wrong.
+  let status: OnboardingPermissionStatus?
   let action: () -> Void
-
-  private var isGranted: Bool {
-    status == .authorized || status == .limited
-  }
-
-  private var showsActionButton: Bool {
-    !isGranted
-  }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
@@ -29,7 +22,7 @@ struct OnboardingPermissionCard: View {
         .font(.subheadline)
         .foregroundStyle(.secondary)
 
-      if showsActionButton {
+      if let status, status != .authorized, status != .limited {
         AuthSecondaryChipButton(
           title: status.actionTitle,
           isLoading: false,
@@ -53,19 +46,19 @@ struct OnboardingPermissionCard: View {
   @ViewBuilder
   private var statusIndicator: some View {
     switch status {
-    case .authorized, .limited:
+    case .authorized?, .limited?:
       Image(systemName: "checkmark.circle.fill")
         .font(.body)
         .foregroundStyle(.green)
-        .accessibilityLabel(status.badgeText)
-    case .denied:
-      Text(status.badgeText)
+        .accessibilityLabel(status?.badgeText ?? "")
+    case .denied?:
+      Text(OnboardingPermissionStatus.denied.badgeText)
         .font(.caption.weight(.semibold))
         .foregroundStyle(.orange)
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .background(Color.orange.opacity(0.12), in: Capsule())
-    case .notDetermined:
+    case .notDetermined?, nil:
       EmptyView()
     }
   }

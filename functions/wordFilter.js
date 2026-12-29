@@ -10,6 +10,7 @@
 const BLOCKED_WORDS = new Set([
   // Turkish, with the endings people use
   "siktir", "siktirgit", "siktirin", "hassiktir", "sikeyim", "sikerim", "sikerler", "sikiyim",
+  "siktiler", "sikecem",
   "orospu", "orospular", "orospunun", "orospuçocuğu", "orospucocugu",
   "piç", "piçler", "piçin", "piçlik", "göt", "götü", "götün", "götveren", "götlek",
   "amcık", "amcıklar", "amcik", "amk", "amq", "yarrak", "yarrağı", "yarrağım", "yarak",
@@ -27,7 +28,6 @@ const BLOCKED_WORDS = new Set([
 // With a plain capital I these are everyday words: "SIK" often, "SIKTI" bored, "SIKICI" boring.
 const BLOCKED_WORDS_WITH_TURKISH_CASE = new Set([
   "sik", "siki", "sikim", "sikik", "sikiş", "sikti", "siktim", "siktiğim", "siktiğimin", "sikici",
-  "siktiler", "sikecem",
 ]);
 
 const BLOCKED_PHRASES = [

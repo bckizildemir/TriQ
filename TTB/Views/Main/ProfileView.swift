@@ -528,10 +528,9 @@ struct SettingsRowView: View {
 private enum ProfileSheet: Identifiable {
   case profilePhoto(UIImage?)
   case editProfile
-  case statistics(ProfileModel.Statistics)
+  case statistics
   case deletePassword(email: String)
   case badge(Badge)
-  case badgeUnlock(Badge)
 
   static let deletePasswordID = "deletePassword"
 
@@ -547,8 +546,6 @@ private enum ProfileSheet: Identifiable {
       return Self.deletePasswordID
     case .badge(let badge):
       return "badge-\(badge.id)"
-    case .badgeUnlock(let badge):
-      return "badgeUnlock-\(badge.id)"
     }
   }
 
@@ -564,6 +561,7 @@ private enum ProfileSheet: Identifiable {
 struct ProfileView: View {
   @EnvironmentObject var authModel: AuthModel
   @Environment(\.analytics) private var analytics
+  @Environment(\.toastCenter) private var toastCenter
   @EnvironmentObject var categoryModel: CategoryModel
   @EnvironmentObject var guestFavoriteModel: GuestFavoriteModel
   @Environment(\.dismiss) private var dismiss
@@ -591,6 +589,12 @@ struct ProfileView: View {
 
   private var canAccessBadgesAndProgress: Bool {
     GuestCapabilityPolicy.canAccessBadgesAndProgress(isAnonymous: authModel.isAnonymous)
+  }
+
+  /// A badge waits while a sheet is open, or about to open, over the profile.
+  private var canCelebrateBadges: Bool {
+    canAccessBadgesAndProgress && authModel.isAuthenticated
+      && activeSheet == nil && !shouldShowDeletePasswordAfterEditDismiss
   }
 
   private var actionsDisabled: Bool {
@@ -725,7 +729,7 @@ struct ProfileView: View {
   private var statisticsSection: some View {
     if canAccessBadgesAndProgress {
       Button {
-        activeSheet = .statistics(model.statistics)
+        activeSheet = .statistics
       } label: {
         StatisticsSectionView(statistics: model.statistics)
       }
@@ -822,8 +826,8 @@ struct ProfileView: View {
       )
       .accessibilityIdentifier("profile-edit-sheet")
 
-    case .statistics(let statistics):
-      StatisticsDetailView(statistics: statistics)
+    case .statistics:
+      StatisticsDetailView(statistics: model.statistics)
         .accessibilityIdentifier("profile-statistics-sheet")
 
     case .deletePassword(let email):
@@ -840,13 +844,6 @@ struct ProfileView: View {
     case .badge(let badge):
       BadgeDetailView(badge: badge)
         .accessibilityIdentifier("profile-badge-detail-sheet")
-
-    case .badgeUnlock(let badge):
-      BadgeUnlockView(badge: badge) {
-        activeSheet = nil
-        badgeModel.newlyUnlockedBadge = nil
-      }
-      .accessibilityIdentifier("profile-badge-unlock-sheet")
     }
   }
 
@@ -861,6 +858,10 @@ struct ProfileView: View {
         guard !hasRefreshedForPresentation else { return }
         hasRefreshedForPresentation = true
         await model.refreshForPresentation()
+      }
+      // The counts of today and this week can be over since the app was last in front.
+      .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+        model.startFinishedPeriodsOver()
       }
       .onChange(of: authModel.isAnonymous) { _, isAnonymous in
         handleAnonymousStateChange(isAnonymous)
@@ -878,11 +879,12 @@ struct ProfileView: View {
           syncErrorAlert()
         }
       }
-      .onChange(of: badgeModel.newlyUnlockedBadge) { _, newBadge in
-        if let newBadge {
-          activeSheet = .badgeUnlock(newBadge)
-        }
-      }
+      .badgeCelebrationToast(
+        badgeModel: badgeModel,
+        toastCenter: toastCenter,
+        isEnabled: canCelebrateBadges,
+        signedInUserId: { authModel.currentUserId }
+      )
       .onChange(of: authModel.isAuthenticated) { _, isAuthenticated in
         if !isAuthenticated && activeSheet?.isDeletePassword == true {
           activeSheet = nil

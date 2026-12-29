@@ -3,6 +3,9 @@ import SwiftUI
 /// What anonymous analytics collects and what it never does, in plain words.
 /// Shared by the onboarding step and the Home prompt so the two never disagree.
 struct AnalyticsConsentDetailsView: View {
+  /// The Home prompt shows it under its buttons, except at the accessibility text sizes.
+  var showsFootnote = true
+
   private let collected: [LocalizedStringKey] = [
     "analytics.consent.collected.1",
     "analytics.consent.collected.2",
@@ -27,12 +30,18 @@ struct AnalyticsConsentDetailsView: View {
         .foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)
 
-      Text("analytics.consent.footnote")
-        .font(.footnote)
-        .foregroundStyle(.secondary)
-        .fixedSize(horizontal: false, vertical: true)
+      if showsFootnote { AnalyticsConsentFootnote() }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
+  }
+}
+
+struct AnalyticsConsentFootnote: View {
+  var body: some View {
+    Text("analytics.consent.footnote")
+      .font(.footnote)
+      .foregroundStyle(.secondary)
+      .fixedSize(horizontal: false, vertical: true)
   }
 }
 

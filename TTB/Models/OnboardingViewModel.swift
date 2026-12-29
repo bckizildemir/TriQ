@@ -14,30 +14,36 @@ final class OnboardingViewModel: ObservableObject {
   /// The step a request has chosen but not yet shown. The flow view commits it one render later.
   @Published private(set) var pendingStep: OnboardingStep?
   /// True from a step request until its slide ends; further requests are dropped meanwhile.
-  private(set) var isChangingStep = false
+  @Published private(set) var isChangingStep = false
   @Published var hasAcceptedLegal = false
-  @Published private(set) var notificationStatus: OnboardingPermissionStatus = .notDetermined
+  /// `nil` until iOS answers.
+  @Published private(set) var notificationStatus: OnboardingPermissionStatus?
+  private var notificationQuestion = 0
   @Published private(set) var photoStatus: OnboardingPermissionStatus = .notDetermined
   @Published private(set) var isCompleting = false
   @Published var errorMessage: String?
 
   private let stateStore: OnboardingStateStore
+  private let readNotificationStatus: @MainActor () async -> OnboardingPermissionStatus
   private let logger = Logger(
     subsystem: Bundle.main.bundleIdentifier ?? "com.ttb.app",
     category: "Onboarding")
   private var currentUserId: String?
   private(set) var isAnonymousUser = false
 
-  init(stateStore: OnboardingStateStore = OnboardingStateStore()) {
+  init(
+    stateStore: OnboardingStateStore = OnboardingStateStore(),
+    readNotificationStatus: @escaping @MainActor () async -> OnboardingPermissionStatus = OnboardingViewModel
+      .systemNotificationStatus
+  ) {
     self.stateStore = stateStore
+    self.readNotificationStatus = readNotificationStatus
   }
 
   var primaryButtonTitle: String {
-    switch currentStep {
-    case .permissions: String(localized: "onboarding.primaryButton.final")
-    case .analytics: String(localized: "onboarding.analytics.allow")
-    default: String(localized: "onboarding.button.continue")
-    }
+    currentStep.isFinalStep
+      ? String(localized: "onboarding.primaryButton.final")
+      : String(localized: "onboarding.button.continue")
   }
 
   var canGoBack: Bool {
@@ -71,7 +77,9 @@ final class OnboardingViewModel: ObservableObject {
     hasAcceptedLegal = false
     errorMessage = nil
     isLoading = true
-    await refreshPermissionStatuses()
+    // Not awaited: iOS can leave the notification question unanswered after a restart, and the launch
+    // logo stays until `isLoading` ends. Only the last onboarding step shows these statuses.
+    Task { await refreshPermissionStatuses() }
 
     guard let userId else {
       shouldShowOnboarding = false
@@ -100,8 +108,17 @@ final class OnboardingViewModel: ObservableObject {
     requestStep(previousStep, movingBack: true)
   }
 
+  /// "Allow" on the usage-data step. A consent counts only once that page has settled: the second of
+  /// two fast taps on Continue arrives while it slides in.
+  func allowAnalytics(_ consent: AnalyticsConsentModel) {
+    guard currentStep == .analytics, !isChangingStep else { return }
+    consent.allow()
+    goToNextStep()
+  }
+
   /// "Not now" on the usage-data step. The user may have tapped Allow and come back.
   func postponeAnalytics(_ consent: AnalyticsConsentModel) {
+    guard !isChangingStep else { return }
     consent.postpone()
     goToNextStep()
   }
@@ -134,13 +151,24 @@ final class OnboardingViewModel: ObservableObject {
     isChangingStep = false
   }
 
+  /// A view that left during the slide never reports its end, and the buttons would stay off. A step
+  /// that was only requested is left alone: the new view still shows it.
+  func endStepChangeOfFormerView() {
+    if pendingStep == nil { isChangingStep = false }
+  }
+
   func refreshPermissionStatuses() async {
-    notificationStatus = await currentNotificationStatus()
     photoStatus = currentPhotoStatus()
+    notificationQuestion += 1
+    let question = notificationQuestion
+    let answer = await readNotificationStatus()
+    // A late answer to an earlier question is out of date.
+    guard question == notificationQuestion else { return }
+    notificationStatus = answer
   }
 
   func requestNotificationPermission() async {
-    switch await currentNotificationStatus() {
+    switch await readNotificationStatus() {
     case .notDetermined:
       do {
         try await NotificationService.shared.requestAuthorization()
@@ -186,7 +214,7 @@ final class OnboardingViewModel: ObservableObject {
     }
   }
 
-  private func currentNotificationStatus() async -> OnboardingPermissionStatus {
+  private static func systemNotificationStatus() async -> OnboardingPermissionStatus {
     let settings = await UNUserNotificationCenter.current().notificationSettings()
 
     switch settings.authorizationStatus {

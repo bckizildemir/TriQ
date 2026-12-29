@@ -90,6 +90,7 @@ struct PagedCardView: View {
   var cardPresentationStyle: QuestionCardPresentationStyle = .pagedFeed
   var categoryColor: Color = .accentColor
 
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   @State private var currentPage: Int = 0
   @State private var prefetcher = ImagePrefetcher()
   @State private var measuredCardHeights: [String: CGFloat] = [:]
@@ -168,11 +169,13 @@ struct PagedCardView: View {
 
   private var resolvedCardHeight: CGFloat {
     let measuredHeight = activeQuestion.flatMap { measuredCardHeights[$0.id] } ?? fallbackCardHeight
-    return clampedCardHeight(measuredHeight)
+    return Self.shownHeight(
+      ofCard: measuredHeight, maximum: maximumCardHeight, dynamicTypeSize: dynamicTypeSize
+    )
   }
 
   private var fallbackCardHeight: CGFloat {
-    clampedCardHeight(380)
+    Self.shownHeight(ofCard: 380, maximum: maximumCardHeight, dynamicTypeSize: dynamicTypeSize)
   }
 
   private var activeQuestion: Question? {
@@ -180,9 +183,13 @@ struct PagedCardView: View {
     return questions[currentPage]
   }
 
-  private func clampedCardHeight(_ height: CGFloat) -> CGFloat {
-    guard let maximumCardHeight else { return height }
-    return min(height, maximumCardHeight)
+  /// The pager centers a card that is taller than itself, which cuts the first line of the question.
+  /// At the accessibility text sizes a card outgrows the cap, so there it gets its whole height.
+  static func shownHeight(
+    ofCard height: CGFloat, maximum: CGFloat?, dynamicTypeSize: DynamicTypeSize
+  ) -> CGFloat {
+    guard let maximum, !dynamicTypeSize.isAccessibilitySize else { return height }
+    return min(height, maximum)
   }
 }
 

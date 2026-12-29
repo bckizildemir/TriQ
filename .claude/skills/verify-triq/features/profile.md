@@ -38,7 +38,8 @@ gets the username. It makes a permanent account, so it needs the owner's yes for
   Today, 0, This Week, 0, Total"), `profile-edit-button` ("Edit Profile"), "Sign Out"; no upgrade card, no
   favorites strip and no "Delete Account" row. Sheet identifiers in the source: `profile-photo-sheet`,
   `profile-edit-sheet` (seen), `profile-statistics-sheet`, `profile-delete-password-sheet` (seen),
-  `profile-badge-detail-sheet`, `profile-badge-unlock-sheet`. A tap on a locked badge opened nothing on
+  `profile-badge-detail-sheet`. A new badge shows as the toast `badge-unlock-toast`. It counts as seen after three seconds
+  on the screen or a swipe; a toast cut short comes back at the next chance. A tap on a locked badge opened nothing on
   2026-11-12.
 
 ## How to get to it (user POV)
@@ -86,7 +87,7 @@ Permanent account (the signed-in profile has no "Delete Account" row; it lives i
 - A wrong password does not delete: a red line under the field reads "The supplied auth credential is
   malformed or has expired." (2026-11-12; no alert, no server call). The failed-delete alert with
   "Try again" (a server failure) was not reproduced.
-- Expect sign-in, no alert. Signing in with the same email and password shows "Wrong username or password."
+- Expect sign-in, no alert. Signing in with the same email and password shows "Wrong username, email or password."
   That alert is the proof the account is gone. Take no shot while the
   password is shown.
 - Server check: use only the staging UI result and authorized staging evidence. Do not query production.

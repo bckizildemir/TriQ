@@ -25,6 +25,7 @@ class ProfileModel: ObservableObject {
   @Published var alertMessage: String = ""
   @Published private(set) var isAdmin: Bool = false
   @Published private(set) var statistics: Statistics = Statistics()
+  private var statisticsDocument: [String: Any]?
   @Published private(set) var isLoading: Bool = false
   /// Edit Profile disables its photo and save controls while this is `true`, so an upload and a
   /// delete never race on the same Storage path.
@@ -182,6 +183,7 @@ class ProfileModel: ObservableObject {
     alertMessage = ""
     isAdmin = false
     statistics = Statistics()
+    statisticsDocument = nil
     emailChange.reset()
   }
 
@@ -303,6 +305,7 @@ class ProfileModel: ObservableObject {
   /// other screens changed the counters, and a guest upgrade changed the name under the same uid.
   /// The photo stays as it is, unless the document was never read.
   func refreshForPresentation() async {
+    startFinishedPeriodsOver()
     showingAlert = false
     guard loadsRemoteData, !userId.isEmpty else { return }
     guard hasLoadedProfile else {
@@ -350,6 +353,12 @@ class ProfileModel: ObservableObject {
     }
   }
 
+  /// Counts again from the document already loaded, for a screen left open past midnight.
+  @MainActor
+  func startFinishedPeriodsOver(now: Date = Date()) {
+    applyStatistics(from: statisticsDocument, now: now)
+  }
+
   private func showStatisticsError(_ error: any Error) {
     alertMessage = String(
       format: String(localized: "profile.error.loadStatistics"),
@@ -363,11 +372,13 @@ class ProfileModel: ObservableObject {
   /// write of any of them (#168). An old document with only the legacy `totalAnswers` shows that
   /// value until the next answer, when the server writes `totalAnswered` from it.
   @MainActor
-  private func applyStatistics(from data: [String: Any]?) {
+  private func applyStatistics(from data: [String: Any]?, now: Date = Date()) {
     guard let data else { return }
 
-    statistics.daily = data["dailyAnswers"] as? Int ?? 0
-    statistics.weekly = data["weeklyAnswers"] as? Int ?? 0
+    statisticsDocument = data
+    let lastAnswered = (data["lastAnsweredDate"] as? Timestamp)?.dateValue()
+    statistics.daily = AnswerPeriod.day.current(data["dailyAnswers"] as? Int ?? 0, lastAnswered: lastAnswered, now: now)
+    statistics.weekly = AnswerPeriod.week.current(data["weeklyAnswers"] as? Int ?? 0, lastAnswered: lastAnswered, now: now)
     statistics.total = data["totalAnswered"] as? Int
       ?? data["totalAnswers"] as? Int
       ?? 0

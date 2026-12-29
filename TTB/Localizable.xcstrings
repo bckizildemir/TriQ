@@ -7281,6 +7281,40 @@
         }
       }
     },
+    "auth.error.accountDisabled" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This account has been disabled."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu hesap devre dışı bırakılmış."
+          }
+        }
+      }
+    },
+    "auth.error.emailTaken" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There is already an account with this email address. Try signing in."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu e-posta adresiyle zaten bir hesap var. Giriş yapmayı dene."
+          }
+        }
+      }
+    },
     "auth.error.enterEmail" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7474,13 +7508,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wrong username or password."
+            "value" : "Wrong username, email or password."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kullanıcı adı veya şifre yanlış."
+            "value" : "Kullanıcı adı, e-posta veya şifre yanlış."
           }
         }
       }
@@ -8352,36 +8386,19 @@
         }
       }
     },
-    "badge.unlock.accessibility" : {
+    "badge.unlock.newestAndMore" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Badge unlocked: %@"
+            "value" : "%1$@ and %2$lld more"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rozet kazanıldı: %@"
-          }
-        }
-      }
-    },
-    "badge.unlock.cta" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Awesome!"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Harika!"
+            "value" : "%1$@ ve %2$lld rozet daha"
           }
         }
       }
@@ -11333,13 +11350,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Onboarding state could not be loaded. The intro flow will be shown again."
+            "value" : "Your setup could not be loaded. You will see the introduction again."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Onboarding durumu yüklenemedi. Başlangıç akışı tekrar gösterilecek."
+            "value" : "Tanıtımda kaldığın yer yüklenemedi. Tanıtım baştan gösterilecek."
           }
         }
       }
@@ -15353,9 +15370,6 @@
           }
         }
       }
-    },
-    "TTB" : {
-
     },
     "What’s New" : {
       "localizations" : {

@@ -43,6 +43,26 @@ struct UserAnswer {
         self.imageURLs = AnswerDraft.padded(imageURLs, with: nil)
         self.imageAttributions = AnswerDraft.padded(imageAttributions, with: nil)
     }
+
+    /// True when at least one Answer Slot holds text or an image.
+    var hasTextOrImage: Bool {
+        (answers + imageURLs.compactMap(\.self)).contains {
+            !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+    }
+}
+
+extension [String: UserAnswer] {
+    /// The questions this user answered, in full or in part, the newest answer first.
+    func answeredQuestions(among questions: [Question]) -> [Question] {
+        questions
+            .compactMap { question -> (question: Question, answeredAt: Date)? in
+                guard let answer = self[question.id], answer.hasTextOrImage else { return nil }
+                return (question, answer.answeredAt)
+            }
+            .sorted { $0.answeredAt > $1.answeredAt }
+            .map(\.question)
+    }
 }
 
 struct Question: Identifiable {
