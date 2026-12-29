@@ -195,6 +195,48 @@ struct EmailChangeSignInAgainTests {
         #expect(marker.isRequested(by: requester.uid) == false)
     }
 
+    @Test(arguments: [true, false])
+    func aLateVerificationReplyCannotRestoreADeletedAccountsNotice(listenerFirst: Bool) async {
+        let service = MockAccountDeletionPerforming()
+        await service.setBlocksUntilResume(true)
+        let (model, auth) = await makeModel(signedIn: requester, accountDeletionService: service)
+        let gate = TestGate()
+        let store = EmailChangeStore(
+            changer: FakeProfileEmailChanger(signedInUserId: requester.uid, sendGate: gate),
+            marker: marker
+        )
+        let request = Task {
+            await store.requestChange(to: "new@example.com", password: "secret", currentEmail: "old@example.com")
+        }
+        await gate.waitUntilStarted()
+        let deletion = Task { await model.deleteAccount(password: "secret") }
+        await service.waitUntilDeletionStarts()
+        if listenerFirst { await endSession(on: model, auth) }
+        await service.resumePendingDeletion()
+        await deletion.value
+        if !listenerFirst { await endSession(on: model, auth) }
+        store.reset()
+        gate.open()
+        await request.value
+        #expect(!model.asksToSignInAfterEmailChange)
+        #expect(!marker.isRequested(by: requester.uid))
+    }
+
+    @Test func deletingThePreviousAccountDoesNotForgetAnotherAccountsSession() async {
+        let service = MockAccountDeletionPerforming()
+        await service.setBlocksUntilResume(true)
+        let (model, auth) = await makeModel(signedIn: requester, accountDeletionService: service)
+        let deletion = Task { await model.deleteAccount(password: "secret") }
+        await service.waitUntilDeletionStarts()
+        let other = MockAuthUser(uid: "another-account", email: "another@example.com")
+        await signIn(other, on: model, auth)
+        await requestChange(by: other)
+        await service.resumePendingDeletion()
+        await deletion.value
+        await endSession(on: model, auth)
+        #expect(model.asksToSignInAfterEmailChange)
+    }
+
     @Test func deletingAnotherAccountKeepsTheRequest() async {
         let (model, auth) = await makeModel(signedIn: requester)
         await requestChange()

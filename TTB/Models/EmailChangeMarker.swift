@@ -8,6 +8,7 @@ final class EmailChangeMarker {
     static let shared = EmailChangeMarker()
     private(set) var sessionID = UUID()
     private var endedUserId: String?
+    private var deletedUserIds: Set<String> = []
     @Published private(set) var explainsEndedSession: Bool
     private static let requesterIdsKey = "emailChange.requesterIds"
     private static let sessionUserIdKey = "emailChange.sessionUserId"
@@ -25,6 +26,7 @@ final class EmailChangeMarker {
     }
 
     func request(by userId: String, session: UUID? = nil) {
+        guard !deletedUserIds.contains(userId) else { return }
         if session == sessionID, endedUserId == userId {
             showNotice(for: userId)
             return
@@ -48,6 +50,21 @@ final class EmailChangeMarker {
         sessionID = UUID()
         endedUserId = nil
         defaults.removeObject(forKey: Self.sessionUserIdKey)
+    }
+
+    func forgetSession(for userId: String) {
+        guard defaults.string(forKey: Self.sessionUserIdKey) == userId || endedUserId == userId else { return }
+        if endedUserId == userId {
+            explainsEndedSession = false
+            defaults.removeObject(forKey: Self.explainsEndedSessionKey)
+        }
+        forgetSession()
+    }
+
+    func accountDeleted(_ userId: String) {
+        deletedUserIds.insert(userId)
+        finish(by: userId)
+        forgetSession(for: userId)
     }
 
     func sessionEnded() {

@@ -20,6 +20,7 @@ class AuthModel: ObservableObject {
   @Published var username = ""
   @Published private(set) var isLoading = false
   @Published private(set) var isDeletingAccount = false
+  private var deletingAccountUserId: String?
   @Published var errorState = ErrorState()
   @Published private(set) var authState: AuthState = .checking
   /// The account whose guest upgrade has no username yet.
@@ -196,8 +197,8 @@ class AuthModel: ObservableObject {
   }
 
   private func handleSignedOutUser() {
-    if isDeletingAccount {
-      dependencies.emailChangeMarker.forgetSession()
+    if let deletingAccountUserId {
+      dependencies.emailChangeMarker.forgetSession(for: deletingAccountUserId)
     }
     dependencies.emailChangeMarker.sessionEnded()
     authState = .signedOut
@@ -327,15 +328,17 @@ class AuthModel: ObservableObject {
     isDeletingAccount = true
     errorState.isShowing = false
     let deletedUserId = dependencies.auth.currentUser?.uid
+    deletingAccountUserId = deletedUserId
 
     defer {
       isDeletingAccount = false
+      deletingAccountUserId = nil
     }
 
     do {
       try await dependencies.accountDeletionService.deleteCurrentAccount(password: password)
       if let deletedUserId {
-        dependencies.emailChangeMarker.finish(by: deletedUserId)
+        dependencies.emailChangeMarker.accountDeleted(deletedUserId)
       }
       showMainView = false
       clearFields()
