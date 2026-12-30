@@ -46,6 +46,9 @@ if [[ "$mode" == --from-history ]]; then
       git cat-file -e "$history_rev:$tracked" 2>/dev/null \
         || { echo "local-config: $history_rev is not in this clone; run: git fetch --unshallow" >&2; exit 1; }
       git show "$history_rev:$tracked" > "$store/$name"
+      [[ "$name" != Secrets.xcconfig ]] || echo "local-config: warning: this checkout has no real Secrets.xcconfig, so the copy
+  from history has no local values such as POSTHOG_API_KEY. If another checkout has them, copy its file over
+  $store/$name before a release." >&2
     fi
     echo "local-config: saved $store/$name"
   done
