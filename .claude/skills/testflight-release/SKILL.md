@@ -11,7 +11,7 @@ description: Ship a new Purrtine or TriQ build to TestFlight — bump the build 
 | Scheme / project | `Purrtine` / `Purrtine.xcodeproj` | `TTB` / `TTB.xcodeproj` |
 | ipa name | `Purrtine.ipa` | `TTB.ipa` |
 | External Testers group | `a6d6763f-f04a-46f7-a531-03a45170f5e5` | `7f060b53-a082-46d6-a09e-cb1dde097df2` |
-| Ignored file a worktree needs | `Purrtine/GoogleService-Info.plist` | `TTB/Secrets.xcconfig` |
+| Ignored file a worktree needs | `Purrtine/GoogleService-Info.plist` | Firebase plists and `TTB/Secrets.xcconfig` (`Scripts/local-config.sh`) |
 | Build number occurrences in `project.pbxproj` | 6 | 6 |
 
 Team `A355549DDD`. Internal tester groups get every `VALID` build by themselves. External testers
@@ -26,8 +26,9 @@ asked apps; an upload alone leaves the external testers on the old build. A push
 1. **Real state first.** `asc builds list --app <id> --limit 3`. The next build number is Apple's
    newest + 1, not the number in `project.pbxproj` (they drift). To parse it, read only the first
    output line (`| head -1`): a paging warning follows the JSON and breaks a JSON parser.
-2. **Bump** `CURRENT_PROJECT_VERSION` in a worktree from `origin/main`, open a PR. Copy the ignored
-   file from the main checkout into the worktree, or the archive fails.
+2. **Bump** `CURRENT_PROJECT_VERSION` in a worktree from `origin/main`, open a PR. Put the ignored
+   files in the worktree, or the archive fails (Purrtine: copy from the main checkout; TriQ: run
+   `Scripts/local-config.sh`; its Release build refuses a placeholder or staging production plist).
 3. **Archive and export** from that worktree, in the background (10-20 minutes):
    `~/.claude/skills/testflight-release/scripts/archive.sh <purrtine|triq> "<worktree>" "$CLAUDE_JOB_DIR/tmp/release"`
    It holds the same build lock as `Scripts/xcb.sh`. A bare `xcodebuild archive` is right here:

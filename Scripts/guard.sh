@@ -15,11 +15,11 @@
 #   3. Test file names (.claude/rules/testing.md): a file under Tests/ or TTBUITests/ that holds an XCTestCase or a
 #      @Test must be named *Tests.swift, and a *Tests.swift file must hold one (Tests/Support/ is exempt).
 #   4. Firebase environments (docs/adr/0014): Debug builds and every test talk to staging, never to production.
-#      The production plist names ttbp-9d652; the staging plist names another project and the .staging bundle;
-#      no plain GoogleService-Info.plist exists (a bare FirebaseApp.configure() would read it); no Swift file
+#      git tracks no real plist or Secrets.xcconfig; local ones name the right project and bundle; no plain GoogleService-Info.plist exists (a bare FirebaseApp.configure() would read it); no Swift file
 #      calls FirebaseApp.configure() outside TTB/App/FirebaseEnvironment.swift; .firebaserc has no "default"
 #      alias, so every deploy names --project; no web host is written in TTB/ outside TTB/App/AppWebHost.swift.
-#      The staging plist must be the registered one, and its app id and key must match TTB/Secrets.xcconfig.template.
+#      A local staging plist must be the registered one, with its app id in the template and its key in
+#      TTB/Secrets.xcconfig. The Release build phase (Scripts/check_release_config.sh) must stay in the project.
 #   5. Devices: TriQ is an iPhone app (owner decision, 2026-12-25). Every TARGETED_DEVICE_FAMILY in the project is 1.
 #      Apple does not let an app drop a device it once shipped for, so iPad must not come back by accident.
 set -u
@@ -94,22 +94,14 @@ plist_value() { # plist_value <file> <key>: the <string> right after <key>, or n
 bad=""
 [ -e TTB/GoogleService-Info.plist ] && bad="$bad
   TTB/GoogleService-Info.plist exists: a bare FirebaseApp.configure() would load it"
-if [ "$(plist_value TTB/GoogleService-Info-Production.plist PROJECT_ID)" != "$prod_id" ]; then
-  bad="$bad
-  TTB/GoogleService-Info-Production.plist does not name $prod_id"
-fi
-staging_id=$(plist_value TTB/GoogleService-Info-Staging.plist PROJECT_ID)
-case "$staging_id" in
-  "") bad="$bad
-  TTB/GoogleService-Info-Staging.plist is missing or has no PROJECT_ID" ;;
-  "$prod_id") bad="$bad
-  TTB/GoogleService-Info-Staging.plist names the production project $prod_id" ;;
-esac
-case "$(plist_value TTB/GoogleService-Info-Staging.plist BUNDLE_ID)" in
-  *.staging) ;;
-  *) bad="$bad
-  TTB/GoogleService-Info-Staging.plist is not for the .staging bundle id" ;;
-esac
+# The real plists and Secrets.xcconfig are local files (Scripts/local-config.sh): git must not hold them.
+tracked=$(git ls-files 'TTB/GoogleService-Info*' TTB/Secrets.xcconfig 2>/dev/null)
+[ -n "$tracked" ] && bad="$bad
+  git tracks a local config file: $(echo "$tracked" | tr '\n' ' ')"
+# A staging file must never name production, whatever else it holds. A checkout without one (CI) is fine here;
+# Scripts/check_firebase_environment.py checks the examples and every local file that exists.
+[ "$(plist_value TTB/GoogleService-Info-Staging.plist PROJECT_ID)" = "$prod_id" ] && bad="$bad
+  TTB/GoogleService-Info-Staging.plist names the production project $prod_id"
 calls=$(grep -rnE 'FirebaseApp\.configure\(' TTB --include='*.swift' | grep -v '^TTB/App/FirebaseEnvironment\.swift:' \
   | grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' || true)
 [ -n "$calls" ] && bad="$bad
@@ -130,7 +122,7 @@ if [ -n "$bad" ]; then
   echo "guard FAIL 4 (Firebase environments, docs/adr/0014):$bad"
   status=1
 else
-  echo "guard ok 4: Debug and tests stay off production (staging project: $staging_id)"
+  echo "guard ok 4: Debug and tests stay off production"
 fi
 
 # 5. iPhone only.

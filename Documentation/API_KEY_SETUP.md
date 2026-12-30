@@ -6,12 +6,13 @@ This guide is for developers. End users never enter AI keys manually.
 ## Files
 - Template: `TTB/Secrets.xcconfig.template`
 - Local secret file: `TTB/Secrets.xcconfig` (do not commit)
+- Local Firebase plists: `TTB/GoogleService-Info-Staging.plist`, `TTB/GoogleService-Info-Production.plist` (do not commit; keyless examples in `Config/Firebase/`)
 - Firebase Functions secrets for provider API keys
 
 ## Setup Steps
-1. Copy template:
+1. Put the local files in the checkout (from `~/.config/triq/`; CI and forks add `--placeholders`):
 ```bash
-cp TTB/Secrets.xcconfig.template TTB/Secrets.xcconfig
+Scripts/local-config.sh
 ```
 2. Configure non-secret client defaults only:
 ```xcconfig

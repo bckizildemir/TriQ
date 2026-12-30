@@ -15,17 +15,17 @@ Built with SwiftUI and Firebase (Auth, Firestore, Storage, Cloud Functions, Host
 ```bash
 git clone https://github.com/bckizildemir/TriQ.git
 cd TriQ
-cp TTB/Secrets.xcconfig.template TTB/Secrets.xcconfig
+Scripts/local-config.sh --placeholders   # keyless examples; see below for a real Firebase project
 open TTB.xcodeproj
 ```
 
-Pick the `TTB` scheme and an iOS simulator, then run.
+Pick the `TTB` scheme and an iOS simulator. With the placeholders the app builds and the unit tests run, but the app stops at launch: it needs a Firebase project (below). The maintainer runs `Scripts/local-config.sh`, which copies the real files from `~/.config/triq/`.
 
 `Secrets.xcconfig` holds non-secret client defaults only. AI provider keys never ship in the app: they live in Firebase Functions secrets. See [`Documentation/API_KEY_SETUP.md`](Documentation/API_KEY_SETUP.md).
 
 ### Use your own Firebase project
 
-`TTB/GoogleService-Info-Production.plist` points at the maintainer's Firebase project, and Debug builds use `TTB/GoogleService-Info-Staging.plist`. Its API key is a client identifier restricted to this app's bundle ID, not a secret. For a fork, create your own Firebase project, replace the plist, and deploy the rules and functions:
+Release builds read `TTB/GoogleService-Info-Production.plist` and Debug builds `TTB/GoogleService-Info-Staging.plist`. Neither is in git. For a fork, create your own Firebase project and put your plists under those names. The project ids are pinned in `TTB/App/FirebaseEnvironment.swift`, `.firebaserc`, `Scripts/check_firebase_environment.py` and `Scripts/check_release_config.sh`, and the staging app id and API key in `TTB/Secrets.xcconfig`: change them to yours. Then deploy the rules and functions:
 
 ```bash
 firebase deploy --only firestore:rules,firestore:indexes,storage --project <your-project-id>
