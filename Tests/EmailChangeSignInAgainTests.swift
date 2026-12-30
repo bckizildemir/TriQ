@@ -11,7 +11,8 @@ struct EmailChangeSignInAgainTests {
     private func makeModel(
         signedIn user: MockAuthUser? = nil,
         userDocumentManager: MockUserDocumentManager? = nil,
-        accountDeletionService: MockAccountDeletionPerforming = MockAccountDeletionPerforming()
+        accountDeletionService: MockAccountDeletionPerforming = MockAccountDeletionPerforming(),
+        marker: EmailChangeMarker? = nil
     ) async -> (AuthModel, MockAuthProvider) {
         let auth = MockAuthProvider()
         let (model, _, _, _) = makeAuthModelForTesting(
@@ -19,7 +20,7 @@ struct EmailChangeSignInAgainTests {
             userDocumentManager: userDocumentManager,
             accountDeletionService: accountDeletionService,
             registersAuthListener: true,
-            emailChangeMarker: marker
+            emailChangeMarker: marker ?? self.marker
         )
         if let user {
             await signIn(user, on: model, auth)
@@ -37,11 +38,15 @@ struct EmailChangeSignInAgainTests {
         await model.reach(.signedOut)
     }
 
-    private func requestChange(by user: MockAuthUser? = nil, sendError: (any Error)? = nil) async {
+    private func requestChange(
+        by user: MockAuthUser? = nil,
+        to email: String = "new@example.com",
+        sendError: (any Error)? = nil
+    ) async {
         let changer = FakeProfileEmailChanger(signedInUserId: (user ?? requester).uid)
         changer.update { $0.sendError = sendError }
         await EmailChangeStore(changer: changer, marker: marker)
-            .requestChange(to: "new@example.com", password: "secret", currentEmail: "old@example.com")
+            .requestChange(to: email, password: "secret", currentEmail: "old@example.com")
     }
 
     @Test func aSessionThatEndsAfterARequestedChangeAsksForANewSignIn() async {
@@ -370,6 +375,55 @@ struct EmailChangeSignInAgainTests {
         gate.open()
         _ = await sync.value
 
+        #expect(marker.isRequested(by: requester.uid))
+    }
+
+    @Test func aRequestSurvivesAQuitBeforeTheMailAnswer() async {
+        let suite = UUID().uuidString
+        await quitWhileSending(suite: suite) {}
+    }
+
+    @Test func aSessionThatEndedBeforeTheMailAnswerIsExplainedAfterAQuit() async {
+        let suite = UUID().uuidString
+        let (model, auth) = await makeModel(signedIn: requester, marker: .stored(in: suite))
+        await quitWhileSending(suite: suite) { await endSession(on: model, auth) }
+    }
+
+    /// The first marker never gets its answer until the check is over, like a quit app. The second
+    /// marker reads the same defaults, like the next launch.
+    private func quitWhileSending(suite: String, beforeQuit: () async -> Void) async {
+        let gate = TestGate()
+        let first = EmailChangeMarker.stored(in: suite)
+        first.signedIn(as: requester.uid)
+        let store = EmailChangeStore(
+            changer: FakeProfileEmailChanger(signedInUserId: requester.uid, sendGate: gate),
+            marker: first
+        )
+        let request = Task {
+            await store.requestChange(to: "new@example.com", password: "secret", currentEmail: "old@example.com")
+        }
+        await gate.waitUntilStarted()
+        await beforeQuit()
+
+        let (relaunched, newAuth) = await makeModel(marker: .stored(in: suite))
+        await endSession(on: relaunched, newAuth)
+
+        #expect(relaunched.asksToSignInAfterEmailChange)
+        gate.open()
+        await request.value
+    }
+
+    @Test func savingAnEarlierChangeAfterARelaunchKeepsALaterRequest() async {
+        await requestChange(to: "second@example.com")
+        let changer = FakeProfileEmailChanger(authEmail: "first@example.com")
+
+        let written = await EmailChangeStore(changer: changer, marker: marker).syncStoredEmailIfNeeded(
+            userId: requester.uid,
+            storedEmail: "old@example.com",
+            currentUsername: { "berke" }
+        )
+
+        #expect(written == "first@example.com")
         #expect(marker.isRequested(by: requester.uid))
     }
 

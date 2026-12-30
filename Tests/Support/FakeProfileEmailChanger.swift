@@ -36,6 +36,14 @@ extension EmailChangeMarker {
         }
         return EmailChangeMarker(defaults: defaults)
     }
+
+    /// A marker on a named suite, so a second one reads what the first one stored.
+    static func stored(in suiteName: String) -> EmailChangeMarker {
+        guard let defaults = UserDefaults(suiteName: suiteName) else {
+            preconditionFailure("No defaults for suite \(suiteName)")
+        }
+        return EmailChangeMarker(defaults: defaults)
+    }
 }
 
 /// A stand-in for the Firebase calls behind "change email".

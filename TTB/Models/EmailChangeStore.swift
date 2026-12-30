@@ -86,8 +86,14 @@ final class EmailChangeStore {
             let requesterId = try await changer.reauthenticate(password: password)
             guard generation == userGeneration else { return }
             let session = marker.sessionID
-            try await changer.sendVerification(beforeUpdatingEmail: trimmedEmail, forUserId: requesterId)
-            marker.request(by: requesterId, session: session)
+            marker.willRequest(trimmedEmail, by: requesterId)
+            do {
+                try await changer.sendVerification(beforeUpdatingEmail: trimmedEmail, forUserId: requesterId)
+            } catch {
+                marker.requestFailed(trimmedEmail, by: requesterId)
+                throw error
+            }
+            marker.request(trimmedEmail, by: requesterId, session: session)
             guard generation == userGeneration else { return }
             requestCount += 1
             pendingEmail = trimmedEmail
@@ -132,7 +138,7 @@ final class EmailChangeStore {
         registryRetry = retry
         if requestsBefore == requestCount,
            pendingEmail == nil || pendingEmail?.caseInsensitiveCompare(authEmail) == .orderedSame {
-            marker.finish(by: userId)
+            marker.finish(by: userId, changedTo: authEmail)
             pendingEmail = nil
         }
         do {
