@@ -413,6 +413,21 @@ struct EmailChangeSignInAgainTests {
         await request.value
     }
 
+    @Test func aRequestThatFailedAfterTheSessionEndedForgetsWhoseSessionEnded() {
+        let suite = UUID().uuidString
+        let first = EmailChangeMarker.stored(in: suite)
+        first.signedIn(as: requester.uid)
+        first.willRequest("new@example.com", by: requester.uid)
+        first.sessionEnded()
+        first.requestFailed("new@example.com", by: requester.uid)
+
+        let next = EmailChangeMarker.stored(in: suite)
+        next.request("newer@example.com", by: requester.uid, session: UUID())
+        next.sessionEnded()
+
+        #expect(!next.explainsEndedSession)
+    }
+
     @Test func savingAnEarlierChangeAfterARelaunchKeepsALaterRequest() async {
         await requestChange(to: "second@example.com")
         let changer = FakeProfileEmailChanger(authEmail: "first@example.com")
