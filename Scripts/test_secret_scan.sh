@@ -20,8 +20,8 @@ git commit -qm base
 
 fake="AIza$(printf 'fAkE0123456789-_qRsTuVwXyZbCdEfGhJ')X"
 fail() { echo "FAIL: $1" >&2; exit 1; }
-# The two shapes the repo holds keys in; the default gitleaks rule misses the plist one.
-for line in "<string>$fake</string>" "API_KEY = $fake"; do
+# The two shapes the repo holds keys in (the default gitleaks rule misses the plist one), and an inline opt-out.
+for line in "<string>$fake</string>" "API_KEY = $fake" "API_KEY = $fake // gitleaks:allow"; do
   echo "$line" > leak.txt
   git add leak.txt
   if out=$(git commit -qm leak 2>&1); then fail "the hook let a fake key through: ${line%%AIza*}"; fi
@@ -32,6 +32,16 @@ for line in "<string>$fake</string>" "API_KEY = $fake"; do
   [[ "$out" == *leaks\ found* && "$out" != *"$fake"* ]] || fail "history scan: wrong failure or key shown"
   git reset -q --hard HEAD~1
 done
+# A key that enters only through a merge conflict resolution.
+main=$(git symbolic-ref --short HEAD)
+git checkout -qb side; echo side > c.txt; git add c.txt; git commit -qm side >/dev/null 2>&1
+git checkout -q "$main"; echo main > c.txt; git add c.txt; git commit -qm main >/dev/null 2>&1
+git merge -q side >/dev/null 2>&1 && fail "the merge did not conflict"
+echo "API_KEY = $fake" > c.txt; git add c.txt; git commit -qm merge --no-verify
+if out=$(Scripts/secret-scan.sh 2>&1); then fail "the history scan passed a key added in a merge"; fi
+[[ "$out" == *leaks\ found* && "$out" != *"$fake"* ]] || fail "merge scan: wrong failure or key shown"
+git reset -q --hard HEAD~1
+
 echo clean > ok.txt
 git add ok.txt
 git commit -qm clean >/dev/null 2>&1 || fail "the hook refused a clean commit"

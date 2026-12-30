@@ -34,7 +34,8 @@ fi
 cd "$(git rev-parse --show-toplevel)"
 case "${1:-}" in
   --staged) mode=(--pre-commit --staged) ;;
-  "")       mode=(--log-opts="--full-history HEAD") ;;
+  # remerge: also read what a merge commit changed by hand (a conflict resolution), which git log -p hides.
+  "")       mode=(--log-opts="--full-history --diff-merges=remerge HEAD") ;;
   *) echo "usage: Scripts/secret-scan.sh [--staged]" >&2; exit 2 ;;
 esac
 # A shallow clone would pass without reading the history.
@@ -42,4 +43,4 @@ if [[ -z "${1:-}" && "$(git rev-parse --is-shallow-repository)" == true ]]; then
   echo "secret-scan: shallow clone; fetch the full history first (git fetch --unshallow)" >&2
   exit 2
 fi
-"$dir/gitleaks" git "${mode[@]}" --config .gitleaks.toml --redact --no-banner --verbose .
+"$dir/gitleaks" git "${mode[@]}" --config .gitleaks.toml --ignore-gitleaks-allow --redact --no-banner --verbose .
