@@ -1,0 +1,19 @@
+# Known findings in git history, one fingerprint each (commit:file:rule:line). No file or rule is exempt.
+# Never add a line to make a new finding pass: remove the value instead.
+
+# The three known Firebase API keys (client identifiers, restricted to the app's bundle ids; owner, 2026-12-30).
+2195fbda9a4f473f80a958dd5b7c0119415961d2:TTB/GoogleService-Info-Staging.plist:gcp-api-key:6
+706ca167e54880c0ca61cb5381bcd96ca4dbc252:TTB/GoogleService-Info.plist:gcp-api-key:6
+780a195a725ca754f1a026e841364b989cc06df8:TTB/GoogleService-Info-Staging.plist:gcp-api-key:6
+780a195a725ca754f1a026e841364b989cc06df8:TTB/Secrets.xcconfig.template:gcp-api-key:34
+
+# Not a Firebase key: the OAuth client secret of the Firebase CLI, published in the firebase-tools package (lib/api.js).
+706ca167e54880c0ca61cb5381bcd96ca4dbc252:Scripts/seed_questions/backfill_release_announcement_state.js:generic-api-key:67
+706ca167e54880c0ca61cb5381bcd96ca4dbc252:Scripts/seed_questions/migrate_legacy_questions.js:generic-api-key:65
+706ca167e54880c0ca61cb5381bcd96ca4dbc252:Scripts/seed_questions/seed_with_cli_token.js:generic-api-key:68
+706ca167e54880c0ca61cb5381bcd96ca4dbc252:Scripts/seed_questions/sync_categories_with_cli_token.js:generic-api-key:61
+706ca167e54880c0ca61cb5381bcd96ca4dbc252:Scripts/seed_questions/sync_with_cli_token.js:generic-api-key:62
+
+# False positive: a test function name.
+206fb6731a830a067c87a5bb32776a9778a921fe:Tests/AssociatedDomainTests.swift:generic-api-key:26
+d2de3bfd0bff0939d4ed23df07c356f8205c92b5:Tests/AssociatedDomainTests.swift:generic-api-key:26

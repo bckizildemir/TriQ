@@ -253,6 +253,22 @@ jobs:
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
 
+  # No path filter: a key can land in any file. The pre-commit hook runs the same script.
+  secrets:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Scan the history
+        run: Scripts/secret-scan.sh
+
+      - name: Secret scan tests (a fake key must fail)
+        run: bash Scripts/test_secret_scan.sh
+
   # Code guardrails (lint, guard, formal). They run on Linux, so they cost nothing in a public repo and do not
   # wait for a macOS runner. Each one also runs when the changes job itself failed, so a broken filter cannot
   # turn a skipped job into a passing check.

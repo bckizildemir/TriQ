@@ -198,4 +198,8 @@ Fetch a Firebase object (`Firestore.firestore()`, `Functions.europeWest1`, `Stor
 ## Security & Configuration Tips
 - `TTB/Secrets.xcconfig` holds non-secret client configuration (see the template); the copy step is in the build section above.
 - Never commit secrets or service account files (for example `Scripts/seed_questions/serviceAccountKey.json`).
+- `Scripts/secret-scan.sh` (gitleaks, pinned version and sha256) runs in the CI job `secrets` on every PR and on `main`,
+  and before each commit once the hook is on: `git config core.hooksPath .githooks` (once per clone; worktrees share
+  it). A finding means: take the value out. `.gitleaksignore` lists old findings by fingerprint; do not add to it, and
+  do not add an allowlist, without the owner's yes. A real key that was pushed must also be revoked.
 - Every deploy and seed command names its project (`--project staging` or `--project prod`); see "Firebase environments".

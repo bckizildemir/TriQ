@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Proves Scripts/secret-scan.sh and the hook fail on a fake key and pass without it, in a throwaway repo.
+# The fake key is built at run time, so no file in this repository holds one.
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+mkdir -p "$tmp/Scripts" "$tmp/.githooks"
+cp "$root/.gitleaks.toml" "$tmp/"
+cp "$root/Scripts/secret-scan.sh" "$tmp/Scripts/"
+cp "$root/.githooks/pre-commit" "$tmp/.githooks/"
+cd "$tmp"
+git init -q
+git config user.email test@example.invalid
+git config user.name test
+git config core.hooksPath .githooks
+git add -A
+git commit -qm base
+
+fake="AIza$(printf 'fAkE0123456789-_qRsTuVwXyZbCdEfGhJ')X"
+fail() { echo "FAIL: $1" >&2; exit 1; }
+# The two shapes the repo holds keys in; the default gitleaks rule misses the plist one.
+for line in "<string>$fake</string>" "API_KEY = $fake"; do
+  echo "$line" > leak.txt
+  git add leak.txt
+  if out=$(git commit -qm leak 2>&1); then fail "the hook let a fake key through: ${line%%AIza*}"; fi
+  [[ "$out" == *leaks\ found* ]] || fail "the hook failed for another reason: $out"
+  [[ "$out" != *"$fake"* ]] || fail "the output shows the key"
+  git commit -qm leak --no-verify
+  if out=$(Scripts/secret-scan.sh 2>&1); then fail "the history scan passed a fake key"; fi
+  [[ "$out" == *leaks\ found* && "$out" != *"$fake"* ]] || fail "history scan: wrong failure or key shown"
+  git reset -q --hard HEAD~1
+done
+echo clean > ok.txt
+git add ok.txt
+git commit -qm clean >/dev/null 2>&1 || fail "the hook refused a clean commit"
+Scripts/secret-scan.sh >/dev/null 2>&1 || fail "the history scan failed a clean repo"
+echo "secret-scan tests: fake key refused by the hook and the history scan, clean repo passes"
