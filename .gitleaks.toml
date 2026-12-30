@@ -1,5 +1,6 @@
 # Gitleaks config for Scripts/secret-scan.sh (pre-commit hook and CI job `secrets`).
-# Only the default rules, with one widened. No allowlist: known old findings are fingerprints in .gitleaksignore.
+# Only the default rules, with one widened. This repo adds no allowlist: known old findings are fingerprints in
+# .gitleaksignore. gitleaks' own default allowlist still applies (for example lock files such as package-lock.json).
 [extend]
 useDefault = true
 
