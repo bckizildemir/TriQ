@@ -196,6 +196,9 @@ said yes to.
 Fetch a Firebase object (`Firestore.firestore()`, `Functions.europeWest1`, `Storage.storage()`) inside the method that uses it, in every Swift file under `TTB/`. Do not store it: a stored one is pinned to the actor of its type and cannot be sent out, and the SDK returns a cached instance, so fetching again costs nothing. (enforced by `ttb_firebase_handle_not_stored` for a stored or computed property with a type or an access modifier; a bare member `let db = Firestore.firestore()` is not caught, so review for it)
 
 ## Security & Configuration Tips
+- Crashes go to Sentry (EU, `triq-ios`), not PostHog. The DSN is `SENTRY_DSN` in `TTB/Secrets.xcconfig`; the dSYM
+  upload token is in the keychain, never in the repo. `Documentation/CRASH_REPORTS.md` has the steps. Never call
+  `SentrySDK.setUser`, and add no Sentry option that collects what the user sees or types.
 - `TTB/Secrets.xcconfig` holds non-secret client configuration (see the template); the copy step is in the build section above.
 - Never commit secrets or service account files (for example `Scripts/seed_questions/serviceAccountKey.json`).
 - Every deploy and seed command names its project (`--project staging` or `--project prod`); see "Firebase environments".
