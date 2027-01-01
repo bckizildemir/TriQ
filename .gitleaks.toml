@@ -1,0 +1,13 @@
+# Gitleaks config for Scripts/secret-scan.sh (pre-commit hook and CI job `secrets`).
+# Only the default rules, with one widened. This repo adds no allowlist: known old findings are fingerprints in
+# .gitleaksignore. gitleaks' own default allowlist still applies (for example lock files such as package-lock.json).
+[extend]
+useDefault = true
+
+# The default rule needs a quote, space or newline after the key, so it misses a key inside a plist
+# (<string>...</string>), a URL or a JSON value followed by a comma.
+[[rules]]
+id = "gcp-api-key"
+description = "Google API key"
+regex = '''(AIza[\w-]{35})'''
+keywords = ["aiza"]

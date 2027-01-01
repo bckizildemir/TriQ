@@ -11,11 +11,10 @@
 const fs = require('fs');
 const path = require('path');
 const https = require('https');
-const os = require('os');
+const { getAccessToken } = require('./cliAccessToken');
 
 const PREVIOUS_FILE = path.join(__dirname, 'questions.previous.json');
 const CURRENT_FILE = path.join(__dirname, 'questions.json');
-const FIREBASE_TOOLS_CONFIG = path.join(os.homedir(), '.config', 'configstore', 'firebase-tools.json');
 const PROJECT_ID = 'ttbp-9d652';
 const COLLECTION = 'questions';
 
@@ -39,48 +38,6 @@ function httpsRequest(options, body) {
     if (body) req.write(body);
     req.end();
   });
-}
-
-async function getAccessToken() {
-  if (!fs.existsSync(FIREBASE_TOOLS_CONFIG)) {
-    console.error('❌  Firebase CLI config not found. Run: firebase login');
-    process.exit(1);
-  }
-
-  const config = JSON.parse(fs.readFileSync(FIREBASE_TOOLS_CONFIG, 'utf8'));
-  const tokens = config.tokens;
-
-  if (!tokens || !tokens.refresh_token) {
-    console.error('❌  No refresh token found. Run: firebase login');
-    process.exit(1);
-  }
-
-  const body = JSON.stringify({
-    grant_type: 'refresh_token',
-    refresh_token: tokens.refresh_token,
-    client_id: '563584335869-fgrhgmd47bqnekij5i8b5pr03ho849e6.apps.googleusercontent.com',
-    client_secret: 'j9iVZfS8kkCEFUPaAeJV0sAi',
-  });
-
-  const res = await httpsRequest(
-    {
-      hostname: 'oauth2.googleapis.com',
-      path: '/token',
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Content-Length': Buffer.byteLength(body),
-      },
-    },
-    body
-  );
-
-  if (res.status !== 200 || !res.body.access_token) {
-    console.error('❌  Failed to refresh token:', JSON.stringify(res.body, null, 2));
-    process.exit(1);
-  }
-
-  return res.body.access_token;
 }
 
 function toFirestoreValue(val) {
@@ -258,7 +215,7 @@ function buildMigrations(previousQuestions, currentQuestions) {
 
 async function main() {
   console.log('');
-  console.log('🔄  TTB Question Sync Script (Firebase CLI Auth)');
+  console.log('🔄  TTB Question Sync Script (Google Cloud CLI sign-in)');
   console.log('═══════════════════════════════════════════════');
   if (isDryRun) console.log('🔍  --dry-run: no writes.');
   console.log('');
@@ -273,8 +230,8 @@ async function main() {
   console.log(`✏️   Planned text updates: ${changedMigrations.length}`);
   console.log('');
 
-  console.log('🔐  Getting access token from Firebase CLI...');
-  const token = await getAccessToken();
+  console.log('🔐  Getting an access token from the Google Cloud CLI...');
+  const token = getAccessToken();
   console.log('   ✅  Token obtained.\n');
 
   console.log('📚  Fetching existing Firestore questions...');

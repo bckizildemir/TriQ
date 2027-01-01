@@ -116,8 +116,8 @@ production token. Do not attempt to activate Firebase services as part of verifi
   `~/verify-evidence/triq/<YYYY-MM-DD>-<run-id>/` with `run.txt` (device, language, `slim=`, git
   rev). It takes about 55 s alone and about 1:45 when a Purrtine run starts at the same moment
   (measured 2026-10-27). A failed `start` cleans up after itself.
-- `build` needs `TTB/Secrets.xcconfig`. A new worktree has none: `cp TTB/Secrets.xcconfig.template
-  TTB/Secrets.xcconfig` first, never commit it. `build` stops with that message when it is missing.
+- `start` and `build` need the local config files (the two Firebase plists and `TTB/Secrets.xcconfig`). A new
+  worktree has none: `Scripts/local-config.sh` first, never commit them. Both commands say so when one is missing.
 - `build` can wait up to an hour for the xcb build lock. Run it in the background
   (`run_in_background`) and read its output when it finishes. It keeps the verify lock fresh while
   it waits; SIGINT and SIGTERM stop that heartbeat and exit non-zero. A SIGKILL cannot be trapped:

@@ -146,6 +146,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 7AE21EF02D4CC07900E5B745 /* Build configuration list for PBXNativeTarget "TTB" */;
 			buildPhases = (
+				7B3F03013AF5000000AA1001 /* Check Release Firebase config */,
 				7AE21EDE2D4CC07800E5B745 /* Sources */,
 				7AE21EDF2D4CC07800E5B745 /* Frameworks */,
 				7AE21EE02D4CC07800E5B745 /* Resources */,
@@ -294,6 +295,30 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		7B3F03013AF5000000AA1001 /* Check Release Firebase config */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/Scripts/check_release_config.sh",
+				"$(SRCROOT)/TTB/GoogleService-Info-Production.plist",
+			);
+			name = "Check Release Firebase config";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "/bin/sh \"$SRCROOT/Scripts/check_release_config.sh\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		7AE21EDE2D4CC07800E5B745 /* Sources */ = {

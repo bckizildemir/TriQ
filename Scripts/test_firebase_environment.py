@@ -11,12 +11,16 @@ ROOT = Path(__file__).resolve().parents[1]
 FILES = (
     ".firebaserc",
     "TTB.xcodeproj/project.pbxproj",
-    "TTB/GoogleService-Info-Staging.plist",
-    "TTB/GoogleService-Info-Production.plist",
+    "Config/Firebase/GoogleService-Info-Staging.example.plist",
+    "Config/Firebase/GoogleService-Info-Production.example.plist",
     "TTB/TTB-Staging.entitlements",
     "TTB/Secrets.xcconfig.template",
     "Scripts/check_firebase_environment.py",
 )
+# Made-up stand-ins for the local files, which git does not hold.
+STAGING_PLIST = "TTB/GoogleService-Info-Staging.plist"
+PRODUCTION_PLIST = "TTB/GoogleService-Info-Production.plist"
+FAKE_KEY = "fixture-staging-key"
 
 
 class FirebaseWiringTests(unittest.TestCase):
@@ -28,6 +32,25 @@ class FirebaseWiringTests(unittest.TestCase):
             target = self.root / rel
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / rel, target)
+
+    def local_files(self):
+        app_id = next(
+            line.split("=")[1].strip() for line in (self.root / FILES[5]).read_text().splitlines()
+            if line.startswith("TRIQ_EXPECTED_STAGING_FIREBASE_APP_ID")
+        )
+        for target, example, values in (
+            (STAGING_PLIST, FILES[2], {"PROJECT_ID": "triq-staging-20261217",
+                                       "STORAGE_BUCKET": "triq-staging-20261217.firebasestorage.app",
+                                       "GOOGLE_APP_ID": app_id, "API_KEY": FAKE_KEY}),
+            (PRODUCTION_PLIST, FILES[3], {"PROJECT_ID": "ttbp-9d652", "API_KEY": "fixture-prod-key"}),
+        ):
+            cfg = plistlib.loads((self.root / example).read_bytes()) | values
+            (self.root / target).write_bytes(plistlib.dumps(cfg))
+        (self.root / "TTB/Secrets.xcconfig").write_text(f"TRIQ_EXPECTED_STAGING_FIREBASE_API_KEY = {FAKE_KEY}\n")
+
+    def edit_plist(self, rel, **values):
+        target = self.root / rel
+        target.write_bytes(plistlib.dumps(plistlib.loads(target.read_bytes()) | values))
 
     def run_guard(self, expected, text=None):
         result = subprocess.run(
@@ -62,13 +85,6 @@ class FirebaseWiringTests(unittest.TestCase):
         ))
         self.run_guard(1, "Debug bundle, plist exclusion")
 
-    def test_debug_rejects_prod_storage_bucket(self):
-        target = self.root / FILES[2]
-        cfg = plistlib.loads(target.read_bytes())
-        cfg["STORAGE_BUCKET"] = "ttbp-9d652.firebasestorage.app"
-        target.write_bytes(plistlib.dumps(cfg))
-        self.run_guard(1, "non-staging Storage bucket")
-
     def test_debug_cannot_register_prod_links(self):
         target = self.root / FILES[4]
         cfg = plistlib.loads(target.read_bytes())
@@ -76,34 +92,60 @@ class FirebaseWiringTests(unittest.TestCase):
         target.write_bytes(plistlib.dumps(cfg))
         self.run_guard(1, "must not register production links")
 
-    def test_staging_plist_must_match_the_registration_pinned_in_the_template(self):
-        # CI and a fresh checkout copy the template; a mismatch stops every Debug launch and test host.
-        for key in ("API_KEY", "GOOGLE_APP_ID"):
-            with self.subTest(key=key):
-                target = self.root / FILES[2]
-                original = target.read_bytes()
-                cfg = plistlib.loads(original)
-                cfg[key] = "another-registration"
-                target.write_bytes(plistlib.dumps(cfg))
-                self.run_guard(1, "Secrets.xcconfig.template")
-                target.write_bytes(original)
+    def test_local_files_that_match_pass(self):
+        self.local_files()
+        self.run_guard(0)
 
-    def test_an_empty_registration_in_the_template_is_refused(self):
-        target = self.root / FILES[5]
-        lines = [
-            line.split("=")[0] + "=" if line.startswith("TRIQ_EXPECTED_STAGING_") else line
-            for line in target.read_text().splitlines()
-        ]
-        target.write_text("\n".join(lines) + "\n")
-        self.run_guard(1, "Secrets.xcconfig.template")
+    def test_placeholder_copies_pass(self):
+        shutil.copyfile(self.root / FILES[2], self.root / STAGING_PLIST)
+        shutil.copyfile(self.root / FILES[3], self.root / PRODUCTION_PLIST)
+        self.run_guard(0)
 
-    def test_the_placeholder_staging_plist_is_refused(self):
-        target = self.root / FILES[2]
-        cfg = plistlib.loads(target.read_bytes())
-        cfg["PROJECT_ID"] = "triq-staging-placeholder"
-        cfg["STORAGE_BUCKET"] = "triq-staging-placeholder.firebasestorage.app"
-        target.write_bytes(plistlib.dumps(cfg))
+    def test_debug_rejects_prod_storage_bucket(self):
+        self.local_files()
+        self.edit_plist(STAGING_PLIST, STORAGE_BUCKET="ttbp-9d652.firebasestorage.app")
+        self.run_guard(1, "non-staging Storage bucket")
+
+    def test_a_staging_plist_of_production_is_refused(self):
+        self.local_files()
+        shutil.copyfile(self.root / PRODUCTION_PLIST, self.root / STAGING_PLIST)
         self.run_guard(1, "pinned staging project")
+
+    def test_a_production_plist_of_staging_is_refused(self):
+        self.local_files()
+        shutil.copyfile(self.root / STAGING_PLIST, self.root / PRODUCTION_PLIST)
+        self.run_guard(1, "production project and app")
+
+    def test_staging_plist_must_match_the_pinned_registration(self):
+        self.local_files()
+        for key, text in (("API_KEY", "Secrets.xcconfig"), ("GOOGLE_APP_ID", "APP_ID does not match")):
+            with self.subTest(key=key):
+                original = (self.root / STAGING_PLIST).read_bytes()
+                self.edit_plist(STAGING_PLIST, **{key: "another-registration"})
+                self.run_guard(1, text)
+                (self.root / STAGING_PLIST).write_bytes(original)
+
+    def test_real_staging_plist_without_secrets_is_refused(self):
+        self.local_files()
+        (self.root / "TTB/Secrets.xcconfig").unlink()
+        self.run_guard(1, "local-config.sh")
+
+    def test_an_example_with_a_key_is_refused(self):
+        self.edit_plist(FILES[2], API_KEY="something-real")
+        self.run_guard(1, "keyless placeholder")
+
+    def test_a_template_with_a_key_is_refused(self):
+        target = self.root / FILES[5]
+        target.write_text(target.read_text().replace("= A-PLACEHOLDER", "= something-real"))
+        self.run_guard(1, "placeholder API key")
+
+    def test_the_release_build_phase_cannot_be_removed(self):
+        target = self.root / FILES[1]
+        target.write_text("".join(
+            line for line in target.read_text().splitlines(True)
+            if not line.strip().endswith("/* Check Release Firebase config */,")
+        ))
+        self.run_guard(1, "build phase")
 
 
 if __name__ == "__main__":

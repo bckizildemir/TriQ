@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Proves Scripts/secret-scan.sh and the hook fail on a fake key and pass without it, in a throwaway repo.
+# The fake key is built at run time, so no file in this repository holds one.
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+mkdir -p "$tmp/Scripts" "$tmp/.githooks"
+cp "$root/.gitleaks.toml" "$tmp/"
+cp "$root/Scripts/secret-scan.sh" "$root/Scripts/install-git-hook.sh" "$tmp/Scripts/"
+cp "$root/.githooks/pre-commit" "$tmp/.githooks/"
+cd "$tmp"
+git init -q
+git config user.email test@example.invalid
+git config user.name test
+printf '#!/bin/sh\ntouch commit-msg-ran\n' > .git/hooks/commit-msg
+chmod +x .git/hooks/commit-msg
+Scripts/install-git-hook.sh >/dev/null
+Scripts/install-git-hook.sh >/dev/null || { echo "FAIL: a second install was refused" >&2; exit 1; }
+echo commit-msg-ran >> .git/info/exclude
+git add -A
+git commit -qm base
+
+fake="AIza$(printf 'fAkE0123456789-_qRsTuVwXyZbCdEfGhJ')X"
+fail() { echo "FAIL: $1" >&2; exit 1; }
+# The two shapes the repo holds keys in (the default gitleaks rule misses the plist one), and an inline opt-out.
+for line in "<string>$fake</string>" "API_KEY = $fake" "API_KEY = $fake // gitleaks:allow"; do
+  echo "$line" > leak.txt
+  git add leak.txt
+  if out=$(git commit -qm leak 2>&1); then fail "the hook let a fake key through: ${line%%AIza*}"; fi
+  [[ "$out" == *leaks\ found* ]] || fail "the hook failed for another reason: $out"
+  [[ "$out" != *"$fake"* ]] || fail "the output shows the key"
+  git commit -qm leak --no-verify
+  if out=$(Scripts/secret-scan.sh 2>&1); then fail "the history scan passed a fake key"; fi
+  [[ "$out" == *leaks\ found* && "$out" != *"$fake"* ]] || fail "history scan: wrong failure or key shown"
+  git reset -q --hard HEAD~1
+done
+# A key that enters only through a merge conflict resolution.
+main=$(git symbolic-ref --short HEAD)
+git checkout -qb side; echo side > c.txt; git add c.txt; git commit -qm side >/dev/null 2>&1
+git checkout -q "$main"; echo main > c.txt; git add c.txt; git commit -qm main >/dev/null 2>&1
+git merge -q side >/dev/null 2>&1 && fail "the merge did not conflict"
+echo "API_KEY = $fake" > c.txt; git add c.txt; git commit -qm merge --no-verify
+if out=$(Scripts/secret-scan.sh 2>&1); then fail "the history scan passed a key added in a merge"; fi
+[[ "$out" == *leaks\ found* && "$out" != *"$fake"* ]] || fail "merge scan: wrong failure or key shown"
+git reset -q --hard HEAD~1
+
+echo clean > ok.txt
+git add ok.txt
+rm -f commit-msg-ran
+git commit -qm clean >/dev/null 2>&1 || fail "the hook refused a clean commit"
+[[ -e commit-msg-ran ]] || fail "installing the scan turned off the commit-msg hook that was there"
+Scripts/secret-scan.sh >/dev/null 2>&1 || fail "the history scan failed a clean repo"
+# A hook of someone else is never replaced.
+echo "#!/bin/sh" > .git/hooks/pre-commit
+Scripts/install-git-hook.sh >/dev/null 2>&1 && fail "the installer replaced another pre-commit hook"
+echo "secret-scan tests: fake key refused by the hook and the history scan, clean repo passes"
