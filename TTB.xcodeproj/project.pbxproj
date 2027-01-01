@@ -317,7 +317,7 @@
 			);
 			outputPaths = (
 			);
-			runOnlyForDeploymentPostprocessing = 0;
+			runOnlyForDeploymentPostprocessing = 1;
 			shellPath = /bin/sh;
 			shellScript = "/bin/bash \"$SRCROOT/Scripts/upload-sentry-dsyms.sh\"\n";
 		};

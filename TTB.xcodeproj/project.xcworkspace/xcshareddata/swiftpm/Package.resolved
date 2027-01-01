@@ -1,5 +1,5 @@
 {
-  "originHash" : "ba8c8282983f1100a7661d3e7e8f78aa47706a7c660ffc0ee1822c7a16a61dba",
+  "originHash" : "5d1de9cf17cd591a8a931f1cbfa7b2be5e2daad35265714e50fb6043ad3fe373",
   "pins" : [
     {
       "identity" : "abseil-cpp-binary",
@@ -125,6 +125,15 @@
       "state" : {
         "revision" : "540318ecedd63d883069ae7f1ed811a2df00b6ac",
         "version" : "2.4.0"
+      }
+    },
+    {
+      "identity" : "sentry-cocoa",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/getsentry/sentry-cocoa",
+      "state" : {
+        "revision" : "1864341857f35cf8fafa38fb9426bfa021323c8c",
+        "version" : "9.38.0"
       }
     },
     {
