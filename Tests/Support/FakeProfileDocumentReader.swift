@@ -8,6 +8,8 @@ final class FakeProfileDocumentReader: ProfileDocumentReading {
     var document: [String: Any]?
     /// When set, every read waits here before it returns.
     var gate: TestGate?
+    /// When set, a read that must reach the server fails with it.
+    var serverError: (any Error)?
 
     private let reads: AsyncStream<Void>
     private let readSignal: AsyncStream<Void>.Continuation
@@ -26,5 +28,10 @@ final class FakeProfileDocumentReader: ProfileDocumentReading {
         readSignal.yield()
         await gate?.pass()
         return served
+    }
+
+    func userDocumentFromServer(userId: String) async throws -> [String: Any]? {
+        if let serverError { throw serverError }
+        return try await userDocument(userId: userId)
     }
 }

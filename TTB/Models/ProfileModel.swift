@@ -111,6 +111,7 @@ class ProfileModel: ObservableObject {
     userId: String = "ui-test-profile-user",
     profileImage: UIImage? = nil,
     profileImageURL: String? = nil,
+    documentReader: any ProfileDocumentReading = LiveProfileDocumentReader(),
     photoRemover: any ProfilePhotoRemoving = LiveProfilePhotoRemover(),
     emailChanger: any ProfileEmailChanging = LiveProfileEmailChanger(),
     emailChangeMarker: EmailChangeMarker = .shared,
@@ -121,6 +122,7 @@ class ProfileModel: ObservableObject {
       userId: userId,
       startsAuthListener: false,
       loadsRemoteData: false,
+      documentReader: documentReader,
       photoRemover: photoRemover,
       emailChanger: emailChanger,
       emailChangeMarker: emailChangeMarker,
@@ -252,9 +254,24 @@ class ProfileModel: ObservableObject {
     }
   }
 
+  /// The write re-sends the username. This model can be hours old when the app comes back, and the name can have
+  /// changed on another device, so the saved one is read from the server first. Without it nothing is written.
   func syncRequestedEmailChange() async {
-    guard emailChange.isChangeRequested(by: userId) else { return }
-    await syncStoredEmail(forUserId: userId)
+    let requesterId = userId
+    guard !isLoading, emailChange.isChangeRequested(by: requesterId) else { return }
+    let knownUsername = loadedUsername
+    let document: [String: Any]?
+    do {
+      document = try await documentReader.userDocumentFromServer(userId: requesterId)
+    } catch {
+      return
+    }
+    guard userId == requesterId, !isSaving else { return }
+    if loadedUsername == knownUsername, let savedUsername = document?["username"] as? String {
+      if username == knownUsername { username = savedUsername }
+      loadedUsername = savedUsername
+    }
+    await syncStoredEmail(forUserId: requesterId)
   }
 
   /// The saved username to send with the email sync, or `nil` when the sync no longer applies: the

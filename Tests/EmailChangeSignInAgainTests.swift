@@ -59,11 +59,13 @@ struct EmailChangeSignInAgainTests {
     }
 
     @Test func theNoticeIsStillThereAfterARelaunch() async {
-        let (model, auth) = await makeModel(signedIn: requester)
-        await requestChange()
+        let suite = UUID().uuidString
+        let first = EmailChangeMarker.stored(in: suite)
+        let (model, auth) = await makeModel(signedIn: requester, marker: first)
+        first.request("new@example.com", by: requester.uid, session: first.sessionID)
         await endSession(on: model, auth)
 
-        let (relaunched, newAuth) = await makeModel()
+        let (relaunched, newAuth) = await makeModel(marker: .stored(in: suite))
         await endSession(on: relaunched, newAuth)
 
         #expect(relaunched.asksToSignInAfterEmailChange)
@@ -458,12 +460,17 @@ struct EmailChangeSignInAgainTests {
         #expect(changer.sentTo.isEmpty)
     }
 
-    private func makeProfile(userId: String, changer: FakeProfileEmailChanger) -> ProfileModel {
+    private func makeProfile(
+        userId: String,
+        changer: FakeProfileEmailChanger,
+        reader: FakeProfileDocumentReader? = nil
+    ) -> ProfileModel {
         ProfileModel(
             uiTestUsername: "berke",
             email: "old@example.com",
             statistics: .init(),
             userId: userId,
+            documentReader: reader ?? FakeProfileDocumentReader(document: ["username": "berke"]),
             emailChanger: changer,
             emailChangeMarker: marker
         )
@@ -493,6 +500,113 @@ struct EmailChangeSignInAgainTests {
         await profile.syncRequestedEmailChange()
         #expect(changer.writes == ["new@example.com"])
         #expect(profile.email == "new@example.com")
+    }
+
+    /// The write sends the username, and the server frees the name the account had before it.
+    @Test func aNameChangedOnAnotherDeviceIsNotUndoneOnReturn() async {
+        await requestChange()
+        let changer = FakeProfileEmailChanger(authEmail: "new@example.com")
+        let reader = FakeProfileDocumentReader(document: ["username": "renamed"])
+        let profile = makeProfile(userId: requester.uid, changer: changer, reader: reader)
+
+        await profile.syncRequestedEmailChange()
+
+        #expect(changer.writeRecords == [.init(userId: "user-1", username: "renamed", email: "new@example.com")])
+        #expect(profile.username == "renamed")
+    }
+
+    @Test func aRetryAfterAFailedWriteAlsoKeepsANameChangedOnAnotherDevice() async {
+        await requestChange()
+        let changer = FakeProfileEmailChanger(authEmail: "new@example.com")
+        changer.update { $0.writeError = URLError(.timedOut) }
+        let reader = FakeProfileDocumentReader(document: ["username": "berke"])
+        let profile = makeProfile(userId: requester.uid, changer: changer, reader: reader)
+        await profile.syncRequestedEmailChange()
+        changer.update { $0.writeError = nil }
+        reader.document = ["username": "renamed"]
+
+        await profile.syncRequestedEmailChange()
+
+        #expect(changer.writeRecords == [.init(userId: "user-1", username: "renamed", email: "new@example.com")])
+    }
+
+    @Test func comingBackWithoutTheSavedNameWritesNothingAndTriesAgainLater() async {
+        await requestChange()
+        let changer = FakeProfileEmailChanger(authEmail: "new@example.com")
+        let reader = FakeProfileDocumentReader(document: ["username": "berke"])
+        reader.serverError = URLError(.notConnectedToInternet)
+        let profile = makeProfile(userId: requester.uid, changer: changer, reader: reader)
+
+        await profile.syncRequestedEmailChange()
+        #expect(changer.writes.isEmpty)
+
+        reader.serverError = nil
+        await profile.syncRequestedEmailChange()
+        #expect(changer.writes == ["new@example.com"])
+    }
+
+    @Test func aNameBeingTypedStaysOnReturn() async {
+        await requestChange()
+        let changer = FakeProfileEmailChanger(authEmail: "new@example.com")
+        let reader = FakeProfileDocumentReader(document: ["username": "renamed"])
+        let profile = makeProfile(userId: requester.uid, changer: changer, reader: reader)
+        profile.username = "typing"
+
+        await profile.syncRequestedEmailChange()
+
+        #expect(profile.username == "typing")
+        #expect(changer.writeRecords.map(\.username) == ["renamed"])
+    }
+
+    @Test func theNewEmailShowsBeforeItIsSaved() async {
+        await requestChange()
+        let gate = TestGate()
+        let changer = FakeProfileEmailChanger(authEmail: "new@example.com", writeGate: gate)
+        let profile = makeProfile(userId: requester.uid, changer: changer)
+
+        let sync = Task { await profile.syncRequestedEmailChange() }
+        await gate.waitUntilStarted()
+        #expect(profile.email == "new@example.com")
+
+        gate.open()
+        await sync.value
+    }
+
+    /// The write refreshes the token, which is where the app can learn that the session has ended.
+    @Test(arguments: [true, false])
+    func aSessionThatEndsWhileTheNewEmailIsSavedIsExplained(writeFailsFirst: Bool) async {
+        let (model, auth) = await makeModel(signedIn: requester)
+        await requestChange()
+        let gate = TestGate()
+        let changer = FakeProfileEmailChanger(authEmail: "new@example.com", writeGate: gate)
+        changer.update { $0.writeError = URLError(.userAuthenticationRequired) }
+        let profile = makeProfile(userId: requester.uid, changer: changer)
+        let sync = Task { await profile.syncRequestedEmailChange() }
+        await gate.waitUntilStarted()
+
+        if writeFailsFirst {
+            gate.open()
+            await sync.value
+        }
+        await endSession(on: model, auth)
+
+        #expect(model.asksToSignInAfterEmailChange)
+        gate.open()
+        await sync.value
+    }
+
+    @Test func aChangeAnotherDeviceSavedEndsTheRequest() async {
+        await requestChange()
+        let changer = FakeProfileEmailChanger(authEmail: "new@example.com")
+
+        _ = await EmailChangeStore(changer: changer, marker: marker).syncStoredEmailIfNeeded(
+            userId: requester.uid,
+            storedEmail: "new@example.com",
+            currentUsername: { "berke" }
+        )
+
+        #expect(marker.isRequested(by: requester.uid) == false)
+        #expect(changer.writes.isEmpty)
     }
 
     @Test(arguments: ["user-2", ""])

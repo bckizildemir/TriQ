@@ -129,18 +129,22 @@ final class EmailChangeStore {
         defer { syncing.remove(key) }
         let requestsBefore = requestCount
         guard let authEmail = try? await changer.reloadedAuthEmail(forUserId: userId),
-              !authEmail.isEmpty, key.generation == userGeneration, currentUsername() == username,
-              authEmail.caseInsensitiveCompare(storedEmail) != .orderedSame || registryRetryEmail(for: userId) != nil
+              !authEmail.isEmpty, key.generation == userGeneration, currentUsername() == username
         else { return nil }
+
+        let completesRequest = requestsBefore == requestCount
+            && (pendingEmail == nil || pendingEmail?.caseInsensitiveCompare(authEmail) == .orderedSame)
+        if completesRequest { pendingEmail = nil }
+        let isStored = authEmail.caseInsensitiveCompare(storedEmail) == .orderedSame
+        guard !isStored || registryRetryEmail(for: userId) != nil else {
+            // Another device saved the new email first.
+            if completesRequest { marker.finish(by: userId, changedTo: authEmail) }
+            return nil
+        }
 
         confirmed(authEmail)
         let retry = RegistryRetry(userId: userId, username: username, email: authEmail)
         registryRetry = retry
-        if requestsBefore == requestCount,
-           pendingEmail == nil || pendingEmail?.caseInsensitiveCompare(authEmail) == .orderedSame {
-            marker.finish(by: userId, changedTo: authEmail)
-            pendingEmail = nil
-        }
         do {
             try await changer.writeStoredEmail(userId: userId, username: username, email: authEmail)
         } catch {
@@ -148,6 +152,8 @@ final class EmailChangeStore {
         }
         guard key.generation == userGeneration else { return nil }
         if registryRetry == retry { registryRetry = nil }
+        // Not before the write: its token refresh can end the session, and the sign-in screen must explain that.
+        if completesRequest, requestsBefore == requestCount { marker.finish(by: userId, changedTo: authEmail) }
         return authEmail
     }
 
