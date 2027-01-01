@@ -36,6 +36,18 @@ for line in "<string>$fake</string>" "API_KEY = $fake" "API_KEY = $fake // gitle
   [[ "$out" == *leaks\ found* && "$out" != *"$fake"* ]] || fail "history scan: wrong failure or key shown"
   git reset -q --hard HEAD~1
 done
+# The other kinds Documentation/API_KEY_SETUP.md names, bare, as they look in a note or a log.
+body=q7Rk2Zt9Xw4Lm8Vb3Nc6Hd1Jf5Gs0PyTuAeQiWoKx7Rz2Mt9Bw4Cv8N
+hex=3f9a1c7e5b2d8046f1e3a9c5b7d2086e
+for token in "gsk_${body:0:52}" "sk-or-v1-$hex$hex" "phx_${body:0:47}" "phc_${body:0:43}" \
+  "https://$hex@o1234567.ingest.de.sentry.io/4507123456" "sntryu_$hex$hex" \
+  "GOCSPX-${body:0:28}" "1//0${body:0:50}"; do
+  echo "$token" > leak.txt
+  git add leak.txt
+  if out=$(git commit -qm leak 2>&1); then fail "the hook let a fake token through: ${token:0:8}"; fi
+  [[ "$out" == *leaks\ found* && "$out" != *"$token"* ]] || fail "wrong failure or token shown: ${token:0:8}"
+  git reset -q --hard
+done
 # A key that enters only through a merge conflict resolution.
 main=$(git symbolic-ref --short HEAD)
 git checkout -qb side; echo side > c.txt; git add c.txt; git commit -qm side >/dev/null 2>&1
