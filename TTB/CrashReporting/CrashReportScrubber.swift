@@ -23,6 +23,8 @@ enum CrashReportScrubber {
         event.request = nil
         event.serverName = nil
         event.context = event.context?.filter { keptContexts.contains($0.key) }
+        // The SDK's own hash of this device. The installation id already counts the devices.
+        event.context?["app"]?["device_app_hash"] = nil
         for exception in event.exceptions ?? [] {
             exception.value = ""
             exception.mechanism?.desc = nil

@@ -108,6 +108,15 @@ struct CrashReportScrubberTests {
         #expect(scrubbed.serverName == nil)
     }
 
+    /// The installation id is the one identifier a report carries.
+    @Test func dropsTheSDKsHashOfTheDevice() throws {
+        let event = crashEvent()
+        event.context = ["app": ["app_version": "1.0", "device_app_hash": "cb90e06374e9"]]
+        let app = try #require(CrashReportScrubber.scrub(event).context?["app"])
+        #expect(app["device_app_hash"] == nil)
+        #expect(app["app_version"] as? String == "1.0")
+    }
+
     /// The text must be gone from what the SDK would actually put on the wire.
     @Test func serializedReportHoldsNoneOfTheText() throws {
         let serialized = CrashReportScrubber.scrub(crashEvent()).serialize()

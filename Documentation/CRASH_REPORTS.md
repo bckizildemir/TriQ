@@ -7,8 +7,12 @@ address when a new issue appears. The account signs in with Google.
 
 Crashes and errors: type, stack, device model, iOS and app version, and the SDK's random installation id.
 `CrashReporting` turns tracing, sessions, replay, screenshots, view hierarchy, breadcrumbs and swizzling off;
-`CrashReportScrubber` blanks every message and drops the user's email and any other text. The project does not
-store IP addresses.
+`CrashReportScrubber` blanks every message and drops the user's email, any other text and the SDK's hash of the
+device. The project does not store IP addresses.
+
+Sentry also derives a city from the sender's address on its side. The project's advanced data scrubbing rule
+`[Remove] [Anything] from [$user.geo.**]` (Settings > Projects > triq-ios > Security & Privacy) stops that. A new
+project needs the same rule, and the org's "Prevent Storing of IP Addresses" and default scrubbers.
 
 | Build | Sends | Environment |
 | --- | --- | --- |
