@@ -8,7 +8,8 @@
  *   node backfill_question_moderation.js --commit
  */
 
-const admin = require('firebase-admin');
+const { cert, initializeApp } = require('firebase-admin/app');
+const { getFirestore } = require('firebase-admin/firestore');
 const fs = require('fs');
 const path = require('path');
 
@@ -25,12 +26,12 @@ function initFirebase() {
   }
 
   const serviceAccount = require(SERVICE_ACCOUNT_FILE);
-  admin.initializeApp({
-    credential: admin.credential.cert(serviceAccount),
+  initializeApp({
+    credential: cert(serviceAccount),
   });
 
   console.log(`Firebase project: ${serviceAccount.project_id}`);
-  return admin.firestore();
+  return getFirestore();
 }
 
 function cleanedString(value) {
