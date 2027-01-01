@@ -1,0 +1,8 @@
+{
+  "app": "triq",
+  "protected": ["TTB/", "functions/", "firestore.rules", "storage.rules"],
+  "build_inputs": ["TTB.xcodeproj/", "Config/"],
+  "screen": ["TTB/Views/", "TTB/Assets.xcassets/", "TTB/en.lproj/", "TTB/tr.lproj/", "TTB/ContentView.swift", "TTB/Localizable.xcstrings"],
+  "screen_except": ["TTB/UITestSupport/", "TTB/Preview Content/"],
+  "dependency_manifests": ["functions/package.json", "functions/package-lock.json"]
+}

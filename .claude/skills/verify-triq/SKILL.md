@@ -209,6 +209,29 @@ The recipes are in `features/` — read `features/README.md`, then the feature's
 echo "feature=guest-onboarding entry=first-launch result=pass" >> <evidence>/run.txt   # the literal path in /tmp/verify-triq.lock/evidence
 ```
 
+### Checks and the evidence package
+
+The PR gate reads no folder names. It accepts only the package that `finish` signs:
+
+```bash
+.claude/skills/verify-triq/scripts/vt.sh expect "Cancel keeps the task in the list" --has "Feed Luna" --missing "Delete Task"   # the script reads the app and decides
+.claude/skills/verify-triq/scripts/vt.sh mark "The badge is green on the card" pass                                             # only for what the tree cannot show
+.claude/skills/verify-triq/scripts/vt.sh finish                                                                                 # before cleanup: result, code digest, hashes, signature
+python3 Scripts/evidence.py attach --pr <number> --folder <evidence>                       # puts the package in the PR; repeat --folder for a second language
+```
+
+- Commit before `build`: a run of uncommitted app code proves no commit, and the gate refuses it.
+- Write each check as the sentence the owner would read: what must be true on screen. One check per acceptance point,
+  and at least one `expect`. Text matches a whole label, id or value; `"*part*"` matches a part.
+- You do not write the result. `finish` derives it: any FAIL, a crash report, or an app that is gone or hung is
+  FAIL; no check or a `blocked` one is BLOCKED. A check run again under the same name replaces the first try,
+  and the package shows the count; `mark` cannot replace an `expect` that failed. New code needs `build`, `install`, `launch` and all its checks again.
+- A stacked PR: `VERIFY_BASE=<base branch>` before `build`.
+- The package text is public with the PR: check names, `--has`/`--missing` texts and file names (`shot`, `tree`). No personal names,
+  accounts or typed private data in them. The screenshots stay on the Mac. `attach` replaces the whole `## Verification` section:
+  put notes in a section of their own.
+- `finish` needs this Mac's signing key. Without it, report BLOCKED: the owner makes it once with `python3 Scripts/evidence.py keygen`.
+
 Proof standards:
 
 - Real user path only: no launch flags, no harness, no test-only screen.
@@ -224,7 +247,7 @@ Proof standards:
   Prove the pick from the field or card shot, then from a relaunch.
 - Add a `feature=… entry=… result=…` line to `run.txt` for each feature you drove, and a
   `staging=…` line that names what the run wrote to the server.
-- In the PR: attach the key screenshots, name the evidence folder and the feature files you followed.
+- In the PR: `evidence.py attach`; put the key screenshots in a `## Screenshots` section, name the evidence folder and the feature files you followed.
 
 ## Cleanup
 
