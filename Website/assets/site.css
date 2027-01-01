@@ -144,6 +144,7 @@ h1 { margin: 0 0 10px; font-size: clamp(2.25rem, 6vw, 3.5rem); font-weight: 900;
 .dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--dot); transition: background-color var(--stack-fade) var(--ease-soft), transform var(--stack-fade) var(--ease-soft); }
 .dots i.on { background: var(--accent); transform: scale(1.2); }
 .skip { display: inline-block; min-height: 44px; margin-top: 8px; padding: 10px; border: 0; background: none; color: var(--muted); font-size: 1rem; text-decoration: underline; }
+.skip[hidden] { display: none; }
 
 /* The rest of the page opens after three saves or "Skip the demo". Without the script it is simply there. */
 .js .after { display: none; }
