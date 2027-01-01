@@ -1,4 +1,5 @@
-// Shows one language of a legal or support page. #tr or #en in the address wins, then the browser language.
+// Shows one language of a legal or support page. #tr or #en in the address wins, then the choice made on the
+// home page, then the browser language.
 (() => {
   const articles = [...document.querySelectorAll("main > article")];
   const links = [...document.querySelectorAll(".languages a")];
@@ -6,7 +7,9 @@
   const show = () => {
     const wanted = location.hash.slice(1);
     const isTurkish = (navigator.language || "").toLowerCase().startsWith("tr");
-    const lang = articles.some((article) => article.id === wanted) ? wanted : isTurkish ? "tr" : "en";
+    let stored = null;
+    try { stored = localStorage.getItem("triq-lang"); } catch { /* no storage */ }
+    const lang = [wanted, stored].find((id) => articles.some((article) => article.id === id)) || (isTurkish ? "tr" : "en");
 
     document.documentElement.lang = lang;
     for (const article of articles) {
