@@ -197,6 +197,7 @@ actor MockAIService: AIServiceProtocol {
 
 actor MockAISuggestionService: AISuggestionServiceProtocol {
     var shouldFail = false
+    var failure: AIServiceError?
     var variationsByTopic: [String: [String]] = [:]
     var suggestedCategoryByTopic: [String: String] = [:]
     var lastExcluding: [String] = []
@@ -210,6 +211,9 @@ actor MockAISuggestionService: AISuggestionServiceProtocol {
     ]
 
     func generateVariations(for topic: String, count: Int) async throws -> [String] {
+        if let failure {
+            throw failure
+        }
         if shouldFail {
             throw AIServiceError.networkError(URLError(.notConnectedToInternet))
         }
@@ -237,6 +241,10 @@ actor MockAISuggestionService: AISuggestionServiceProtocol {
             suggestions: suggestions,
             suggestedCategoryID: suggestedCategoryID
         )
+    }
+
+    func setFailure(_ value: AIServiceError?) {
+        failure = value
     }
 
     func setShouldFail(_ value: Bool) {

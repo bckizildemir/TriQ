@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct TrioPromptComposerView: View {
+    @Environment(\.analytics) private var analytics
     @Environment(\.dismiss) private var dismiss
     @Environment(\.toastCenter) private var toastCenter
     @EnvironmentObject private var categoryModel: CategoryModel
@@ -170,6 +171,7 @@ struct TrioPromptComposerView: View {
                 for: model.trimmedDraft,
                 availableCategoryIDs: activeCategoryIDs
             )
+            if model.wasRefusedByDailyLimit { analytics.capture(.aiDailyLimitReached) }
         }
         triggerHapticFeedback(style: .medium)
     }

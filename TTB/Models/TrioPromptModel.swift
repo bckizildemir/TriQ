@@ -19,6 +19,8 @@ final class TrioPromptModel: ObservableObject {
     // MARK: - Suggestion Chips
     @Published var suggestedVariations: [String] = []
     @Published private(set) var isGeneratingSuggestions: Bool = false
+    /// True when the server refused the last suggestion request because the daily limit is spent.
+    private(set) var wasRefusedByDailyLimit = false
     @Published var selectedVariation: String? = nil
     @Published var suggestedCategoryID: String? = nil
     @Published private(set) var hasManualCategoryOverride = false
@@ -280,6 +282,7 @@ final class TrioPromptModel: ObservableObject {
         }
 
         error = nil
+        wasRefusedByDailyLimit = false
         isGeneratingSuggestions = true
         defer {
             if requestID == suggestionRequestID {
@@ -315,6 +318,7 @@ final class TrioPromptModel: ObservableObject {
                 return
             }
             self.error = error.localizedDescription
+            wasRefusedByDailyLimit = error.isAIDailyLimitRefusal
             if isManualRefresh {
                 suggestedVariations = []
                 suggestedCategoryID = nil
