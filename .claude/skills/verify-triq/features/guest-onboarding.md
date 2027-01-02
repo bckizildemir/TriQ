@@ -20,7 +20,7 @@ the finish writes onboarding fields to `users/<uid>`. One disposable guest per r
 ## Sub-features
 
 - `age-gate` "TriQ is for people aged 18 and over" with `age-gate-adult-button` and
-  `age-gate-under-age-button`. The second one asks "Are you under 18?" once more; after that only "TriQ is for
+  `age-gate-under-age-button`. The second one asks "Are you under 18?" once more in an alert with Cancel; after that only "TriQ is for
   adults" and `age-gate-support-link` show, also after a relaunch. The answer is per device and per
   `AppConfig.legalVersion` (`ageGate.answer`, `ageGate.legalVersion` in the app's defaults). To answer again on the
   same device, uninstall the app.

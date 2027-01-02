@@ -2063,6 +2063,23 @@
         }
       }
     },
+    "ageGate.underAge.confirmMessage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TriQ will not open on this device."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TriQ bu cihazda açılmaz."
+          }
+        }
+      }
+    },
     "ageGate.underAge.confirmTitle" : {
       "extractionState" : "manual",
       "localizations" : {

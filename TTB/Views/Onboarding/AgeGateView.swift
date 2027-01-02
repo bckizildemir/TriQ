@@ -26,13 +26,12 @@ struct AgeGateView: View {
             }
             .buttonStyle(.bordered)
             .accessibilityIdentifier("age-gate-under-age-button")
-            .confirmationDialog(
-                Text(.ageGateUnderAgeConfirmTitle),
-                isPresented: $isConfirmingUnderAge,
-                titleVisibility: .visible
-            ) {
-                Button(.ageGateUnderAge, role: .destructive) { model.declareUnderAge() }
+            // An alert, not a confirmation dialog: iOS 26 shows that one as a popover without its Cancel button.
+            .alert(Text(.ageGateUnderAgeConfirmTitle), isPresented: $isConfirmingUnderAge) {
                 Button(.commonCancel, role: .cancel) {}
+                Button(.ageGateUnderAge, role: .destructive) { model.declareUnderAge() }
+            } message: {
+                Text(.ageGateUnderAgeConfirmMessage)
             }
         }
     }
