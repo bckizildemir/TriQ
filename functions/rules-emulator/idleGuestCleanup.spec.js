@@ -1,0 +1,143 @@
+// Runs the idle guest cleanup against the local Firestore, Storage and Auth emulators: real
+// listUsers, real anonymous sign-ups and their real metadata. `now` is moved 13 months ahead in
+// place of waiting. Run with `npm run test:rules`; the project id is a demo- id, so nothing reaches
+// a real Firebase project.
+const assert = require("node:assert/strict");
+const { after, before, beforeEach, describe, test } = require("node:test");
+const admin = require("firebase-admin");
+
+const { runIdleGuestCleanup } = require("../idleGuestCleanup");
+
+// Its own Firestore and Storage, so the other specs in the same emulator run cannot wipe them.
+const DATA_PROJECT_ID = "demo-ttb-idle-guests";
+// An anonymous sign-up with an API key always lands in the emulator's own project (`--project`), so
+// Auth has to be that one. No other spec keeps accounts there.
+const AUTH_PROJECT_ID = process.env.GCLOUD_PROJECT;
+
+let dataApp;
+let authApp;
+let db;
+let bucket;
+let auth;
+
+before(() => {
+  assert.ok(process.env.FIRESTORE_EMULATOR_HOST, "run inside `firebase emulators:exec`");
+  assert.ok(process.env.FIREBASE_STORAGE_EMULATOR_HOST, "run inside `firebase emulators:exec`");
+  assert.ok(process.env.FIREBASE_AUTH_EMULATOR_HOST, "run inside `firebase emulators:exec`");
+  process.env.STORAGE_EMULATOR_HOST = `http://${process.env.FIREBASE_STORAGE_EMULATOR_HOST}`;
+  dataApp = admin.initializeApp(
+    { projectId: DATA_PROJECT_ID, storageBucket: `${DATA_PROJECT_ID}.appspot.com` },
+    "idle-guest-data"
+  );
+  authApp = admin.initializeApp({ projectId: AUTH_PROJECT_ID }, "idle-guest-auth");
+  db = dataApp.firestore();
+  bucket = dataApp.storage().bucket();
+  auth = authApp.auth();
+});
+
+after(async () => {
+  await Promise.all([dataApp.delete(), authApp.delete()]);
+});
+
+beforeEach(async () => {
+  await clear(
+    process.env.FIREBASE_AUTH_EMULATOR_HOST,
+    `emulator/v1/projects/${AUTH_PROJECT_ID}/accounts`
+  );
+  await clear(
+    process.env.FIRESTORE_EMULATOR_HOST,
+    `emulator/v1/projects/${DATA_PROJECT_ID}/databases/(default)/documents`
+  );
+  await bucket.deleteFiles({ force: true });
+});
+
+async function clear(host, path) {
+  const response = await fetch(`http://${host}/${path}`, { method: "DELETE" });
+  assert.ok(response.ok, `clearing ${path} failed: ${response.status}`);
+}
+
+// The app's own sign-in call for a guest.
+async function signUpGuest() {
+  const response = await fetch(
+    `http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo`,
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }
+  );
+  assert.ok(response.ok, `anonymous sign-up failed: ${response.status}`);
+  const uid = (await response.json()).localId;
+  await db.doc(`users/${uid}`).set({ username: "Guest User" });
+  await db.doc(`users/${uid}/notificationDevices/phone`).set({ token: "t" });
+  await db.doc(`questions/q1/userAnswers/${uid}`).set({ userId: uid, answers: ["a", "b", "c"] });
+  await bucket.file(`answers/${uid}/q1/slot_0.jpg`).save("jpg");
+  return uid;
+}
+
+function monthsFromNow(months) {
+  const date = new Date();
+  date.setUTCMonth(date.getUTCMonth() + months);
+  return date;
+}
+
+const silent = { info() {}, warn() {} };
+
+async function run(options) {
+  return runIdleGuestCleanup({ db, bucket, auth, logger: silent, ...options });
+}
+
+async function exists(uid) {
+  const [user, profile, answer, files] = await Promise.all([
+    auth.getUser(uid).then(() => true, (error) => {
+      assert.equal(error.code, "auth/user-not-found");
+      return false;
+    }),
+    db.doc(`users/${uid}`).get(),
+    db.doc(`questions/q1/userAnswers/${uid}`).get(),
+    bucket.getFiles({ prefix: `answers/${uid}/` }),
+  ]);
+  return { user, profile: profile.exists, answer: answer.exists, files: files[0].length };
+}
+
+const KEPT = { user: true, profile: true, answer: true, files: 1 };
+const GONE = { user: false, profile: false, answer: false, files: 0 };
+
+describe("idle guest cleanup", () => {
+  test("Auth gives a new guest all three dates", async () => {
+    const uid = await signUpGuest();
+
+    const { metadata, providerData } = await auth.getUser(uid);
+
+    assert.equal(providerData.length, 0);
+    assert.ok(metadata.creationTime && metadata.lastSignInTime && metadata.lastRefreshTime);
+  });
+
+  test("keeps everyone before 12 months", async () => {
+    const guest = await signUpGuest();
+
+    const summary = await run({ mode: "delete", now: monthsFromNow(11) });
+
+    assert.equal(summary.idleGuests, 0);
+    assert.deepEqual(await exists(guest), KEPT);
+  });
+
+  test("a dry run after 12 months only counts", async () => {
+    const guest = await signUpGuest();
+
+    const summary = await run({ now: monthsFromNow(13) });
+
+    assert.equal(summary.idleGuests, 1);
+    assert.deepEqual(await exists(guest), KEPT);
+  });
+
+  test("delete mode after 12 months removes the guest and keeps the registered account", async () => {
+    const guest = await signUpGuest();
+    const member = await signUpGuest();
+    await auth.updateUser(member, { email: "member@example.com", password: "secret123" });
+
+    const summary = await run({ mode: "delete", now: monthsFromNow(13) });
+
+    assert.deepEqual(summary.errorCodes, {});
+    assert.equal(summary.guests, 1);
+    assert.equal(summary.deleted, 1);
+    assert.deepEqual(await exists(guest), GONE);
+    assert.deepEqual(await exists(member), KEPT);
+  });
+});

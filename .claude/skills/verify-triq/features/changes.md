@@ -5,8 +5,9 @@ function source changed in between; every `functions/index.js` export and every 
 affected journeys on an isolated target. [The feature index](./README.md) separates historical
 evidence from current gaps. A source match is not evidence that a journey passed.
 
-`functions/index.js` exports 34 functions: 33 HTTPS callables and one HTTP endpoint
-(`questionSharePage`). It exports no scheduled or Firestore-triggered functions.
+`functions/index.js` exports 35 functions: 33 HTTPS callables, one HTTP endpoint
+(`questionSharePage`) and one scheduled function (`deleteIdleGuestAccounts`). It exports no
+Firestore-triggered functions.
 
 ## Server functions
 
@@ -16,6 +17,7 @@ evidence from current gaps. A source match is not evidence that a journey passed
 | `releaseUsername` | [Username rollback](#username-rollback): failed sign-up and failed guest link, not the happy path | new account; guest → account |
 | `resolveUsername` | [Sign in by username](./account-sign-in.md), including an unknown name; email sign-in bypasses the lookup | account |
 | `deleteOwnAccountData`, `purgeOwnAnswersForAccountDeletion` | [Delete Account](./profile.md); close last using disposable accounts | guest and account |
+| `deleteIdleGuestAccounts` | No app journey: it runs once a day on the server. Server tests only (`functions/idleGuestCleanup.test.js`, `functions/rules-emulator/idleGuestCleanup.spec.js`); read its count line in the function log after a deploy | idle guests only |
 | `saveQuestionAnswers` | [First save](./question-card.md), [edit/reopen](./answer-edit.md), and [recipient answers](./list-share-receive.md) where applicable | guest and account |
 | `suggestQuickAnswers`, `suggestAIAnswers` | [Open card/wand](./question-card.md); [shared question deep link](./deep-links.md) also opens the quick-answer path when applicable | guest and account |
 | `suggestAnswerImages`, `saveSuggestedAnswerImage` | [Find Image and first save](./question-card.md), [replace/remove and reopen](./answer-edit.md); the local library pick is a separate entry | guest and account |
@@ -32,7 +34,7 @@ evidence from current gaps. A source match is not evidence that a journey passed
 For shared modules, follow the calls that actually use them: `aiProviderProxy.js` → card and Trio AI;
 `aiUsageLimit.js` → AI, list-share and report quotas; `appCheckReplay.js` → the callables that consume a token;
 `questionListShares.js` → app sharing and browser fallback; `shareRoutes.js` / `listSharePage.js` →
-in-app link and web results. `accountDeletion.js` → Delete Account; `questionMutations.js` → answer save;
+in-app link and web results. `accountDeletion.js` → Delete Account and the idle guest cleanup; `questionMutations.js` → answer save;
 `questionLists.js` → own lists; `pexelsImageSuggestions.js` → Find Image; `contentRelease*.js` → the
 admin-only release entry points; `firestoreIds.js` → id checks in the callables that take a document id
 (sample one save, one list and one share). For shared dependencies, sample Auth/upgrade, first save, a two-account

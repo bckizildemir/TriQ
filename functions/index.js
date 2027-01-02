@@ -1,5 +1,6 @@
 const { onCall, onRequest, HttpsError } = require("firebase-functions/v2/https");
 const { setGlobalOptions } = require("firebase-functions/v2");
+const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { defineSecret } = require("firebase-functions/params");
 const logger = require("firebase-functions/logger");
 const admin = require("firebase-admin");
@@ -68,6 +69,7 @@ const {
   deleteOwnAccountData,
   purgeOwnAnswersForAccountDeletion,
 } = require("./accountDeletion");
+const { runIdleGuestCleanup } = require("./idleGuestCleanup");
 const {
   appQuestionUrl,
   canonicalQuestionUrl,
@@ -302,6 +304,23 @@ exports.deleteOwnAccountData = onCall({ region: REGION, timeoutSeconds: 300 }, a
     throw new HttpsError("internal", "Account data deletion failed. Try again.");
   }
 });
+
+// The privacy policy: a guest account not used for 12 months is deleted with its data. It only
+// counts until IDLE_GUEST_DELETION=delete is in the project's functions/.env file. A plain env
+// value, like AI_PROVIDER: a defineString parameter without a value there fails a non-interactive
+// deploy of the whole codebase.
+exports.deleteIdleGuestAccounts = onSchedule(
+  { region: REGION, schedule: "every day 03:00", timeZone: "Europe/Istanbul", timeoutSeconds: 540 },
+  async () => {
+    await runIdleGuestCleanup({
+      db,
+      bucket: storage.bucket(),
+      auth: admin.auth(),
+      logger,
+      mode: process.env.IDLE_GUEST_DELETION,
+    });
+  }
+);
 
 exports.toggleQuestionFavorite = onCall({ region: REGION }, withLiveAccount({ db }, async (request) => {
   return toggleQuestionFavorite({
