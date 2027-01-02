@@ -31,6 +31,7 @@ enum CrashReporting {
             options.enableNetworkTracking = false
             options.enableCaptureFailedRequests = false
             options.enableSwizzling = false
+            options.sendClientReports = false
             // Sentry calls this on its own queues, so it must not inherit an actor.
             options.beforeSend = { @Sendable event in CrashReportScrubber.scrub(event) }
         }

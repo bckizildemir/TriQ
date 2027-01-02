@@ -5,10 +5,11 @@ address when a new issue appears. The account signs in with Google.
 
 ## What is sent
 
-Crashes and errors: type, stack, device model, iOS and app version, and the SDK's random installation id.
+Crashes only: type, stack, device model, iOS and app version, and the SDK's random installation id. A kill for
+memory or a hang that the SDK infers after the fact (watchdog termination) counts as a crash and has no stack.
 `CrashReporting` turns tracing, sessions, replay, screenshots, view hierarchy, breadcrumbs and swizzling off;
-`CrashReportScrubber` blanks every message and drops the user's email, any other text and the SDK's hash of the
-device. The project does not store IP addresses.
+`CrashReportScrubber` blanks every message and drops the user's email, any other text, CPU registers, the folders
+in binary paths and the SDK's hash of the device. The project does not store IP addresses.
 
 Sentry also derives a city from the sender's address on its side. The project's advanced data scrubbing rule
 `[Remove] [Anything] from [$user.geo.**]` (Settings > Projects > triq-ios > Security & Privacy) stops that. A new
@@ -32,9 +33,9 @@ project needs the same rule, and the org's "Prevent Storing of IP Addresses" and
 
 ## Symbols
 
-A Release archive uploads its dSYMs in the last build phase (`Scripts/upload-sentry-dsyms.sh`). If the upload
-cannot happen, the archive stops with the reason. To archive anyway, pass `SENTRY_UPLOAD_OPTIONAL=YES`, then
-upload later: `Scripts/upload-sentry-dsyms.sh <path to the .xcarchive>`.
+A Release archive uploads its dSYMs in the last build phase (`Scripts/upload-sentry-dsyms.sh`) and waits until
+Sentry has processed them. If the app's dSYM is missing or the upload cannot happen, the archive stops with the
+reason. To archive anyway, pass `SENTRY_UPLOAD_OPTIONAL=YES`, then upload later: `Scripts/upload-sentry-dsyms.sh <path to the .xcarchive>`.
 
 ## Check the whole path
 

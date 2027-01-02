@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 script="$PWD/Scripts/upload-sentry-dsyms.sh"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-mkdir -p "$work/bin" "$work/dsyms"
+mkdir -p "$work/bin" "$work/dsyms/TTB.app.dSYM" "$work/other/Other.framework.dSYM"
 
 cat > "$work/bin/sentry" <<'FAKE'
 #!/usr/bin/env bash
@@ -17,7 +17,11 @@ cat > "$work/bin/security" <<'FAKE'
 #!/usr/bin/env bash
 [[ -n "${FAKE_KEYCHAIN_TOKEN:-}" ]] && echo "$FAKE_KEYCHAIN_TOKEN"
 FAKE
-chmod +x "$work/bin/sentry" "$work/bin/security"
+cat > "$work/bin/dwarfdump" <<'FAKE'
+#!/usr/bin/env bash
+[[ -n "${FAKE_NO_UUID:-}" ]] || echo "UUID: 11111111-2222-3333-4444-555555555555 (arm64) $2"
+FAKE
+chmod +x "$work/bin/sentry" "$work/bin/security" "$work/bin/dwarfdump"
 
 failures=0
 # run <name> <expected exit> <expected call, or ""> [VAR=value ...] [-- script args]
@@ -42,7 +46,7 @@ run() {
 }
 
 archive=(ACTION=install CONFIGURATION=Release SENTRY_DSN=https://k@h/1 DWARF_DSYM_FOLDER_PATH="$work/dsyms")
-sent="token=tok args=debug-files upload triq/triq-ios $work/dsyms --type dsym"
+sent="token=tok args=debug-files upload triq/triq-ios $work/dsyms --type dsym --wait"
 
 run "a normal build does nothing" 0 "" ACTION=build CONFIGURATION=Release SENTRY_DSN=x FAKE_KEYCHAIN_TOKEN=tok
 run "a Debug archive does nothing" 0 "" ACTION=install CONFIGURATION=Debug SENTRY_DSN=x FAKE_KEYCHAIN_TOKEN=tok
@@ -51,6 +55,8 @@ run "a Release archive uploads with the keychain token" 0 "$sent" "${archive[@]}
 run "the environment token wins" 0 "$sent" "${archive[@]}" SENTRY_AUTH_TOKEN=tok FAKE_KEYCHAIN_TOKEN=other
 run "no token stops the archive" 1 "" "${archive[@]}"
 run "no token is only a warning when optional" 0 "" "${archive[@]}" SENTRY_UPLOAD_OPTIONAL=YES
+run "a folder without the app's dSYM stops the archive" 1 "" "${archive[@]}" FAKE_KEYCHAIN_TOKEN=tok DWARF_DSYM_FOLDER_PATH="$work/other"
+run "an app dSYM without a UUID stops the archive" 1 "" "${archive[@]}" FAKE_KEYCHAIN_TOKEN=tok FAKE_NO_UUID=1
 run "a failed upload stops the archive" 1 "$sent" "${archive[@]}" FAKE_KEYCHAIN_TOKEN=tok FAKE_SENTRY_STATUS=1
 run "by hand, with a folder" 0 "$sent" FAKE_KEYCHAIN_TOKEN=tok -- "$work/dsyms"
 run "by hand, with a missing folder" 1 "" FAKE_KEYCHAIN_TOKEN=tok -- "$work/nothing"

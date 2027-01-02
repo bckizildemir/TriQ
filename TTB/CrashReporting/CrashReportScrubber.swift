@@ -30,6 +30,28 @@ enum CrashReportScrubber {
             exception.mechanism?.desc = nil
             exception.mechanism?.data = nil
         }
+        for stacktrace in stacktraces(of: event) {
+            // A register can hold a short string as raw bytes.
+            stacktrace.registers = [:]
+            for frame in stacktrace.frames {
+                frame.package = frame.package.map(fileName)
+            }
+        }
+        for image in event.debugMeta ?? [] {
+            image.codeFile = image.codeFile.map(fileName)
+        }
         return event
+    }
+
+    private static func stacktraces(of event: Event) -> [SentryStacktrace] {
+        let exceptions = (event.exceptions ?? []).compactMap(\.stacktrace)
+        let threads = (event.threads ?? []).compactMap(\.stacktrace)
+        return exceptions + threads + [event.stacktrace].compactMap(\.self)
+    }
+
+    /// A binary's full path names the app's container, and on a simulator the developer's account. Sentry finds
+    /// symbols by the image's debug id and address, not by its path.
+    private static func fileName(_ path: String) -> String {
+        URL(filePath: path).lastPathComponent
     }
 }

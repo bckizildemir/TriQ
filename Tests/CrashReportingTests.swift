@@ -108,6 +108,35 @@ struct CrashReportScrubberTests {
         #expect(scrubbed.serverName == nil)
     }
 
+    /// A binary's path names the app's container (on a simulator, the developer), and a register can hold a
+    /// short string as raw bytes.
+    @Test func keepsOnlyTheFileNameOfABinaryAndNoRegisters() throws {
+        let path = "/private/var/containers/Bundle/Application/CONTAINER-ID/TTB.app/TTB"
+        func stack() -> SentryStacktrace {
+            let frame = Frame()
+            frame.package = path
+            return SentryStacktrace(frames: [frame], registers: ["x0": "0x7465726365732079"])
+        }
+        let event = crashEvent()
+        event.exceptions?.first?.stacktrace = stack()
+        let thread = SentryThread(threadId: 0)
+        thread.stacktrace = stack()
+        event.threads = [thread]
+        event.stacktrace = stack()
+        let image = DebugMeta()
+        image.codeFile = path
+        event.debugMeta = [image]
+
+        let scrubbed = CrashReportScrubber.scrub(event)
+
+        #expect(scrubbed.debugMeta?.first?.codeFile == "TTB")
+        #expect(scrubbed.exceptions?.first?.stacktrace?.frames.first?.package == "TTB")
+        let data = try JSONSerialization.data(withJSONObject: scrubbed.serialize())
+        let json = try #require(String(data: data, encoding: .utf8))
+        #expect(!json.contains("CONTAINER-ID"))
+        #expect(!json.contains("0x7465726365732079"))
+    }
+
     /// The installation id is the one identifier a report carries.
     @Test func dropsTheSDKsHashOfTheDevice() throws {
         let event = crashEvent()

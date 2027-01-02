@@ -37,6 +37,10 @@ fail() {
 export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
 
 [[ -d "$dsyms" ]] || fail "$dsyms is not a folder."
+# The CLI succeeds when it finds nothing to upload, so look for the app's own symbols first.
+app_dsym=$(find "$dsyms" -type d -name TTB.app.dSYM -print -quit)
+[[ -n "$app_dsym" && "$(dwarfdump --uuid "$app_dsym" 2>/dev/null)" == *UUID:* ]] \
+    || fail "no usable TTB.app.dSYM under $dsyms."
 command -v sentry >/dev/null || fail "the Sentry CLI is not installed (npm install -g @sentry/cli)."
 
 token=${SENTRY_AUTH_TOKEN:-}
@@ -45,6 +49,7 @@ if [[ -z "$token" ]]; then
 fi
 [[ -n "$token" ]] || fail "no token in SENTRY_AUTH_TOKEN or in the keychain item $keychain_item."
 
+# --wait: outside CI the CLI otherwise returns before Sentry has processed the files.
 SENTRY_AUTH_TOKEN="$token" SENTRY_CLI_NO_TELEMETRY=1 \
-  sentry debug-files upload "$org/$project" "$dsyms" --type dsym \
+  sentry debug-files upload "$org/$project" "$dsyms" --type dsym --wait \
   || fail "the upload failed; see the lines above."
