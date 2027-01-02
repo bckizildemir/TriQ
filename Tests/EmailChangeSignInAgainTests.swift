@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import UIKit
 @testable import TTB
 
 @MainActor
@@ -463,7 +464,8 @@ struct EmailChangeSignInAgainTests {
     private func makeProfile(
         userId: String,
         changer: FakeProfileEmailChanger,
-        reader: FakeProfileDocumentReader? = nil
+        reader: FakeProfileDocumentReader? = nil,
+        claimer: FakeProfileUsernameClaimer = FakeProfileUsernameClaimer()
     ) -> ProfileModel {
         ProfileModel(
             uiTestUsername: "berke",
@@ -472,7 +474,9 @@ struct EmailChangeSignInAgainTests {
             userId: userId,
             documentReader: reader ?? FakeProfileDocumentReader(document: ["username": "berke"]),
             emailChanger: changer,
-            emailChangeMarker: marker
+            emailChangeMarker: marker,
+            usernameClaimer: claimer,
+            editSaver: FakeProfileEditSaver()
         )
     }
 
@@ -512,7 +516,6 @@ struct EmailChangeSignInAgainTests {
         await profile.syncRequestedEmailChange()
 
         #expect(changer.writeRecords == [.init(userId: "user-1", username: "renamed", email: "new@example.com")])
-        #expect(profile.username == "renamed")
     }
 
     @Test func aRetryAfterAFailedWriteAlsoKeepsANameChangedOnAnotherDevice() async {
@@ -545,17 +548,35 @@ struct EmailChangeSignInAgainTests {
         #expect(changer.writes == ["new@example.com"])
     }
 
-    @Test func aNameBeingTypedStaysOnReturn() async {
+    /// The open form still holds the name from before the rename. A name that differs from the model's counts as a
+    /// rename, and that would take the new name away again.
+    @Test func savingAPhotoAfterTheReturnClaimsNoName() async {
         await requestChange()
         let changer = FakeProfileEmailChanger(authEmail: "new@example.com")
+        let claimer = FakeProfileUsernameClaimer()
         let reader = FakeProfileDocumentReader(document: ["username": "renamed"])
-        let profile = makeProfile(userId: requester.uid, changer: changer, reader: reader)
-        profile.username = "typing"
+        let profile = makeProfile(userId: requester.uid, changer: changer, reader: reader, claimer: claimer)
+        let nameInTheForm = profile.username
+
+        await profile.syncRequestedEmailChange()
+        _ = await profile.saveEdits(username: nameInTheForm, photo: UIImage())
+
+        #expect(claimer.claims.isEmpty)
+    }
+
+    @Test(arguments: [nil, [:], ["username": ""]] as [[String: String]?])
+    func comingBackWithoutASavedNameWritesNothing(document: [String: String]?) async {
+        await requestChange()
+        let changer = FakeProfileEmailChanger(authEmail: "new@example.com")
+        let profile = makeProfile(
+            userId: requester.uid,
+            changer: changer,
+            reader: FakeProfileDocumentReader(document: document)
+        )
 
         await profile.syncRequestedEmailChange()
 
-        #expect(profile.username == "typing")
-        #expect(changer.writeRecords.map(\.username) == ["renamed"])
+        #expect(changer.writes.isEmpty)
     }
 
     @Test func theNewEmailShowsBeforeItIsSaved() async {

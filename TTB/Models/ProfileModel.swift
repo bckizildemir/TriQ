@@ -234,9 +234,11 @@ class ProfileModel: ObservableObject {
   /// meanwhile, is left alone.
   ///
   /// The write re-sends the username, so it runs only while that username is still the saved one:
-  /// a save of a new name during the reload would otherwise be undone on the server.
-  func syncStoredEmail(forUserId loadedUserId: String) async {
+  /// a save of a new name during the reload would otherwise be undone on the server. `serverUsername` is sent
+  /// instead of the loaded name when the caller has read a newer one.
+  func syncStoredEmail(forUserId loadedUserId: String, serverUsername: String? = nil) async {
     let storedEmail = loadedEmail
+    let knownUsername = loadedUsername
     guard let syncedEmail = await emailChange.syncStoredEmailIfNeeded(
       userId: loadedUserId,
       storedEmail: storedEmail,
@@ -244,7 +246,8 @@ class ProfileModel: ObservableObject {
         if email == storedEmail { email = confirmedEmail }
       },
       currentUsername: { [self] in
-        usernameToSync(forUserId: loadedUserId, storedEmail: storedEmail)
+        guard let username = usernameToSync(forUserId: loadedUserId, storedEmail: storedEmail) else { return nil }
+        return username == knownUsername ? serverUsername ?? username : username
       }
     ) else { return }
     guard userId == loadedUserId, loadedEmail == storedEmail else { return }
@@ -256,22 +259,22 @@ class ProfileModel: ObservableObject {
 
   /// The write re-sends the username. This model can be hours old when the app comes back, and the name can have
   /// changed on another device, so the saved one is read from the server first. Without it nothing is written.
+  ///
+  /// The server's name goes into the write only. An open edit form still holds the loaded name, and a new one here
+  /// would turn its next save into a rename back.
   func syncRequestedEmailChange() async {
     let requesterId = userId
     guard !isLoading, emailChange.isChangeRequested(by: requesterId) else { return }
     let knownUsername = loadedUsername
-    let document: [String: Any]?
-    do {
-      document = try await documentReader.userDocumentFromServer(userId: requesterId)
-    } catch {
-      return
-    }
-    guard userId == requesterId, !isSaving else { return }
-    if loadedUsername == knownUsername, let savedUsername = document?["username"] as? String {
-      if username == knownUsername { username = savedUsername }
-      loadedUsername = savedUsername
-    }
-    await syncStoredEmail(forUserId: requesterId)
+    guard let document = try? await documentReader.userDocumentFromServer(userId: requesterId),
+          let serverUsername = document["username"] as? String, !serverUsername.isEmpty,
+          userId == requesterId, !isSaving
+    else { return }
+    // A name saved here during the read is newer than what the read returned.
+    await syncStoredEmail(
+      forUserId: requesterId,
+      serverUsername: loadedUsername == knownUsername ? serverUsername : nil
+    )
   }
 
   /// The saved username to send with the email sync, or `nil` when the sync no longer applies: the
