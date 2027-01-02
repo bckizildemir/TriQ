@@ -87,6 +87,7 @@ jobs:
               - 'TTB.xcodeproj/project.pbxproj'
               - 'Scripts/seed_questions/stagingGuard*.js'
               - 'Scripts/seed_questions/reset_staging.js'
+              - 'Scripts/seed_questions/remove_questions*.js'
               - 'Scripts/ci-test-report.sh'
               - 'Scripts/test_ci_test_report.sh'
               - 'Scripts/*firebase_environment*.py'
@@ -289,6 +290,9 @@ jobs:
 
       - name: Staging reset guard tests
         run: node --test Scripts/seed_questions/stagingGuard.test.js
+
+      - name: Question removal argument tests
+        run: node --test Scripts/seed_questions/remove_questions.test.js
 
       - name: Firebase environment wiring fixtures
         run: python3 -I Scripts/test_firebase_environment.py

@@ -10,6 +10,7 @@ Seeds `questions.json` into Firestore `questions` collection.
 - `backfill_release_announcement_state.js`: backfills legacy `isAnnounced` state for categories/questions and missing seeded-question `source`
 - `backfill_question_moderation.js`: backfills moderation state and creator usernames for existing user-created questions
 - `questions.json`: source dataset
+- `remove_questions.js`: removes named seed questions from Firestore (see "Removing a seed question")
 - `questions.previous.json`: previous dataset snapshot used for safe in-place text migration
 
 ## Install
@@ -27,6 +28,7 @@ after the owner's explicit yes to that exact command.
 | `seed.js` | the project of the key in `TRIQ_SERVICE_ACCOUNT_FILE`; without that variable, `serviceAccountKey.json` (**production**) |
 | `backfill_question_moderation.js`, `backfill_usernames.js`, `remove_share_recipient_rosters.js` | always `serviceAccountKey.json` (**production**); they ignore `TRIQ_SERVICE_ACCOUNT_FILE` |
 | `reset_staging.js` | staging only; refuses every other project |
+| `remove_questions.js` | the project named with `--project`; refuses a key of another project |
 | `seed_with_cli_token.js`, `sync_with_cli_token.js`, `sync_categories_with_cli_token.js`, `backfill_release_announcement_state.js`, `migrate_legacy_questions.js` | **always production**, fixed in the script |
 
 The npm scripts `sync` and `migrate:*` run scripts from the two production rows.
@@ -114,6 +116,24 @@ This script:
 - sets missing user-created `moderationStatus` to `approved`
 - sets missing `featuredPlacement` to `none`
 - fills missing `creatorUsername` from `users/{createdBy}.username` when available
+
+## Removing a seed question
+Taking a question out of `questions.json` does not remove it from Firestore: no seed script deletes a document.
+Merge the change first, so a later seed cannot bring the question back. Then run `remove_questions.js` with the ids.
+Production needs the owner's explicit yes to the exact command.
+
+```bash
+cd Scripts/seed_questions
+node remove_questions.js --project triq-staging-20261217 <id> <id>            # dry run: counts only
+node remove_questions.js --project triq-staging-20261217 <id> <id> --commit   # delete
+```
+
+An id is a question's `contentId` or its document id. It removes the question with its answers, answer counts and
+answer images, and takes it out of favorites, question lists, shares, content releases and reports. It cannot be
+undone. It refuses a question a user wrote. A staging key is `serviceAccountKey.staging.json`, a production key
+`serviceAccountKey.json`.
+
+Its emulator test is run by hand; the command is at the top of `remove_questions.emulator.spec.js`.
 
 ## `--clean` Warning
 `--clean` deletes all existing docs in `questions`. Use only in development or controlled migration windows.

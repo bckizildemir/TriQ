@@ -704,28 +704,6 @@
     "favoriteUserIds": []
   },
   {
-    "contentId": "health-04",
-    "text": "Stres altındayken bedeninde fark ettiğin tepkiler neler?",
-    "category": "Health",
-    "localizedTexts": {
-      "tr": "Stres altındayken bedeninde fark ettiğin tepkiler neler?",
-      "en": "What reactions do you notice in your body when you are under stress?"
-    },
-    "answers": [],
-    "favoriteUserIds": []
-  },
-  {
-    "contentId": "health-05",
-    "text": "Uykunun hayatını etkilediğini düşündüğün noktalar neler?",
-    "category": "Health",
-    "localizedTexts": {
-      "tr": "Uykunun hayatını etkilediğini düşündüğün noktalar neler?",
-      "en": "What points do you think sleep affects your life?"
-    },
-    "answers": [],
-    "favoriteUserIds": []
-  },
-  {
     "contentId": "health-06",
     "text": "Bedenini dinlemenin zorlaştığı anlar neler?",
     "category": "Health",
@@ -765,17 +743,6 @@
     "localizedTexts": {
       "tr": "Sağlığını erteleme eğilimine girdiğin dönemler neler?",
       "en": "What are the times when you tend to postpone your health?"
-    },
-    "answers": [],
-    "favoriteUserIds": []
-  },
-  {
-    "contentId": "health-10",
-    "text": "Bedeninin sana vermeye çalıştığı sinyaller neler?",
-    "category": "Health",
-    "localizedTexts": {
-      "tr": "Bedeninin sana vermeye çalıştığı sinyaller neler?",
-      "en": "What are the signals your body is trying to give you?"
     },
     "answers": [],
     "favoriteUserIds": []
