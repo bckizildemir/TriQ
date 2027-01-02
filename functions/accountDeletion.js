@@ -25,7 +25,7 @@ const RECIPIENT_STATUSES = ["accepted", "left", "revoked"];
  * question ids leave their lists and shares (with the answers copied into those shares); and the
  * caller's recipient entries on their shares go, with the share's accepted count decremented.
  */
-async function deleteOwnAccountData({ db, bucket, auth, uid }) {
+async function deleteOwnAccountData({ db, bucket, auth, uid, now }) {
   if (typeof uid !== "string" || uid.length === 0) {
     throw new HttpsError("unauthenticated", "Authentication is required.");
   }
@@ -34,7 +34,7 @@ async function deleteOwnAccountData({ db, bucket, auth, uid }) {
   // The profile read and the marker share one transaction: a failed read writes nothing, so a
   // first attempt leaves a live account unblocked and a later attempt cannot lift another run's marker.
   const userRef = db.collection("users").doc(uid);
-  const userSnapshot = await readProfileAndMarkDeleted({ db, uid });
+  const userSnapshot = await readProfileAndMarkDeleted({ db, uid, now });
   const profileImageURL = stringOrNull(userSnapshot.data()?.profileImageURL);
 
   const counts = {
