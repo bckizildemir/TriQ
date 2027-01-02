@@ -18,8 +18,9 @@ gets the username. It makes a permanent account, so it needs the owner's yes for
   (a guest sees "Account Required" there); a "Content updates" toggle (`CheckBox`, value 0; its caption
   "Enable this to get notified when new categories or curated questions are released."; the recipe
   does not toggle it, the first switch asks for the notification permission); below the
-  fold a "Usage data" section with "Share anonymous usage data" (`profile-analytics-toggle`, value 1 or 0,
-  swipe up once to reach it; see [Guest onboarding](./guest-onboarding.md)); "Sign Out"; "Delete Account".
+  fold a "Usage data" section with "Share usage data" (`profile-analytics-toggle`, value 1 or 0,
+  swipe up once to reach it; see [Guest onboarding](./guest-onboarding.md)); below it the AI switch and "Search Pexels
+  for my answers" (`profile-image-search-consent-toggle`, 1 after a yes to Find Image); "Sign Out"; "Delete Account".
 - `profile-close` the Close button is a Button "Close" with identifier `xmark.circle.fill` (there is no
   `profile-close` identifier).
 - `guest-upgrade` `profile-guest-upgrade-button` (or the Home card list button, the Trio "+", the

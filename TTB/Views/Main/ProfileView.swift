@@ -671,6 +671,7 @@ struct ProfileView: View {
     AnalyticsSettingsSectionView()
     if let aiConsent {
       AIConsentSettingsSectionView(consent: aiConsent)
+      ImageSearchConsentSettingsSectionView(consent: aiConsent)
     }
     SafetySettingsSectionView()
 

@@ -3147,13 +3147,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "When you tap Find Image, that answer goes to Pexels, a photo site. This choice does not change that."
+            "value" : "Find Image sends your answer to Pexels, a photo site. We ask you about that separately."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“Görsel Bul” dediğinde o cevap, fotoğraf sitesi Pexels’e gider. Buradaki seçimin bunu değiştirmez."
+            "value" : "“Görsel Bul” cevabını fotoğraf sitesi Pexels’e gönderir. Bunu sana ayrıca sorarız."
           }
         }
       }
@@ -9588,6 +9588,40 @@
         }
       }
     },
+    "profile.imageSearch.allow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search Pexels for my answers"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cevaplarım Pexels’te aransın"
+          }
+        }
+      }
+    },
+    "profile.imageSearch.footer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When you tap Find Image, the text of that answer goes to Pexels, a photo site. If you turn this off, we ask again before the next search."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Görsel Bul” dediğinde o cevabın metni fotoğraf sitesi Pexels’e gider. Kapatırsan bir sonraki aramadan önce yeniden sorarız."
+          }
+        }
+      }
+    },
     "profile.section.ai" : {
       "comment" : "Profile section title.",
       "extractionState" : "manual",
@@ -14491,6 +14525,91 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tam ekran görseli kapatır."
+          }
+        }
+      }
+    },
+    "question.image.consent.allow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İzin ver"
+          }
+        }
+      }
+    },
+    "question.image.consent.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Find Image sends the text of this answer to Pexels, a photo site. The photos load from Pexels, so it also sees your IP address. You can turn this off any time in Profile."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Görsel Bul” bu cevabın metnini fotoğraf sitesi Pexels’e gönderir. Fotoğraflar oradan yüklendiği için Pexels IP adresini de görür. İzni istediğin zaman Profil’den kapatabilirsin."
+          }
+        }
+      }
+    },
+    "question.image.consent.notNow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not now"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şimdi değil"
+          }
+        }
+      }
+    },
+    "question.image.consent.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search Pexels for this answer?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu cevap Pexels’te aransın mı?"
+          }
+        }
+      }
+    },
+    "question.image.consentRequired" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finding images needs your permission to send this answer to Pexels."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Görsel bulmak için cevabını Pexels’e göndermemize izin vermen gerekir."
           }
         }
       }

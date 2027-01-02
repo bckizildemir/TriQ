@@ -6,6 +6,8 @@ enum AnswerImageSuggestionServiceError: LocalizedError {
     case noResults
     case serviceUnavailable(Error)
     case refused(CallableRefusal)
+    /// The user has not allowed sending answers to Pexels.
+    case consentRequired
 
     var errorDescription: String? {
         switch self {
@@ -21,29 +23,51 @@ enum AnswerImageSuggestionServiceError: LocalizedError {
             return error.localizedDescription
         case let .refused(refusal):
             return refusal.message
+        case .consentRequired:
+            return String(localized: .questionImageConsentRequired)
         }
     }
 }
 
 actor AnswerImageSuggestionService {
+    /// Runs the search and returns its raw `data`. A test replaces it to see what would be sent.
+    typealias SearchTransport = @Sendable (_ payload: [String: any Sendable]) async throws -> sending Any
+
+    private let gate: AIConsentGate
+    private let search: SearchTransport
+
+    init(
+        gate: AIConsentGate = AIConsentGate(store: AIConsentStore(topic: .imageSearch)),
+        search: @escaping SearchTransport = AnswerImageSuggestionService.callSearch
+    ) {
+        self.gate = gate
+        self.search = search
+    }
+
+    private static func callSearch(_ payload: [String: any Sendable]) async throws -> sending Any {
+        // suggestAnswerImages accepts each App Check token once (functions/appCheckReplay.js).
+        let options = HTTPSCallableOptions(requireLimitedUseAppCheckTokens: true)
+        return try await Functions.europeWest1.httpsCallable("suggestAnswerImages", options: options).call(payload).data
+    }
 
     func suggestImages(
         questionId: String,
         slotIndex: Int,
         answerText: String
     ) async throws -> [AnswerImageSuggestion] {
-        let payload: [String: Any] = [
+        let payload: [String: any Sendable] = [
             "questionId": questionId,
             "slotIndex": slotIndex,
             "answerText": answerText,
             "locale": AppLocalization.prefersEnglish ? "en-US" : "tr-TR",
         ]
 
+        // Read at the moment of sending: a yes taken back in Profile counts for the next search.
+        guard (try? gate.check()) != nil else { throw AnswerImageSuggestionServiceError.consentRequired }
+
         do {
-            // suggestAnswerImages accepts each App Check token once (functions/appCheckReplay.js).
-            let options = HTTPSCallableOptions(requireLimitedUseAppCheckTokens: true)
-            let result = try await Functions.europeWest1.httpsCallable("suggestAnswerImages", options: options).call(payload)
-            guard let data = result.data as? [String: Any],
+            let result = try await search(payload)
+            guard let data = result as? [String: Any],
                   let rawSuggestions = data["suggestions"] as? [Any]
             else {
                 throw AnswerImageSuggestionServiceError.invalidResponse
