@@ -13,7 +13,8 @@ case "$hooks/" in
 esac
 hook=$hooks/pre-commit
 mark='# TriQ secret scan'
-if [ -e "$hook" ] && ! grep -qF "$mark" "$hook"; then
+# A link may lead out of the clone, even a broken one.
+if [ -L "$hook" ] || { [ -e "$hook" ] && ! grep -qF "$mark" "$hook"; }; then
   echo "install-git-hook: $hook exists and is not ours; add a call to .githooks/pre-commit to it" >&2
   exit 1
 fi

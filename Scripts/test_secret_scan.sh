@@ -63,6 +63,14 @@ echo x > "$fake.txt"; git add -A; git commit -qm name --no-verify
 if out=$(Scripts/secret-scan.sh 2>&1); then fail "the history scan passed a key in a file name"; fi
 [[ "$out" != *"$fake"* ]] || fail "name scan: key shown"
 git reset -q --hard HEAD~1
+# The name and the contents hold a key: the report of the contents must not print the name.
+echo "API_KEY = $fake" > "$fake.txt"; git add -A
+if out=$(git commit -qm name 2>&1); then fail "the hook passed a key in a file name"; fi
+[[ "$out" != *"$fake"* ]] || fail "hook: the file name shows the key"
+git commit -qm name --no-verify
+if out=$(Scripts/secret-scan.sh 2>&1); then fail "the history scan passed a key in a file name and its contents"; fi
+[[ "$out" != *"$fake"* ]] || fail "history scan: the file name shows the key"
+git reset -q --hard HEAD~1
 # A key that enters only through a merge conflict resolution.
 main=$(git symbolic-ref --short HEAD)
 git checkout -qb side; echo side > c.txt; git add c.txt; git commit -qm side >/dev/null 2>&1
@@ -71,6 +79,13 @@ git merge -q side >/dev/null 2>&1 && fail "the merge did not conflict"
 echo "API_KEY = $fake" > c.txt; git add c.txt; git commit -qm merge --no-verify
 if out=$(Scripts/secret-scan.sh 2>&1); then fail "the history scan passed a key added in a merge"; fi
 [[ "$out" == *leaks\ found* && "$out" != *"$fake"* ]] || fail "merge scan: wrong failure or key shown"
+git reset -q --hard HEAD~1
+
+# A file name that only the merge commit adds.
+git checkout -qb side2; echo s > s.txt; git add s.txt; git commit -qm side2 >/dev/null 2>&1
+git checkout -q "$main"; echo m > m.txt; git add m.txt; git commit -qm main2 >/dev/null 2>&1
+git merge -q --no-commit side2 >/dev/null 2>&1; echo x > "$fake.txt"; git add -A; git commit -qm merge2 --no-verify
+if out=$(Scripts/secret-scan.sh 2>&1); then fail "the history scan passed a file name added in a merge"; fi
 git reset -q --hard HEAD~1
 
 echo clean > ok.txt
@@ -82,6 +97,10 @@ Scripts/secret-scan.sh >/dev/null 2>&1 || fail "the history scan failed a clean 
 # A hook of someone else is never replaced.
 echo "#!/bin/sh" > .git/hooks/pre-commit
 Scripts/install-git-hook.sh >/dev/null 2>&1 && fail "the installer replaced another pre-commit hook"
+# A pre-commit that is a link, even a broken one, may lead out of the clone.
+rm .git/hooks/pre-commit; ln -s "$tmp/../outside-$$" .git/hooks/pre-commit
+Scripts/install-git-hook.sh >/dev/null 2>&1 && fail "the installer wrote through a link"
+[[ ! -e "$tmp/../outside-$$" ]] || fail "a file outside the clone was made"
 # A hooks folder outside this clone serves other repositories too: leave it alone.
 shared=$(mktemp -d)
 git config core.hooksPath "$shared"

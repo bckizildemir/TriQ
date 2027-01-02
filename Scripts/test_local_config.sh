@@ -43,20 +43,26 @@ plist() { # plist <environment> <project> <project number> <key>
 }
 staging_number=$(sed -n 's/^TRIQ_EXPECTED_STAGING_FIREBASE_APP_ID *= *1:\([0-9]*\):.*/\1/p' TTB/Secrets.xcconfig.template)
 staging=TTB/GoogleService-Info-Staging.plist
-plist Production ttbp-9d652 123456789012 "$(key prod)" > "$scratch/real.plist"
+# The production project number is pinned in the guard, as the staging one is in the template.
+number=$(sed -n 's/^prod_number=//p' Scripts/check_release_config.sh)
+plist Production ttbp-9d652 "$number" "$(key prod)" > "$scratch/real.plist"
 plist Staging triq-staging-20261217 "$staging_number" "$(key stage)" > "$scratch/staging.plist"
 cp "$scratch/staging.plist" "$staging"
 cp "$scratch/real.plist" "$prod"
 release >/dev/null || fail "Release refused a complete production plist"
 
 # A production plist with parts of another project.
-plist Production ttbp-9d652 "$staging_number" "$(key prod)" > "$prod"
-refused "staging app"
+for other in "$staging_number" 123456789012; do
+  plist Production ttbp-9d652 "$other" "$(key prod)" > "$prod"
+  refused "app of another project"
+done
+sed 's/:ios:[0-9a-f]*</:ios:</' "$scratch/real.plist" > "$prod"
+refused "app of another project"
 sed 's/ttbp-9d652.firebasestorage.app/other.firebasestorage.app/' "$scratch/real.plist" > "$prod"
 refused "Storage bucket"
-sed 's/1:123456789012:/1:999999999999:/' "$scratch/real.plist" > "$prod"
-refused "different projects"
-plist Production ttbp-9d652 123456789012 AIza-short > "$prod"
+sed "s/<string>$number</<string>999999999999</" "$scratch/real.plist" > "$prod"
+refused "GCM_SENDER_ID"
+plist Production ttbp-9d652 "$number" AIza-short > "$prod"
 refused "no real API key"
 
 # One key in both files: a Debug build would talk to production, or a Release build to staging.
@@ -67,6 +73,24 @@ plist Staging triq-staging-20261217 "$staging_number" "$(key prod)" > "$staging"
 out=$(debug) && fail "Debug accepted the production key in the staging plist"
 [[ "$out" == *"same API key"* ]] || fail "wrong refusal: $out"
 refused "same API key"
+# The same file in the other forms Xcode accepts: one line, and binary.
+for form in compact binary; do
+  python3 -I - "$form" "$staging" "$prod" <<'PY'
+import plistlib, sys
+for path in sys.argv[2:]:
+    data = plistlib.load(open(path, "rb"))
+    if sys.argv[1] == "binary":
+        raw = plistlib.dumps(data, fmt=plistlib.FMT_BINARY)
+    else:
+        raw = b"".join(line.strip() for line in plistlib.dumps(data).splitlines())
+    open(path, "wb").write(raw)
+PY
+  out=$(debug) && fail "Debug accepted one key in both plists ($form)"
+  [[ "$out" == *"same API key"* ]] || fail "wrong refusal ($form): $out"
+done
+echo "not a plist" > "$staging"
+out=$(debug) && fail "Debug accepted a staging plist it cannot read"
+[[ "$out" == *"cannot be read"* ]] || fail "wrong refusal: $out"
 Scripts/local-config.sh --placeholders >/dev/null
 cp Config/Firebase/GoogleService-Info-Staging.example.plist "$staging"
 cp Config/Firebase/GoogleService-Info-Production.example.plist "$prod"

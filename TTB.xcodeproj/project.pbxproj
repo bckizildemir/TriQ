@@ -309,7 +309,6 @@
 				"$(SRCROOT)/Scripts/check_release_config.sh",
 				"$(SRCROOT)/TTB/GoogleService-Info-Production.plist",
 				"$(SRCROOT)/TTB/GoogleService-Info-Staging.plist",
-				"$(SRCROOT)/TTB/Secrets.xcconfig.template",
 			);
 			name = "Check Firebase config";
 			outputFileListPaths = (

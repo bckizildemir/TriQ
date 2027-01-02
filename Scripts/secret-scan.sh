@@ -43,14 +43,20 @@ if [[ -z "${1:-}" && "$(git rev-parse --is-shallow-repository)" == true ]]; then
   echo "secret-scan: shallow clone; fetch the full history first (git fetch --unshallow)" >&2
   exit 2
 fi
+# File names and commit messages are public too. First, because the passes below print the name of a file they refuse.
+# -m: also the files a merge commit adds by hand.
+if [[ "${1:-}" == --staged ]]; then
+  names() { git diff --cached --name-only; }
+else
+  names() { git log -m --full-history --name-only --format='%H%n%B' HEAD; }
+fi
+if ! names | "$dir/gitleaks" stdin --config .gitleaks-own.toml --ignore-gitleaks-allow --redact --no-banner; then
+  echo "secret-scan: a file name or a commit message holds a key" >&2
+  exit 1
+fi
+
 status=0
 for config in .gitleaks.toml .gitleaks-own.toml; do
   "$dir/gitleaks" git "${mode[@]}" --config "$config" --ignore-gitleaks-allow --redact --no-banner --verbose . || status=1
 done
-# Commit messages and file names are public too, and the passes above read only file contents.
-if [[ -z "${1:-}" ]]; then
-  git log --full-history --name-only --format='%H%n%B' HEAD \
-    | "$dir/gitleaks" stdin --config .gitleaks-own.toml --ignore-gitleaks-allow --redact --no-banner \
-    || { echo "secret-scan: a commit message or a file name holds a key" >&2; status=1; }
-fi
 exit "$status"
