@@ -5,7 +5,7 @@
 #        Scripts/secret-scan.sh --staged   only what the next commit adds (hook)
 # exit:  0 clean, 1 a finding, 2 gitleaks could not be installed.
 #
-# Values are always redacted. Config: .gitleaks.toml. Known old findings: .gitleaksignore (fingerprints only).
+# Values are always redacted. Config: .gitleaks.toml (default rules), then .gitleaks-own.toml. Known old findings: .gitleaksignore (fingerprints only).
 # The first run downloads gitleaks into ~/.cache/triq-gitleaks/ and checks its sha256.
 set -euo pipefail
 
@@ -43,4 +43,14 @@ if [[ -z "${1:-}" && "$(git rev-parse --is-shallow-repository)" == true ]]; then
   echo "secret-scan: shallow clone; fetch the full history first (git fetch --unshallow)" >&2
   exit 2
 fi
-"$dir/gitleaks" git "${mode[@]}" --config .gitleaks.toml --ignore-gitleaks-allow --redact --no-banner --verbose .
+status=0
+for config in .gitleaks.toml .gitleaks-own.toml; do
+  "$dir/gitleaks" git "${mode[@]}" --config "$config" --ignore-gitleaks-allow --redact --no-banner --verbose . || status=1
+done
+# Commit messages and file names are public too, and the passes above read only file contents.
+if [[ -z "${1:-}" ]]; then
+  git log --full-history --name-only --format='%H%n%B' HEAD \
+    | "$dir/gitleaks" stdin --config .gitleaks-own.toml --ignore-gitleaks-allow --redact --no-banner \
+    || { echo "secret-scan: a commit message or a file name holds a key" >&2; status=1; }
+fi
+exit "$status"

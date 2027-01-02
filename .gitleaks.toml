@@ -1,38 +1,4 @@
-# Gitleaks config for Scripts/secret-scan.sh (pre-commit hook and CI job `secrets`).
-# The default rules, one widened and four added. This repo adds no allowlist: known old findings are fingerprints in
-# .gitleaksignore. gitleaks' own default allowlist still applies (for example lock files such as package-lock.json).
+# First pass of Scripts/secret-scan.sh: the default gitleaks rules, which skip some files (for example lock files).
+# The second pass, .gitleaks-own.toml, skips nothing. Known old findings are fingerprints in .gitleaksignore.
 [extend]
 useDefault = true
-
-# The default rule needs a quote, space or newline after the key, so it misses a key inside a plist
-# (<string>...</string>), a URL or a JSON value followed by a comma.
-[[rules]]
-id = "gcp-api-key"
-description = "Google API key"
-regex = '''(AIza[\w-]{35})'''
-keywords = ["aiza"]
-
-# Kinds this project uses that the default rules miss when the value stands alone (Documentation/API_KEY_SETUP.md).
-[[rules]]
-id = "ai-provider-key"
-description = "Groq or OpenRouter API key"
-regex = '''\b(gsk_[A-Za-z0-9]{40,}|sk-or-v1-[0-9a-f]{64})'''
-keywords = ["gsk_", "sk-or-v1-"]
-
-[[rules]]
-id = "posthog-key"
-description = "PostHog project (phc_) or personal (phx_) key"
-regex = '''\b(ph[cx]_[A-Za-z0-9]{32,})'''
-keywords = ["phc_", "phx_"]
-
-[[rules]]
-id = "sentry-dsn"
-description = "Sentry DSN"
-regex = '''https://([0-9a-f]{32})@[\w.-]*sentry\.io/\d+'''
-keywords = ["sentry.io"]
-
-[[rules]]
-id = "google-oauth"
-description = "Google OAuth client secret or refresh token"
-regex = '''(GOCSPX-[\w-]{28}|\b1//0[\w-]{40,})'''
-keywords = ["gocspx-", "1//0"]

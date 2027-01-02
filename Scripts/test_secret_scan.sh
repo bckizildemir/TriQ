@@ -7,7 +7,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 mkdir -p "$tmp/Scripts" "$tmp/.githooks"
-cp "$root/.gitleaks.toml" "$tmp/"
+cp "$root/.gitleaks.toml" "$root/.gitleaks-own.toml" "$tmp/"
 cp "$root/Scripts/secret-scan.sh" "$root/Scripts/install-git-hook.sh" "$tmp/Scripts/"
 cp "$root/.githooks/pre-commit" "$tmp/.githooks/"
 cd "$tmp"
@@ -41,13 +41,28 @@ body=q7Rk2Zt9Xw4Lm8Vb3Nc6Hd1Jf5Gs0PyTuAeQiWoKx7Rz2Mt9Bw4Cv8N
 hex=3f9a1c7e5b2d8046f1e3a9c5b7d2086e
 for token in "gsk_${body:0:52}" "sk-or-v1-$hex$hex" "phx_${body:0:47}" "phc_${body:0:43}" \
   "https://$hex@o1234567.ingest.de.sentry.io/4507123456" "sntryu_$hex$hex" \
-  "GOCSPX-${body:0:28}" "1//0${body:0:50}"; do
+  "GOCSPX-${body:0:28}" "1//0${body:0:50}" "Authorization: Bearer ya29.${body:0:50}"; do
   echo "$token" > leak.txt
   git add leak.txt
   if out=$(git commit -qm leak 2>&1); then fail "the hook let a fake token through: ${token:0:8}"; fi
   [[ "$out" == *leaks\ found* && "$out" != *"$token"* ]] || fail "wrong failure or token shown: ${token:0:8}"
   git reset -q --hard
 done
+# A file the default rules skip.
+echo "{ \"x\": \"$fake\" }" > package-lock.json
+git add package-lock.json
+if out=$(git commit -qm leak 2>&1); then fail "the hook let a fake key through in package-lock.json"; fi
+[[ "$out" != *"$fake"* ]] || fail "the output shows the key"
+git reset -q --hard
+# A commit message and a file name: no hook sees them, the history scan does.
+git commit -q --allow-empty --no-verify -m "use $fake"
+if out=$(Scripts/secret-scan.sh 2>&1); then fail "the history scan passed a key in a commit message"; fi
+[[ "$out" == *leaks\ found* && "$out" != *"$fake"* ]] || fail "message scan: wrong failure or key shown"
+git reset -q --hard HEAD~1
+echo x > "$fake.txt"; git add -A; git commit -qm name --no-verify
+if out=$(Scripts/secret-scan.sh 2>&1); then fail "the history scan passed a key in a file name"; fi
+[[ "$out" != *"$fake"* ]] || fail "name scan: key shown"
+git reset -q --hard HEAD~1
 # A key that enters only through a merge conflict resolution.
 main=$(git symbolic-ref --short HEAD)
 git checkout -qb side; echo side > c.txt; git add c.txt; git commit -qm side >/dev/null 2>&1
@@ -67,4 +82,10 @@ Scripts/secret-scan.sh >/dev/null 2>&1 || fail "the history scan failed a clean 
 # A hook of someone else is never replaced.
 echo "#!/bin/sh" > .git/hooks/pre-commit
 Scripts/install-git-hook.sh >/dev/null 2>&1 && fail "the installer replaced another pre-commit hook"
+# A hooks folder outside this clone serves other repositories too: leave it alone.
+shared=$(mktemp -d)
+git config core.hooksPath "$shared"
+Scripts/install-git-hook.sh >/dev/null 2>&1 && fail "the installer wrote into a shared hooks folder"
+[[ -z "$(ls "$shared")" ]] || fail "the shared hooks folder changed"
+git config --unset core.hooksPath; rmdir "$shared"
 echo "secret-scan tests: fake key refused by the hook and the history scan, clean repo passes"

@@ -35,10 +35,42 @@ refused "production project"
 # Right project, still the placeholder key.
 sed 's/triq-production-placeholder/ttbp-9d652/g' Config/Firebase/GoogleService-Info-Production.example.plist > "$prod"
 refused "no real API key"
-sed 's/A-PLACEHOLDER-NOT-A-REAL-KEY-0*/AIza-made-up/; s/1:000000000000:/1:123:/' "$prod" > "$scratch/real.plist"
+# Made-up keys, put together here so that no file holds one.
+key() { printf 'AIza%s' "$1_made_up_key_made_up_key_made_up_key_" | cut -c1-39; }
+plist() { # plist <environment> <project> <project number> <key>
+  sed "s/triq-[a-z]*-placeholder/$2/g; s/A-PLACEHOLDER-NOT-A-REAL-KEY-0*/$4/; s/000000000000</$3</; s/1:000000000000:/1:$3:/" \
+    "Config/Firebase/GoogleService-Info-$1.example.plist"
+}
+staging_number=$(sed -n 's/^TRIQ_EXPECTED_STAGING_FIREBASE_APP_ID *= *1:\([0-9]*\):.*/\1/p' TTB/Secrets.xcconfig.template)
+staging=TTB/GoogleService-Info-Staging.plist
+plist Production ttbp-9d652 123456789012 "$(key prod)" > "$scratch/real.plist"
+plist Staging triq-staging-20261217 "$staging_number" "$(key stage)" > "$scratch/staging.plist"
+cp "$scratch/staging.plist" "$staging"
 cp "$scratch/real.plist" "$prod"
 release >/dev/null || fail "Release refused a complete production plist"
-CONFIGURATION=Debug SRCROOT=/nonexistent sh Scripts/check_release_config.sh || fail "Debug was checked"
+
+# A production plist with parts of another project.
+plist Production ttbp-9d652 "$staging_number" "$(key prod)" > "$prod"
+refused "staging app"
+sed 's/ttbp-9d652.firebasestorage.app/other.firebasestorage.app/' "$scratch/real.plist" > "$prod"
+refused "Storage bucket"
+sed 's/1:123456789012:/1:999999999999:/' "$scratch/real.plist" > "$prod"
+refused "different projects"
+plist Production ttbp-9d652 123456789012 AIza-short > "$prod"
+refused "no real API key"
+
+# One key in both files: a Debug build would talk to production, or a Release build to staging.
+debug() { env CONFIGURATION=Debug SRCROOT="$PWD" sh Scripts/check_release_config.sh 2>&1; }
+cp "$scratch/real.plist" "$prod"
+debug >/dev/null || fail "Debug refused two separate plists"
+plist Staging triq-staging-20261217 "$staging_number" "$(key prod)" > "$staging"
+out=$(debug) && fail "Debug accepted the production key in the staging plist"
+[[ "$out" == *"same API key"* ]] || fail "wrong refusal: $out"
+refused "same API key"
+Scripts/local-config.sh --placeholders >/dev/null
+cp Config/Firebase/GoogleService-Info-Staging.example.plist "$staging"
+cp Config/Firebase/GoogleService-Info-Production.example.plist "$prod"
+debug >/dev/null || fail "Debug refused the placeholders, which CI and forks build on"
 
 # The compile-only override works only for an unsigned build that is not an archive.
 cp Config/Firebase/GoogleService-Info-Production.example.plist "$prod"
@@ -50,7 +82,7 @@ refused "production project" build NO
 # A real file is never overwritten; a placeholder is replaced by the stored file.
 mkdir -p "$scratch/store"
 cp "$scratch/real.plist" "$scratch/store/GoogleService-Info-Production.plist"
-cp "$scratch/real.plist" "$scratch/store/GoogleService-Info-Staging.plist"
+cp "$scratch/staging.plist" "$scratch/store/GoogleService-Info-Staging.plist"
 secrets=TTB/Secrets.xcconfig
 echo "TRIQ_EXPECTED_STAGING_FIREBASE_API_KEY = stored" > "$scratch/store/Secrets.xcconfig"
 Scripts/local-config.sh >/dev/null || fail "copy from the store failed"

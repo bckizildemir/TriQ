@@ -2,10 +2,16 @@
 # Turns on .githooks/pre-commit (the secret scan) for this clone; all its worktrees share it.
 # It adds one file beside the hooks that are already there. Do not set core.hooksPath instead: git then ignores
 # every other hook in .git/hooks, such as a commit-msg guard.
-# exit: 0 installed or already there, 1 another pre-commit hook is in the way.
+# exit: 0 installed or already there, 1 the hooks folder or the pre-commit hook is not ours to change.
 set -eu
 cd "$(dirname "$0")/.."
-hook=$(git rev-parse --git-path hooks)/pre-commit
+hooks=$(git rev-parse --path-format=absolute --git-path hooks)
+case "$hooks/" in
+  "$(git rev-parse --path-format=absolute --git-common-dir)"/*) ;;
+  *) echo "install-git-hook: hooks live outside this clone ($hooks) and may serve other repositories, so nothing
+  was installed; add a call to .githooks/pre-commit there yourself" >&2; exit 1 ;;
+esac
+hook=$hooks/pre-commit
 mark='# TriQ secret scan'
 if [ -e "$hook" ] && ! grep -qF "$mark" "$hook"; then
   echo "install-git-hook: $hook exists and is not ours; add a call to .githooks/pre-commit to it" >&2

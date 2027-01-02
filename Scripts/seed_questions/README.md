@@ -49,10 +49,10 @@ Without `TRIQ_SERVICE_ACCOUNT_FILE` the script reads `serviceAccountKey.json`, t
 ```bash
 gcloud auth login
 cd Scripts/seed_questions
-node seed_with_cli_token.js
-node seed_with_cli_token.js --clean
-node seed_with_cli_token.js --dry-run
+node seed_with_cli_token.js --dry-run   # preview: run this first
+node seed_with_cli_token.js             # writes to production
 ```
+`--clean` deletes every production question first, and there is no preview of it (see the warning at the end).
 
 ## Option C: Sync Existing Questions In Place (`sync_with_cli_token.js`)
 **Always writes to production.** Needs the owner's explicit yes.

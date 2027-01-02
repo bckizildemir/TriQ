@@ -17,6 +17,8 @@ identifiers that are not secret, such as the Firebase iOS API key.
 
 A secret that reached GitHub is burned, even for one minute and even after a history rewrite: revoke it first.
 
+Old commits still hold client identifiers from before 2027. They are in no file today, and the history was not rewritten.
+
 ## A new checkout or worktree
 
 ```bash
@@ -55,6 +57,7 @@ firebase deploy --only functions:<name>,functions:<name> --project staging
 
 ## What stops a key from coming back
 
-- `Scripts/secret-scan.sh` (gitleaks) runs before each commit and in the CI job `Secret scan (gitleaks)`.
+- `Scripts/secret-scan.sh` (gitleaks) runs before each commit and in the CI job `Secret scan (gitleaks)`. CI also reads
+  commit messages and file names.
 - GitHub push protection refuses known secret types. It does not refuse Google API keys, so the scan above has its own rule.
 - `Scripts/guard.sh` check 4 fails when git tracks a Firebase plist or `Secrets.xcconfig`.

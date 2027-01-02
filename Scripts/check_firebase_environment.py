@@ -41,7 +41,7 @@ def check(root):
         return plistlib.loads((root / name).read_bytes())
 
     # The Release guard is a build phase of the app target: without it a placeholder could be archived.
-    phase = "Check Release Firebase config */"
+    phase = "Check Firebase config */"
     if project.count(phase) != 2 or "Scripts/check_release_config.sh\\\"" not in project:
         raise WiringError("the TTB target must run Scripts/check_release_config.sh as a build phase")
 

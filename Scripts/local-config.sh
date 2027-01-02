@@ -54,7 +54,8 @@ if [[ -s TTB/Secrets.xcconfig ]] && ! grep -Eq "^$pin[[:space:]]*=[[:space:]]*[^
   bad=1
 fi
 
-[[ "$mode" == --placeholders ]] || Scripts/install-git-hook.sh
+# The files matter more than the hook: CI scans every PR anyway.
+[[ "$mode" == --placeholders ]] || Scripts/install-git-hook.sh || echo "local-config: no secret scan before commits" >&2
 
 if [[ "$bad" -ne 0 ]]; then
   cat >&2 <<EOF

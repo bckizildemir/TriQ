@@ -1,0 +1,35 @@
+# Second pass of Scripts/secret-scan.sh: the kinds of key this project uses (Documentation/API_KEY_SETUP.md), in every
+# file, and in commit messages and file names. It does not extend the default config, whose allowlist skips files.
+
+# The default rule needs a quote, space or newline after the key, so it misses a key inside a plist
+# (<string>...</string>), a URL or a JSON value followed by a comma.
+[[rules]]
+id = "gcp-api-key"
+description = "Google API key"
+regex = '''(AIza[\w-]{35})'''
+keywords = ["aiza"]
+
+# Kinds this project uses that the default rules miss when the value stands alone (Documentation/API_KEY_SETUP.md).
+[[rules]]
+id = "ai-provider-key"
+description = "Groq or OpenRouter API key"
+regex = '''\b(gsk_[A-Za-z0-9]{40,}|sk-or-v1-[0-9a-f]{64})'''
+keywords = ["gsk_", "sk-or-v1-"]
+
+[[rules]]
+id = "posthog-key"
+description = "PostHog project (phc_) or personal (phx_) key"
+regex = '''\b(ph[cx]_[A-Za-z0-9]{32,})'''
+keywords = ["phc_", "phx_"]
+
+[[rules]]
+id = "sentry-dsn"
+description = "Sentry DSN"
+regex = '''https://([0-9a-f]{32})@[\w.-]*sentry\.io/\d+'''
+keywords = ["sentry.io"]
+
+[[rules]]
+id = "google-oauth"
+description = "Google OAuth client secret, refresh token or access token"
+regex = '''(GOCSPX-[\w-]{28}|\b1//0[\w-]{40,}|\bya29\.[\w-]{30,})'''
+keywords = ["gocspx-", "1//0", "ya29."]

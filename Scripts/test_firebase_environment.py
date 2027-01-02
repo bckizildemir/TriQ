@@ -143,7 +143,7 @@ class FirebaseWiringTests(unittest.TestCase):
         target = self.root / FILES[1]
         target.write_text("".join(
             line for line in target.read_text().splitlines(True)
-            if not line.strip().endswith("/* Check Release Firebase config */,")
+            if not line.strip().endswith("/* Check Firebase config */,")
         ))
         self.run_guard(1, "build phase")
 

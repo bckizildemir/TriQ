@@ -5,7 +5,7 @@
  * Usage:
  *   node seed_with_cli_token.js               # upsert by contentId/text
  *   node seed_with_cli_token.js --clean       # wipe collection then seed
- *   node seed_with_cli_token.js --dry-run     # preview only
+ *   node seed_with_cli_token.js --dry-run     # preview only; refused together with --clean
  */
 
 const fs = require('fs');
@@ -189,6 +189,11 @@ async function listAllDocs(token) {
 // ─── Main ─────────────────────────────────────────────────────────────────────
 
 async function main() {
+  // --clean deletes before the dry-run preview is made, so the pair would empty the production collection.
+  if (isClean && isDryRun) {
+    console.error('Refused: --clean and --dry-run cannot be combined. Nothing was read or changed.');
+    process.exit(1);
+  }
   console.log('');
   console.log('📚  TTB Question Seed Script (Google Cloud CLI sign-in)');
   console.log('══════════════════════════════════════════════');
