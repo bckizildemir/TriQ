@@ -11690,13 +11690,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enable these to hear about new questions and add photos to your answers. You can always change this later in Settings."
+            "value" : "It's your choice. You can change it later in Settings."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yeni sorulardan haberdar olmak ve cevaplarına fotoğraf eklemek için bunları aç. İstediğin zaman Ayarlar'dan değiştirebilirsin."
+            "value" : "Seçim senin. İstediğin zaman Ayarlar'dan değiştirebilirsin."
           }
         }
       }
@@ -11735,53 +11735,19 @@
         }
       }
     },
-    "onboarding.permissions.photos.body" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Allow access so you can add images to your answers and profile."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cevaplarına ve profiline görsel eklemek için erişim ver."
-          }
-        }
-      }
-    },
-    "onboarding.permissions.photos.title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Photos"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fotoğraflar"
-          }
-        }
-      }
-    },
     "onboarding.permissions.title" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "If you're ready, let's enable a few things."
+            "value" : "If you're ready, let's turn on notifications."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hazırsan birkaç şeyi açalım."
+            "value" : "Hazırsan bildirimleri açalım."
           }
         }
       }
@@ -12037,23 +12003,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kapalı"
-          }
-        }
-      }
-    },
-    "onboarding.status.limited" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Limited"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sınırlı"
           }
         }
       }

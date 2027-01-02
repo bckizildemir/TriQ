@@ -42,12 +42,13 @@ the finish writes onboarding fields to `users/<uid>`. One disposable guest per r
 - `usage-data` step four, "Help improve TriQ". `onboarding-analytics-allow-button` ("Allow") gives consent, but
   only once the page stands still: every intro button is `[disabled]` while a page moves. `onboarding-analytics-not-now-button` ("Not now") is the other answer. Both go to
   the last step. Not now takes back an earlier Allow (#372) and leaves an earlier firm no alone.
-- `usage-data-home` after Not now, Home shows the sheet "Share anonymous usage data?" once
+- `usage-data-home` after Not now, Home shows the sheet "Share usage data?" once
   (`analytics-prompt-allow-button`, `analytics-prompt-decline-button` "No thanks"). Both lie above the place
   of the last intro button: a tap that lands there answers nothing. The sheet cannot be swiped
   away, it comes back after a relaunch until it is answered, and that answer is final.
-- `permissions` the last step has two "Allow" buttons (Notifications, Photos). They are optional;
-  a tap opens the system prompt. The recipe does not tap them.
+- `permissions` the last step has one "Allow" button (Notifications). It is optional; a tap opens the system
+  prompt. The recipe does not tap it. The app never asks for photo library access: both photo pickers work
+  without it.
 - `legal` `onboarding-continue-button` reads "See Today's Questions" and is `[disabled]` until the
   "Agree to the legal terms" button (`circle` → `checkmark.circle.fill`) is on. Next to it the text
   "By continuing, you agree to" with two `Link`s, "Terms of Service" and "Privacy Policy" (they open
@@ -80,7 +81,7 @@ Preconditions: a fresh run through `vt doctor` (exit 0, `appcheck:` line present
 - Three times: `vt tap --id onboarding-continue-button`. Expect `80 percent`, "Help improve TriQ" and
   `onboarding-analytics-allow-button`.
 - `vt tap --id onboarding-analytics-not-now-button` (the default answer; see "The usage-data answer" to
-  test consent). Expect `100 percent`, two "Allow" buttons
+  test consent). Expect `100 percent`, one "Allow" button
   (do not tap), no "Skip", and `See Today's Questions … [disabled]`.
 - `vt tap --label 'Agree to the legal terms' --element-type Button`. The button is now enabled.
   `vt shot onboarding-final-legal-on`.

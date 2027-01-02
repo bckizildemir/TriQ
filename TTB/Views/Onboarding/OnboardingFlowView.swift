@@ -270,14 +270,6 @@ struct OnboardingFlowView: View {
       ) {
         Task { await viewModel.requestNotificationPermission() }
       }
-
-      OnboardingPermissionCard(
-        title: OnboardingContent.photosTitle,
-        message: OnboardingContent.photosBody,
-        status: viewModel.photoStatus
-      ) {
-        Task { await viewModel.requestPhotoPermission() }
-      }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
   }
