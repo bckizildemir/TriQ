@@ -5,11 +5,20 @@ address when a new issue appears. The account signs in with Google.
 
 ## What is sent
 
-Crashes only: type, stack, device model, iOS and app version, and the SDK's random installation id. A kill for
-memory or a hang that the SDK infers after the fact (watchdog termination) counts as a crash and has no stack.
+Crashes only. A kill for memory or a hang that the SDK infers after the fact (watchdog termination) counts as a
+crash and has no stack. A report holds:
+
+- the crash type, the stack (function addresses, thread and queue names) and, for a bad memory access, the fault
+  address;
+- the device model, iOS and kernel version, screen size, locale, memory size and free memory, low power mode and
+  the jailbreak flag;
+- the app version and build, its start time and the binary's id;
+- the SDK's random installation id.
+
 `CrashReporting` turns tracing, sessions, replay, screenshots, view hierarchy, breadcrumbs and swizzling off;
 `CrashReportScrubber` blanks every message and drops the user's email, any other text, CPU registers, the folders
 in binary paths and the SDK's hash of the device. The project does not store IP addresses.
+Never call `SentrySDK.addBreadcrumb`: a watchdog report sends stored breadcrumbs past the scrubber.
 
 Sentry also derives a city from the sender's address on its side. The project's advanced data scrubbing rule
 `[Remove] [Anything] from [$user.geo.**]` (Settings > Projects > triq-ios > Security & Privacy) stops that. A new
