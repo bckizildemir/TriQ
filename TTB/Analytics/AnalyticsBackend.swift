@@ -32,6 +32,7 @@ struct PostHogBackend: AnalyticsBackend {
             if event.event == AnalyticsExceptionRedaction.exceptionEventName {
                 event.properties = AnalyticsExceptionRedaction.redactingMessages(in: event.properties)
             }
+            event.properties = AnalyticsExceptionRedaction.redactingListIDs(in: event.properties)
             return event
         }
         // The app uses no feature flags and no surveys, so no request for them.

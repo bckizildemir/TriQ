@@ -167,11 +167,11 @@ struct TrioPromptComposerView: View {
 
     private func generateIdeas() {
         Task {
-            await model.generateSuggestions(
+            let limitReached = await model.generateSuggestions(
                 for: model.trimmedDraft,
                 availableCategoryIDs: activeCategoryIDs
             )
-            if model.wasRefusedByDailyLimit { analytics.capture(.aiDailyLimitReached) }
+            if limitReached { analytics.capture(.aiDailyLimitReached) }
         }
         triggerHapticFeedback(style: .medium)
     }

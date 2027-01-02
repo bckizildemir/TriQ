@@ -19,8 +19,6 @@ final class TrioPromptModel: ObservableObject {
     // MARK: - Suggestion Chips
     @Published var suggestedVariations: [String] = []
     @Published private(set) var isGeneratingSuggestions: Bool = false
-    /// True when the server refused the last suggestion request because the daily limit is spent.
-    private(set) var wasRefusedByDailyLimit = false
     @Published var selectedVariation: String? = nil
     @Published var suggestedCategoryID: String? = nil
     @Published private(set) var hasManualCategoryOverride = false
@@ -239,23 +237,26 @@ final class TrioPromptModel: ObservableObject {
     }
 
     func generateVariations(for topic: String) async {
-        await generateSuggestions(
+        _ = await generateSuggestions(
             for: topic,
             availableCategoryIDs: Category.defaultCategories.map(\.id),
             isManualRefresh: true
         )
     }
 
+    /// True when the server refused this request because the daily limit is spent, also for a
+    /// request a newer one has replaced.
+    @discardableResult
     func generateSuggestions(
         for topic: String,
         availableCategoryIDs: [String],
         isManualRefresh: Bool = true
-    ) async {
+    ) async -> Bool {
         let trimmed = topic.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard wordCount(in: trimmed) >= minimumWordsForAutoSuggestions else { return }
+        guard wordCount(in: trimmed) >= minimumWordsForAutoSuggestions else { return false }
 
         suggestionRequestID += 1
-        await generateSuggestions(
+        return await generateSuggestions(
             for: trimmed,
             availableCategoryIDs: availableCategoryIDs,
             requestID: suggestionRequestID,
@@ -268,21 +269,20 @@ final class TrioPromptModel: ObservableObject {
         availableCategoryIDs: [String],
         requestID: Int,
         isManualRefresh: Bool
-    ) async {
+    ) async -> Bool {
         guard requestID == suggestionRequestID else {
-            return
+            return false
         }
         guard isAIAvailable else {
             isGeneratingSuggestions = false
-            return
+            return false
         }
         guard !hasReachedDailyLimit else {
             isGeneratingSuggestions = false
-            return
+            return false
         }
 
         error = nil
-        wasRefusedByDailyLimit = false
         isGeneratingSuggestions = true
         defer {
             if requestID == suggestionRequestID {
@@ -300,7 +300,7 @@ final class TrioPromptModel: ObservableObject {
             )
             try Task.checkCancellation()
             guard requestID == suggestionRequestID else {
-                return
+                return false
             }
             suggestedVariations = result.suggestions
             suggestedCategoryID = result.suggestedCategoryID
@@ -315,15 +315,16 @@ final class TrioPromptModel: ObservableObject {
             // no-op
         } catch {
             guard requestID == suggestionRequestID else {
-                return
+                return error.isAIDailyLimitRefusal
             }
             self.error = error.localizedDescription
-            wasRefusedByDailyLimit = error.isAIDailyLimitRefusal
             if isManualRefresh {
                 suggestedVariations = []
                 suggestedCategoryID = nil
             }
+            return error.isAIDailyLimitRefusal
         }
+        return false
     }
 
     func selectVariation(_ variation: String) {

@@ -147,6 +147,16 @@ struct AnalyticsTests {
         #expect(backend.calls.filter { $0 == "reset" } == ["reset"])
     }
 
+    /// The app can be closed between saving the new Allow and the reset: the launch finishes the job.
+    @Test func aLaunchFinishesAnOwedReset() throws {
+        let harness = try Harness()
+        harness.store.save(.granted)
+        harness.store.save(.denied)
+        harness.store.save(.granted)
+        harness.service.startIfConsented()
+        #expect(harness.backend.calls == ["start", "optIn", "reset"])
+    }
+
     @Test func accountDeletionResetsOnlyAStartedConsentedService() throws {
         let harness = try Harness()
         harness.service.resetIdentity()
@@ -176,6 +186,38 @@ struct AnalyticsTests {
         #expect(list?.first?["type"] as? String == "NSInternalInconsistencyException")
         #expect(list?.first?["stacktrace"] != nil)
         #expect(redacted["$exception_level"] as? String == "fatal")
+    }
+
+    /// A Swift trap's message is stored twice by the SDK: both copies go.
+    @Test func theSignalCopyOfACrashMessageIsRemoved() throws {
+        let properties: [String: Any] = [
+            "$exception_list": [
+                [
+                    "type": "Fatal error",
+                    "value": "Fatal error: users/abc123",
+                    "mechanism": [
+                        "type": "signal",
+                        "meta": ["signal": ["name": "SIGTRAP", "crash_info_message": "Fatal error: users/abc123"]]
+                    ] as [String: Any]
+                ] as [String: Any]
+            ]
+        ]
+        let redacted = AnalyticsExceptionRedaction.redactingMessages(in: properties)
+        let list = try #require(redacted["$exception_list"] as? [[String: Any]])
+        let mechanism = try #require(list.first?["mechanism"] as? [String: Any])
+        let signal = try #require((mechanism["meta"] as? [String: Any])?["signal"] as? [String: Any])
+        #expect(signal["crash_info_message"] == nil)
+        #expect(signal["name"] as? String == "SIGTRAP")
+    }
+
+    /// A card in a list has the list's id in its accessibility identifier, which autocapture sends.
+    @Test func listIDsAreCutFromTheElementChain() {
+        let chain = #"button:attr_id="question-card-share-questionList.1B2C-3D4E-q-17"attr__aria-label="question-card-share-questionList.1B2C-3D4E-q-17";UIView;button:attr_id="question-card-favorites-q-17""#
+        let redacted = AnalyticsExceptionRedaction.redactingListIDs(in: ["$elements_chain": chain])
+        #expect(
+            redacted["$elements_chain"] as? String
+                == #"button:attr_id="question-card-share-questionList"attr__aria-label="question-card-share-questionList";UIView;button:attr_id="question-card-favorites-q-17""#
+        )
     }
 
     @Test func missingOrInvalidKeyAndHostMakeAConfigurationNil() {
