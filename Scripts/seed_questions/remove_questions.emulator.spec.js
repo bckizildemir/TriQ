@@ -43,7 +43,10 @@ beforeEach(async () => {
 const SECRET = 'secret-answer';
 
 async function seed() {
-  const question = (contentId, extra = {}) => ({ contentId, source: 'seeded', category: 'Health', ...extra });
+  const question = (contentId, extra = {}) => ({
+    contentId, source: 'seeded', category: 'Health', text: `Soru ${contentId}`,
+    localizedTexts: { en: `Question ${contentId}` }, ...extra,
+  });
   const documents = {
     'questions/health-04': question('health-04', { favoriteUserIds: ['alice', 'bob'] }),
     'questions/health-04/userAnswers/alice': { userId: 'alice', answers: [SECRET] },
@@ -128,21 +131,33 @@ describe('remove_questions', () => {
     assert.deepEqual(await everything(), before_);
     assert.deepEqual(report, [
       {
-        id: 'health-04', documentIds: ['health-04'], answers: 2, favorites: 2, favoriteCopies: 1,
+        id: 'health-04', documentIds: ['health-04'], texts: ['Question health-04'], answers: 2, favorites: 2, favoriteCopies: 1,
         answerImages: 2, lists: 1, shares: 1, releases: 1, reports: 1,
       },
       {
-        id: 'health-05', documentIds: ['Xy12random'], answers: 1, favorites: 1, favoriteCopies: 0,
+        id: 'health-05', documentIds: ['Xy12random'], texts: ['Question health-05'], answers: 1, favorites: 1, favoriteCopies: 0,
         answerImages: 1, lists: 1, shares: 0, releases: 0, reports: 0,
       },
     ]);
   });
 
   test('the printed report has no user id and no answer text', async () => {
-    const text = reportLines(await remove({ commit: false })).join('\n');
+    const text = reportLines(await remove({ commit: false }), false).join('\n');
 
     assert.doesNotMatch(text, /alice|bob|carol|secret/);
     assert.match(text, /health-05: question document Xy12random/);
+  });
+
+  test('an unknown id is reported as not found and removes nothing', async () => {
+    const before_ = await everything();
+
+    const report = await remove({ ids: ['helth-04'], commit: true });
+
+    assert.deepEqual(await everything(), before_);
+    assert.deepEqual(reportLines(report, true), [
+      'helth-04: not found',
+      'Not found: helth-04. Nothing was removed for it.',
+    ]);
   });
 
   test('commit removes the named questions and what points at them, and nothing else', async () => {

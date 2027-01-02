@@ -128,6 +128,8 @@ node remove_questions.js --project triq-staging-20261217 <id> <id>            # 
 node remove_questions.js --project triq-staging-20261217 <id> <id> --commit   # delete
 ```
 
+The dry run prints the text of each question: check it before `--commit`. An unknown id is reported as not found.
+
 An id is a question's `contentId` or its document id. It removes the question with its answers, answer counts and
 answer images, and takes it out of favorites, question lists, shares, content releases and reports. It cannot be
 undone. It refuses a question a user wrote. A staging key is `serviceAccountKey.staging.json`, a production key

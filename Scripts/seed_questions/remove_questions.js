@@ -5,8 +5,9 @@
  * from questions.json does not do this: the seed scripts never delete a document.
  *
  * Only the ids given on the command line are touched. An id matches a question's document id or
- * its `contentId`. It is a dry run unless --commit is given. It prints counts and question ids,
- * never a user id or anything a user wrote. A question a user wrote is refused.
+ * its `contentId`. It is a dry run unless --commit is given. It prints counts, question ids and the
+ * text of each seed question, never a user id or anything a user wrote. A question a user wrote is
+ * refused.
  *
  * Prerequisites:
  *   1. npm install
@@ -107,6 +108,8 @@ async function countQuestion({ db, bucket, id, targets }) {
   const counts = {
     id,
     documentIds: [...targets.found.keys()],
+    // Seed text, so the reader sees which question an id stands for.
+    texts: [...targets.found.values()].map((data) => data.localizedTexts?.en ?? data.text ?? ''),
     answers: 0,
     favorites: 0,
     favoriteCopies: 0,
@@ -235,15 +238,49 @@ async function removeQuestions({ db, bucket, ids, commit, FieldValue, FieldPath 
   return report;
 }
 
-function reportLines(report) {
-  return report.flatMap((entry) => [
-    entry.documentIds.length > 0
-      ? `${entry.id}: question document ${entry.documentIds.join(', ')}`
-      : `${entry.id}: no question document found`,
+const LEFTOVER_COUNTS = [
+  'answers', 'answerImages', 'favoriteCopies', 'lists', 'shares', 'releases', 'reports',
+];
+
+function countLines(entry) {
+  return [
     `  answers ${entry.answers}, answer images ${entry.answerImages}`,
     `  favorites ${entry.favorites}, old favorite copies ${entry.favoriteCopies}`,
     `  lists ${entry.lists}, shares ${entry.shares}, releases ${entry.releases}, reports ${entry.reports}`,
-  ]);
+  ];
+}
+
+const hasLeftovers = (entry) => LEFTOVER_COUNTS.some((name) => entry[name] > 0);
+const ids = (entries) => entries.map((entry) => entry.id).join(', ');
+
+// The closing lines say what happened, so a mistyped id never reads as removed.
+function closingLines(report, commit) {
+  if (!commit) {
+    return ['Nothing changed. Add --commit to remove.'];
+  }
+  const found = report.filter((entry) => entry.documentIds.length > 0);
+  const missing = report.filter((entry) => entry.documentIds.length === 0);
+  const swept = missing.filter(hasLeftovers);
+  const untouched = missing.filter((entry) => !hasLeftovers(entry));
+  return [
+    found.length > 0 && `Removed: ${ids(found)}. The numbers above are what was there before.`,
+    swept.length > 0 && `Not found: ${ids(swept)}. Only what still pointed at it was removed.`,
+    untouched.length > 0 && `Not found: ${ids(untouched)}. Nothing was removed for it.`,
+  ].filter(Boolean);
+}
+
+function reportLines(report, commit) {
+  const questions = report.flatMap((entry) => {
+    if (entry.documentIds.length === 0) {
+      return [`${entry.id}: not found`, ...(hasLeftovers(entry) ? countLines(entry) : [])];
+    }
+    return [
+      `${entry.id}: question document ${entry.documentIds.join(', ')}`,
+      ...entry.texts.map((text) => `  "${text}"`),
+      ...countLines(entry),
+    ];
+  });
+  return [...questions, ...closingLines(report, commit)];
 }
 
 // ─── Main ────────────────────────────────────────────────────────────────────
@@ -290,10 +327,7 @@ async function main() {
     FieldValue,
     FieldPath,
   });
-  reportLines(report).forEach((line) => console.log(line));
-  console.log(args.commit
-    ? 'Removed. The numbers above are what was there before.'
-    : 'Nothing changed. Add --commit to remove.');
+  reportLines(report, args.commit).forEach((line) => console.log(line));
 }
 
 if (require.main === module) {
