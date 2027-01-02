@@ -1297,6 +1297,7 @@ struct QuestionCardExpandedView: View {
             }
             // The reader can have discarded the answer meanwhile.
             guard closes, !isClosing else { return }
+            analytics.capture(.answerSaved(hasImage: submitted.indices.contains { submitted[$0].image.isPresent }))
             Haptics.playSuccess(for: "save-success")
             dismissFullscreen()
         }

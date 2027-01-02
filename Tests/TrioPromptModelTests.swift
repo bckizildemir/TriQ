@@ -324,6 +324,30 @@ struct TrioPromptModelTests {
     }
 
     @Test
+    func onlyADailyLimitRefusalIsReportedToTheCaller() async {
+        let suggestionService = MockAISuggestionService()
+        await suggestionService.setFailure(.refused(.dailyLimit))
+
+        let model = TrioPromptModel(
+            aiService: MockAIService(),
+            suggestionService: suggestionService,
+            usageService: nil,
+            apiKeyValidator: { true }
+        )
+
+        let limitRefusal = await model.generateSuggestions(
+            for: "best travel memories", availableCategoryIDs: ["Daily"]
+        )
+        #expect(limitRefusal)
+
+        await suggestionService.setFailure(.refused(.serviceBusyToday))
+        let otherRefusal = await model.generateSuggestions(
+            for: "best travel memories", availableCategoryIDs: ["Daily"]
+        )
+        #expect(!otherRefusal)
+    }
+
+    @Test
     func generateVariationsFailureSurfacesErrorAndClearsSuggestions() async {
         let suggestionService = MockAISuggestionService()
         await suggestionService.setShouldFail(true)

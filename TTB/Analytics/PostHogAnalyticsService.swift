@@ -36,6 +36,15 @@ final class PostHogAnalyticsService: AnalyticsService {
             isStarted = true
         }
         backend.optIn()
+        // A user who allows again after a withdrawal starts under a new anonymous id: the old one
+        // stays in the SDK's storage while it is opted out. The reset comes after `optIn()`, so its
+        // request goes out under consent. Not on a first Allow: the SDK has then already recorded
+        // the install, and a reset would split one person into two. Here, and not only on a new
+        // answer, so a launch finishes a reset the app was closed before.
+        if consentStore.needsNewIdentity {
+            backend.reset()
+            consentStore.clearNeedsNewIdentity()
+        }
     }
 
     func capture(_ event: AnalyticsEvent) {
@@ -47,10 +56,6 @@ final class PostHogAnalyticsService: AnalyticsService {
         switch consent {
         case .granted:
             startAndOptIn()
-            // A user who allows again after a withdrawal starts under a new anonymous id: the old
-            // one stays in the SDK's storage while it is opted out. The reset comes after `optIn()`
-            // because the SDK ignores it for an opted-out client.
-            backend.reset()
         case .denied, .undetermined:
             guard isStarted else { return }
             // Only `optOut()`: `reset()` reloads feature flags with no opt-out check, so it would
