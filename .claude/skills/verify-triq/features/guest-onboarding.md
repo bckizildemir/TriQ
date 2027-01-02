@@ -3,7 +3,8 @@
 **List sharing is off** (`TTB/App/ListSharing.swift`), so the intro has no sharing page: welcome, example, value,
 usage data, permissions, 20 percent each.
 
-A first launch on a fresh device shows the sign-in screen. "Continue as Guest" signs in
+A first launch on a fresh device asks the 18+ question before anything else; "I am 18 or older" opens the
+sign-in screen. "Continue as Guest" signs in
 anonymously, then a five-step intro runs: welcome, example, value, usage data, permissions. The last
 step needs the legal toggle, and "See Today's Questions" lands on Home. Every other feature starts
 here. Proved end to end on 2026-10-15 (run `2026-10-15-005622-39fa`, iPhone 12, iOS 26.5, English)
@@ -18,6 +19,11 @@ the finish writes onboarding fields to `users/<uid>`. One disposable guest per r
 
 ## Sub-features
 
+- `age-gate` "TriQ is for people aged 18 and over" with `age-gate-adult-button` and
+  `age-gate-under-age-button`. The second one asks "Are you under 18?" once more in an alert with Cancel; after that only "TriQ is for
+  adults" and `age-gate-support-link` show, also after a relaunch. The answer is per device and per
+  `AppConfig.legalVersion` (`ageGate.answer`, `ageGate.legalVersion` in the app's defaults). To answer again on the
+  same device, uninstall the app.
 - `login` the sign-in screen: "Welcome", "Username or email field", "Password field", an eye button
   ("Show password" `eye` / "Hide password" `eye.slash`), "Sign In", "Don't have an account?",
   "Continue as Guest". Only the eye has an identifier.
@@ -57,8 +63,9 @@ the finish writes onboarding fields to `users/<uid>`. One disposable guest per r
 ## Driving it with axe
 
 Preconditions: a fresh run through `vt doctor` (exit 0, `appcheck:` line present). `vt ui` shows
-`Button | Continue as Guest`.
+`age-gate-adult-button`.
 
+- `vt shot age-gate`, then `vt tap --id age-gate-adult-button`. Expect the sign-in screen.
 - `vt shot login`. Sign-in form (optional, reads staging): `vt tap --label 'Username or email field'`,
   `axe type 'nobodyxyzq'`, `vt tap --label 'Show password'`, `vt tap --label 'Password field'`,
   `axe type 'milk1234'`, `vt tap --once --label 'Sign In' --element-type Button`. Expect the "Error" /
