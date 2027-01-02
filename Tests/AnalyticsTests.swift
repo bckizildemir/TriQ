@@ -123,6 +123,30 @@ struct AnalyticsTests {
         #expect(Array(harness.backend.calls.dropFirst(callsBefore.count).prefix(2)) == ["optIn", "reset"])
     }
 
+    /// A reset on the first Allow gave "Application Installed" and everything after it two ids.
+    @Test func theFirstAllowKeepsTheAnonymousId() throws {
+        let harness = try Harness()
+        harness.model.allow()
+        #expect(harness.backend.calls == ["start", "optIn", "capture"])
+    }
+
+    @Test func allowAfterAWithdrawalAndARelaunchResetsOnce() throws {
+        let harness = try Harness()
+        harness.model.allow()
+        harness.model.set(.denied)
+
+        let backend = FakeAnalyticsBackend()
+        let relaunched = PostHogAnalyticsService(
+            configuration: harness.configuration,
+            consentStore: harness.store,
+            backend: backend
+        )
+        let model = AnalyticsConsentModel(store: harness.store, service: relaunched)
+        model.allow()
+        relaunched.consentDidChange(to: .granted)
+        #expect(backend.calls.filter { $0 == "reset" } == ["reset"])
+    }
+
     @Test func accountDeletionResetsOnlyAStartedConsentedService() throws {
         let harness = try Harness()
         harness.service.resetIdentity()

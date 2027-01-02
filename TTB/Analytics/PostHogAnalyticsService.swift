@@ -49,8 +49,12 @@ final class PostHogAnalyticsService: AnalyticsService {
             startAndOptIn()
             // A user who allows again after a withdrawal starts under a new anonymous id: the old
             // one stays in the SDK's storage while it is opted out. The reset comes after `optIn()`
-            // because the SDK ignores it for an opted-out client.
-            backend.reset()
+            // because the SDK ignores it for an opted-out client. Not on a first Allow: the SDK has
+            // then already recorded the install, and a reset would split one person into two.
+            if consentStore.needsNewIdentity {
+                backend.reset()
+                consentStore.clearNeedsNewIdentity()
+            }
         case .denied, .undetermined:
             guard isStarted else { return }
             // Only `optOut()`: `reset()` reloads feature flags with no opt-out check, so it would
