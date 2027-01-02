@@ -56,19 +56,34 @@ async function clear(host, path) {
   assert.ok(response.ok, `clearing ${path} failed: ${response.status}`);
 }
 
-// The app's own sign-in call for a guest.
-async function signUpGuest() {
+// The calls the app's Auth SDK makes.
+async function client(path, body) {
   const response = await fetch(
-    `http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo`,
-    { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }
+    `http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/${path}?key=demo`,
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
   );
-  assert.ok(response.ok, `anonymous sign-up failed: ${response.status}`);
-  const uid = (await response.json()).localId;
-  await db.doc(`users/${uid}`).set({ username: "Guest User" });
+  return response.json();
+}
+
+const refresh = (refreshToken) =>
+  client("securetoken.googleapis.com/v1/token", { grant_type: "refresh_token", refresh_token: refreshToken });
+
+async function signUpGuest() {
+  return (await signUpGuestSession()).uid;
+}
+
+async function signUpGuestSession() {
+  const session = await client("identitytoolkit.googleapis.com/v1/accounts:signUp", { returnSecureToken: true });
+  assert.ok(session.localId, `anonymous sign-up failed: ${JSON.stringify(session.error)}`);
+  await seedData(session.localId);
+  return { uid: session.localId, idToken: session.idToken, refreshToken: session.refreshToken };
+}
+
+async function seedData(uid) {
+  await db.doc(`users/${uid}`).set({ username: "Guest User", isAnonymous: true });
   await db.doc(`users/${uid}/notificationDevices/phone`).set({ token: "t" });
   await db.doc(`questions/q1/userAnswers/${uid}`).set({ userId: uid, answers: ["a", "b", "c"] });
   await bucket.file(`answers/${uid}/q1/slot_0.jpg`).save("jpg");
-  return uid;
 }
 
 function monthsFromNow(months) {
@@ -139,5 +154,78 @@ describe("idle guest cleanup", () => {
     assert.equal(summary.deleted, 1);
     assert.deepEqual(await exists(guest), GONE);
     assert.deepEqual(await exists(member), KEPT);
+  });
+
+  test("a guest cannot come back or register while the data goes", async () => {
+    const guest = await signUpGuestSession();
+    const attempts = [];
+    const watched = {
+      file: (...args) => bucket.file(...args),
+      async deleteFiles(options) {
+        if (attempts.length === 0) {
+          const token = await refresh(guest.refreshToken);
+          const link = await client("identitytoolkit.googleapis.com/v1/accounts:update", {
+            idToken: guest.idToken,
+            email: "late@example.com",
+            password: "secret123",
+          });
+          attempts.push(token.error?.message ?? "REFRESHED", link.error?.message ?? "LINKED");
+        }
+        return bucket.deleteFiles(options);
+      },
+    };
+
+    const summary = await run({ mode: "delete", now: monthsFromNow(13), bucket: watched });
+
+    assert.deepEqual(attempts, ["USER_DISABLED", "USER_DISABLED"]);
+    assert.equal(summary.deleted, 1);
+    assert.equal(summary.cameBackAfterDataRemoved, 0);
+    assert.deepEqual(await exists(guest.uid), GONE);
+  });
+
+  test("the next run enables a guest that a stopped run left disabled", async () => {
+    const guest = await signUpGuestSession();
+    let reached;
+    const removing = new Promise((resolve) => {
+      reached = resolve;
+    });
+    // The run stops here for good, as when the function is killed.
+    const stops = {
+      file: (...args) => bucket.file(...args),
+      deleteFiles: () => {
+        reached();
+        return new Promise(() => {});
+      },
+    };
+    run({ mode: "delete", now: monthsFromNow(13), bucket: stops });
+    await removing;
+    assert.equal((await auth.getUser(guest.uid)).disabled, true);
+
+    const nextDay = new Date(monthsFromNow(13).getTime() + 24 * 60 * 60 * 1000);
+    const summary = await run({ now: nextDay });
+
+    const user = await auth.getUser(guest.uid);
+    assert.equal(summary.restored, 1);
+    assert.equal(user.disabled, false);
+    assert.equal(user.displayName, undefined);
+    assert.equal(user.customClaims?.idleGuestCleanup, undefined);
+    assert.ok((await refresh(guest.refreshToken)).id_token, "the guest can use the app again");
+  });
+
+  test("a custom-token account whose profile says it is not a guest is kept", async () => {
+    const session = await client("identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken", {
+      token: await auth.createCustomToken("custom-user"),
+      returnSecureToken: true,
+    });
+    assert.ok(session.idToken, `custom sign-in failed: ${JSON.stringify(session.error)}`);
+    await seedData("custom-user");
+    await db.doc("users/custom-user").set({ isAnonymous: false });
+    // Auth alone cannot tell this account from a guest.
+    assert.equal((await auth.getUser("custom-user")).providerData.length, 0);
+
+    const summary = await run({ mode: "delete", now: monthsFromNow(13) });
+
+    assert.equal(summary.keptByProfile, 1);
+    assert.deepEqual(await exists("custom-user"), KEPT);
   });
 });

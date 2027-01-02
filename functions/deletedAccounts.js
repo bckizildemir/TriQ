@@ -37,6 +37,31 @@ async function markAccountDeleted({ db, uid, now = new Date() }) {
 }
 
 /**
+ * Marks the uid only when no live marker is there, and returns the end of the marker it wrote, or
+ * null. The idle guest job uses this so it never takes over a deletion someone else started.
+ */
+async function markAccountDeletedIfUnmarked({ db, uid, now = new Date() }) {
+  const payload = markerPayload(now);
+  return db.runTransaction(async (transaction) => {
+    if (markerIsLive(await transaction.get(markerRef(db, uid)), now)) {
+      return null;
+    }
+    transaction.set(markerRef(db, uid), payload);
+    return payload.expiresAt;
+  });
+}
+
+/** Removes the marker only while it is still the one that ends at `expiresAt`. */
+async function unmarkAccountDeletedIfOwn({ db, uid, expiresAt }) {
+  await db.runTransaction(async (transaction) => {
+    const snapshot = await transaction.get(markerRef(db, uid));
+    if (markerEndMillis(snapshot.data()?.expiresAt) === expiresAt.getTime()) {
+      transaction.delete(markerRef(db, uid));
+    }
+  });
+}
+
+/**
  * Reads the profile and publishes the marker together. A failed read writes nothing, so one
  * deletion cannot lift a marker another deletion already published.
  */
@@ -98,7 +123,9 @@ module.exports = {
   assertLiveAccountInTransaction,
   isAccountDeleted,
   markAccountDeleted,
+  markAccountDeletedIfUnmarked,
   readProfileAndMarkDeleted,
   unmarkAccountDeleted,
+  unmarkAccountDeletedIfOwn,
   withLiveAccount,
 };
