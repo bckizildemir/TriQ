@@ -325,7 +325,7 @@
     ["aria-label", "alt"].forEach((name) => {
       $$(`[data-${name}-tr]`).forEach((node) => node.setAttribute(name, node.getAttribute(`data-${name}-${code}`)));
     });
-    $$("[data-legal]").forEach((link) => { link.href = `${link.dataset.legal}#${code}`; });
+    $$("[data-legal]").forEach((link) => { link.hash = code === "en" ? "en" : "tr"; });
     $$(".langs button").forEach((button) => button.setAttribute("aria-pressed", button.value === code));
     $$(".qc:not(.gone)", stack).forEach(fillCard);
     if (APP_STORE_URL) {

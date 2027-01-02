@@ -16,7 +16,7 @@
     const lang = [wanted, stored].find((id) => articles.some((article) => article.id === id)) || (isTurkish ? "tr" : "en");
 
     document.documentElement.lang = lang;
-    brand.href = `/?lang=${lang}`;
+    brand.search = lang === "en" ? "?lang=en" : "?lang=tr";
     for (const article of articles) {
       article.hidden = article.id !== lang;
       if (!article.hidden) document.title = article.dataset.title;
