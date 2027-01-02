@@ -15,6 +15,10 @@ Sentry also derives a city from the sender's address on its side. The project's 
 `[Remove] [Anything] from [$user.geo.**]` (Settings > Projects > triq-ios > Security & Privacy) stops that. A new
 project needs the same rule, and the org's "Prevent Storing of IP Addresses" and default scrubbers.
 
+The installation id stays the same from launch to launch, so `PrivacyInfo.xcprivacy` declares crash data as linked
+to identity. The App Privacy answers in App Store Connect must say the same: Crash Data, linked to the user, not
+used for tracking, for App Functionality.
+
 | Build | Sends | Environment |
 | --- | --- | --- |
 | Release (TestFlight, App Store) | yes | `production` |
