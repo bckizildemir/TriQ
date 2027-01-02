@@ -22,7 +22,7 @@ struct OnboardingPermissionCard: View {
         .font(.subheadline)
         .foregroundStyle(.secondary)
 
-      if let status, status != .authorized, status != .limited {
+      if let status, status != .authorized {
         AuthSecondaryChipButton(
           title: status.actionTitle,
           isLoading: false,
@@ -46,7 +46,7 @@ struct OnboardingPermissionCard: View {
   @ViewBuilder
   private var statusIndicator: some View {
     switch status {
-    case .authorized?, .limited?:
+    case .authorized?:
       Image(systemName: "checkmark.circle.fill")
         .font(.body)
         .foregroundStyle(.green)

@@ -71,9 +71,6 @@ struct OnboardingContent {
   static var notificationsTitle: String { String(localized: "onboarding.permissions.notifications.title") }
   static var notificationsBody: String { String(localized: "onboarding.permissions.notifications.body") }
 
-  static var photosTitle: String { String(localized: "onboarding.permissions.photos.title") }
-  static var photosBody: String { String(localized: "onboarding.permissions.photos.body") }
-
   static var legalPrefix: String { String(localized: "onboarding.legal.prefix") }
   static var legalMiddle: String { String(localized: "onboarding.legal.middle") }
   static var legalSuffix: String { String(localized: "onboarding.legal.suffix") }

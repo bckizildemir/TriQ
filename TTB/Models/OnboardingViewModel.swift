@@ -1,4 +1,3 @@
-import Photos
 import SwiftUI
 import UIKit
 import UserNotifications
@@ -19,7 +18,6 @@ final class OnboardingViewModel: ObservableObject {
   /// `nil` until iOS answers.
   @Published private(set) var notificationStatus: OnboardingPermissionStatus?
   private var notificationQuestion = 0
-  @Published private(set) var photoStatus: OnboardingPermissionStatus = .notDetermined
   @Published private(set) var isCompleting = false
   @Published var errorMessage: String?
 
@@ -158,7 +156,6 @@ final class OnboardingViewModel: ObservableObject {
   }
 
   func refreshPermissionStatuses() async {
-    photoStatus = currentPhotoStatus()
     notificationQuestion += 1
     let question = notificationQuestion
     let answer = await readNotificationStatus()
@@ -175,28 +172,11 @@ final class OnboardingViewModel: ObservableObject {
       } catch {
         errorMessage = String(localized: "onboarding.error.permissionRequest")
       }
-    case .authorized, .limited:
+    case .authorized:
       break
     case .denied:
       openAppSettings()
     }
-    await refreshPermissionStatuses()
-  }
-
-  func requestPhotoPermission() async {
-    let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
-
-    switch status {
-    case .notDetermined:
-      _ = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
-    case .denied, .restricted:
-      openAppSettings()
-    case .authorized, .limited:
-      break
-    @unknown default:
-      break
-    }
-
     await refreshPermissionStatuses()
   }
 
@@ -221,21 +201,6 @@ final class OnboardingViewModel: ObservableObject {
     case .authorized, .provisional, .ephemeral:
       return .authorized
     case .denied:
-      return .denied
-    case .notDetermined:
-      return .notDetermined
-    @unknown default:
-      return .notDetermined
-    }
-  }
-
-  private func currentPhotoStatus() -> OnboardingPermissionStatus {
-    switch PHPhotoLibrary.authorizationStatus(for: .readWrite) {
-    case .authorized:
-      return .authorized
-    case .limited:
-      return .limited
-    case .denied, .restricted:
       return .denied
     case .notDetermined:
       return .notDetermined

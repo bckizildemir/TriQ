@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The Profile switch for anonymous usage data. Turning it off stops sending at once and forgets
+/// The Profile switch for usage data. Turning it off stops sending at once and forgets
 /// the anonymous id (`AnalyticsConsentModel` calls `optOut` and `reset` through the service).
 struct AnalyticsSettingsSectionView: View {
     @EnvironmentObject private var analyticsConsent: AnalyticsConsentModel

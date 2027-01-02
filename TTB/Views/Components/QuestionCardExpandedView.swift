@@ -51,6 +51,9 @@ struct QuestionCardExpandedView: View {
     @State private var isAskingAIConsent = false
     /// The answer whose AI button raised the permission sheet; a yes fills it.
     @State private var slotAwaitingAIConsent: Int?
+    @State private var isAskingImageSearchConsent = false
+    /// The slot whose image search waits for the Pexels permission.
+    @State private var slotAwaitingImageSearchConsent: Int?
     @State private var aiError: String?
     @State private var quickAnswerSuggestions: [String] = []
     @State private var quickSuggestionsIncludeAI = false
@@ -263,6 +266,19 @@ struct QuestionCardExpandedView: View {
         .sheet(isPresented: $isAskingAIConsent, onDismiss: continueAfterAIConsent) {
             AIConsentSheet()
         }
+        .alert(
+            Text(.questionImageConsentTitle),
+            isPresented: $isAskingImageSearchConsent,
+            presenting: slotAwaitingImageSearchConsent
+        ) { index in
+            Button(.questionImageConsentAllow) {
+                aiConsent?.isImageSearchAllowed = true
+                Task { await findImages(at: index) }
+            }
+            Button(.questionImageConsentNotNow, role: .cancel) {}
+        } message: { _ in
+            Text(.questionImageConsentMessage)
+        }
         .fullScreenCover(item: $presentedAnswerImage) { presentedImage in
             AnswerImageFullscreenView(presentedImage: presentedImage)
                 .modifier(AnswerImageZoomTransition(
@@ -291,6 +307,7 @@ struct QuestionCardExpandedView: View {
             // These show the question over the notice.
             isShowingQuestionLists = false
             isAskingAIConsent = false
+            isAskingImageSearchConsent = false
             presentedAnswerImage = nil
             focusedField = nil
         }
@@ -737,7 +754,7 @@ struct QuestionCardExpandedView: View {
                 }
 
                 Button {
-                    Task { await findImages(at: index) }
+                    requestImageSearch(at: index)
                 } label: {
                     Label(String(localized: "question.image.find"), systemImage: "magnifyingglass")
                 }
@@ -908,7 +925,7 @@ struct QuestionCardExpandedView: View {
 
             if !currentAnswers[index].isEmpty {
                 Button(String(localized: "common.retry")) {
-                    Task { await findImages(at: index) }
+                    requestImageSearch(at: index)
                 }
                 .font(.caption.weight(.semibold))
             }
@@ -1058,6 +1075,16 @@ struct QuestionCardExpandedView: View {
 
         draft[targetIndex].text = suggestion
         setFocusedField(nil)
+    }
+
+    /// Asks first, unless this user already said yes or there is no text to send.
+    private func requestImageSearch(at index: Int) {
+        guard aiConsent?.isImageSearchAllowed == true || currentAnswers[index].isEmpty else {
+            slotAwaitingImageSearchConsent = index
+            isAskingImageSearchConsent = true
+            return
+        }
+        Task { await findImages(at: index) }
     }
 
     @MainActor

@@ -45,7 +45,9 @@ answers and saves them, or closes the card. All sub-features proved on 2026-10-2
 - `add-image` "Add image" is a `PopUpButton` (a Menu) with two items: "Choose from Library"
   (`photo`, the system picker: drive it by coordinate, see `../SKILL.md` "photo pickers"; passed in runs
   `2026-11-19-015823-2940` and `2026-11-29-231049-4f26`) and "Find Image" (`magnifyingglass`). On an empty field
-  Find Image shows "Write an answer first to find matching images."; on a typed answer it shows four
+  Find Image shows "Write an answer first to find matching images."; on a typed answer the first tap asks, once
+  per user on the device, whether this text may go to Pexels (an alert; "Not now" sends nothing and asks again on
+  the next tap). After the yes it shows four
   `Button | Image suggestion by <photographer>` thumbnails and "Photos provided by Pexels". A tap on
   one shows the image on the field: `Change image` (PopUpButton), `Open image`, and an `xmark`
   Button that removes it. The image is saved with the answers (`saveSuggestedAnswerImage`).

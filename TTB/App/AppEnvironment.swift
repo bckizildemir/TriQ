@@ -61,7 +61,7 @@ final class AppEnvironment: ObservableObject {
     let deepLinkRouter: AppDeepLinkRouter
     let toastCenter: ToastCenter
 
-    /// Anonymous product analytics: the service (no-op unless this is a Release build with a key and
+    /// Product analytics: the service (no-op unless this is a Release build with a key and
     /// the user has allowed it) and the consent model the prompt screens and the Profile toggle use.
     let analytics: any AnalyticsService
     let analyticsConsent: AnalyticsConsentModel
