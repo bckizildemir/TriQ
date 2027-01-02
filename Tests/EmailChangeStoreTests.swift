@@ -12,7 +12,7 @@ struct EmailChangeStoreTests {
 
     @Test func aPendingChangeWritesNothingToTheStoredEmail() async {
         let changer = FakeProfileEmailChanger()
-        let store = EmailChangeStore(changer: changer)
+        let store = EmailChangeStore(changer: changer, marker: .isolated())
 
         await store.requestChange(to: " new@example.com ", password: "secret", currentEmail: "old@example.com")
 
@@ -24,7 +24,7 @@ struct EmailChangeStoreTests {
 
     @Test func aSyncWritesTheAuthEmailAndClearsThePendingOne() async {
         let changer = FakeProfileEmailChanger()
-        let store = EmailChangeStore(changer: changer)
+        let store = EmailChangeStore(changer: changer, marker: .isolated())
         await store.requestChange(to: "new@example.com", password: "secret", currentEmail: "old@example.com")
         changer.update { $0.authEmail = "new@example.com" }
 
@@ -44,7 +44,7 @@ struct EmailChangeStoreTests {
     @Test func aSyncWhileARequestIsSendingWritesNothing() async {
         let gate = TestGate()
         let changer = FakeProfileEmailChanger(authEmail: "new@example.com", reauthenticateGate: gate)
-        let store = EmailChangeStore(changer: changer)
+        let store = EmailChangeStore(changer: changer, marker: .isolated())
         let request = Task {
             await store.requestChange(to: "new@example.com", password: "secret", currentEmail: "old@example.com")
         }
@@ -65,7 +65,7 @@ struct EmailChangeStoreTests {
 
     @Test func aSyncWithoutAUsernameWritesNothing() async {
         let changer = FakeProfileEmailChanger(authEmail: "new@example.com")
-        let store = EmailChangeStore(changer: changer)
+        let store = EmailChangeStore(changer: changer, marker: .isolated())
 
         let emptyName = await store.syncStoredEmailIfNeeded(
             userId: "user-1",
@@ -87,7 +87,7 @@ struct EmailChangeStoreTests {
     @Test func aSyncWritesNothingWhenTheUsernameChangesDuringTheReload() async {
         let gate = TestGate()
         let changer = FakeProfileEmailChanger(authEmail: "new@example.com", reloadGate: gate)
-        let store = EmailChangeStore(changer: changer)
+        let store = EmailChangeStore(changer: changer, marker: .isolated())
         var username: String? = "old-name"
 
         let sync = Task {
@@ -108,7 +108,7 @@ struct EmailChangeStoreTests {
 
     @Test func aSyncWhileAuthStillHasTheOldEmailWritesNothingAndKeepsThePendingOne() async {
         let changer = FakeProfileEmailChanger()
-        let store = EmailChangeStore(changer: changer)
+        let store = EmailChangeStore(changer: changer, marker: .isolated())
         await store.requestChange(to: "new@example.com", password: "secret", currentEmail: "old@example.com")
 
         let written = await store.syncStoredEmailIfNeeded(
@@ -122,10 +122,10 @@ struct EmailChangeStoreTests {
         #expect(store.pendingEmail == "new@example.com")
     }
 
-    @Test func aFailedSyncWriteKeepsThePendingEmailForTheNextLoad() async {
+    @Test func aFailedRegistryWriteKeepsOnlyTheRegistryRetry() async {
         let changer = FakeProfileEmailChanger(authEmail: "new@example.com")
         changer.update { $0.writeError = URLError(.notConnectedToInternet) }
-        let store = EmailChangeStore(changer: changer)
+        let store = EmailChangeStore(changer: changer, marker: .isolated())
         await store.requestChange(to: "new@example.com", password: "secret", currentEmail: "old@example.com")
 
         let written = await store.syncStoredEmailIfNeeded(
@@ -134,14 +134,43 @@ struct EmailChangeStoreTests {
             currentUsername: { "berke" }
         )
 
-        #expect(written == nil)
-        #expect(store.pendingEmail == "new@example.com")
+        #expect(written == "new@example.com")
+        #expect(store.pendingEmail == nil)
+        #expect(store.registryRetryEmail(for: "user-1") == "new@example.com")
+        #expect(!store.isChangeRequested(by: "another-user"))
+        changer.update { $0.writeError = nil }
+        let retried = await store.syncStoredEmailIfNeeded(
+            userId: "user-1", storedEmail: "new@example.com", currentUsername: { "berke" }
+        )
+        #expect(retried == "new@example.com")
+        #expect(changer.writes == ["new@example.com"])
+        #expect(!store.isChangeRequested(by: "user-1"))
+    }
+
+    @Test func aSecondRefreshReturnsWithoutRepeatingTheInFlightWrite() async {
+        let gate = TestGate()
+        let changer = FakeProfileEmailChanger(authEmail: "new@example.com", writeGate: gate)
+        let store = EmailChangeStore(changer: changer, marker: .isolated())
+        let first = Task {
+            await store.syncStoredEmailIfNeeded(
+                userId: "user-1", storedEmail: "old@example.com", currentUsername: { "berke" }
+            )
+        }
+        await gate.waitUntilStarted()
+        let duplicate = await store.syncStoredEmailIfNeeded(
+            userId: "user-1", storedEmail: "new@example.com", currentUsername: { "berke" }
+        )
+        gate.open()
+        _ = await first.value
+        #expect(duplicate == nil)
+        #expect(changer.reloadCount == 1)
+        #expect(changer.writes == ["new@example.com"])
     }
 
     @Test func aWrongPasswordIsReportedAndSendsNothing() async {
         let changer = FakeProfileEmailChanger()
         changer.update { $0.reauthenticateError = Self.authError(.wrongPassword) }
-        let store = EmailChangeStore(changer: changer)
+        let store = EmailChangeStore(changer: changer, marker: .isolated())
 
         await store.requestChange(to: "new@example.com", password: "nope", currentEmail: "old@example.com")
 
@@ -153,7 +182,7 @@ struct EmailChangeStoreTests {
     @Test func anInvalidCredentialCountsAsAWrongPassword() async {
         let changer = FakeProfileEmailChanger()
         changer.update { $0.reauthenticateError = Self.authError(.invalidCredential) }
-        let store = EmailChangeStore(changer: changer)
+        let store = EmailChangeStore(changer: changer, marker: .isolated())
 
         await store.requestChange(to: "new@example.com", password: "nope", currentEmail: "old@example.com")
 
@@ -163,7 +192,7 @@ struct EmailChangeStoreTests {
     @Test func anEmailAnotherAccountUsesIsReported() async {
         let changer = FakeProfileEmailChanger()
         changer.update { $0.sendError = Self.authError(.emailAlreadyInUse) }
-        let store = EmailChangeStore(changer: changer)
+        let store = EmailChangeStore(changer: changer, marker: .isolated())
 
         await store.requestChange(to: "taken@example.com", password: "secret", currentEmail: "old@example.com")
 
@@ -174,7 +203,7 @@ struct EmailChangeStoreTests {
     @Test func aNetworkErrorIsReported() async {
         let changer = FakeProfileEmailChanger()
         changer.update { $0.sendError = Self.authError(.networkError) }
-        let store = EmailChangeStore(changer: changer)
+        let store = EmailChangeStore(changer: changer, marker: .isolated())
 
         await store.requestChange(to: "new@example.com", password: "secret", currentEmail: "old@example.com")
 
@@ -184,7 +213,7 @@ struct EmailChangeStoreTests {
     @Test func aURLErrorCountsAsANetworkError() async {
         let changer = FakeProfileEmailChanger()
         changer.update { $0.reauthenticateError = URLError(.notConnectedToInternet) }
-        let store = EmailChangeStore(changer: changer)
+        let store = EmailChangeStore(changer: changer, marker: .isolated())
 
         await store.requestChange(to: "new@example.com", password: "secret", currentEmail: "old@example.com")
 
@@ -193,7 +222,7 @@ struct EmailChangeStoreTests {
 
     @Test func theSameEmailInAnotherCaseIsRefusedBeforeAnyRequest() async {
         let changer = FakeProfileEmailChanger()
-        let store = EmailChangeStore(changer: changer)
+        let store = EmailChangeStore(changer: changer, marker: .isolated())
 
         await store.requestChange(to: "OLD@example.com", password: "secret", currentEmail: "old@example.com")
 
@@ -203,7 +232,7 @@ struct EmailChangeStoreTests {
 
     @Test func aGuestHasNoEmailToChange() async {
         let changer = FakeProfileEmailChanger(authEmail: nil)
-        let store = EmailChangeStore(changer: changer)
+        let store = EmailChangeStore(changer: changer, marker: .isolated())
 
         await store.requestChange(to: "new@example.com", password: "secret", currentEmail: "")
 
@@ -212,7 +241,7 @@ struct EmailChangeStoreTests {
 
     @Test func resettingClearsThePendingEmailAndTheError() async {
         let changer = FakeProfileEmailChanger()
-        let store = EmailChangeStore(changer: changer)
+        let store = EmailChangeStore(changer: changer, marker: .isolated())
         await store.requestChange(to: "new@example.com", password: "secret", currentEmail: "old@example.com")
 
         store.reset()

@@ -27,8 +27,37 @@ final class EmailChangeStore {
 
     @ObservationIgnored private let changer: any ProfileEmailChanging
 
-    init(changer: any ProfileEmailChanging = LiveProfileEmailChanger()) {
+    @ObservationIgnored private let marker: EmailChangeMarker
+
+    @ObservationIgnored private var userGeneration = 0
+    @ObservationIgnored private var requestCount = 0
+
+    private struct SyncKey: Hashable {
+        let generation: Int
+        let userId: String
+        let username: String
+    }
+
+    @ObservationIgnored private var syncing: Set<SyncKey> = []
+    private struct RegistryRetry: Equatable {
+        let userId: String
+        let username: String
+        let email: String
+    }
+
+    private var registryRetry: RegistryRetry?
+
+    func registryRetryEmail(for userId: String) -> String? {
+        guard registryRetry?.userId == userId else { return nil }
+        return registryRetry?.email
+    }
+
+    init(
+        changer: any ProfileEmailChanging,
+        marker: EmailChangeMarker
+    ) {
         self.changer = changer
+        self.marker = marker
     }
 
     var isSending: Bool { state == .sending }
@@ -52,12 +81,25 @@ final class EmailChangeStore {
         }
 
         state = .sending
+        let generation = userGeneration
         do {
-            try await changer.reauthenticate(password: password)
-            try await changer.sendVerification(beforeUpdatingEmail: trimmedEmail)
+            let requesterId = try await changer.reauthenticate(password: password)
+            guard generation == userGeneration else { return }
+            let session = marker.sessionID
+            marker.willRequest(trimmedEmail, by: requesterId)
+            do {
+                try await changer.sendVerification(beforeUpdatingEmail: trimmedEmail, forUserId: requesterId)
+            } catch {
+                marker.requestFailed(trimmedEmail, by: requesterId)
+                throw error
+            }
+            marker.request(trimmedEmail, by: requesterId, session: session)
+            guard generation == userGeneration else { return }
+            requestCount += 1
             pendingEmail = trimmedEmail
             state = .idle
         } catch {
+            guard generation == userGeneration else { return }
             state = .failed(EmailChangeFailure(error: error))
         }
     }
@@ -65,8 +107,7 @@ final class EmailChangeStore {
     /// Brings the stored email in line with Auth. Run after the profile loads, which covers a
     /// launch, a sign-in and each time Profile opens.
     ///
-    /// - Returns: the email written, or `nil` when nothing changed or the write failed. A failed
-    ///   write is not shown: the next profile load tries again, and the old email still works.
+    /// - Returns: the Auth-confirmed email, independent of registry availability, or `nil` for a stale or unchanged refresh.
     ///
     /// The write sends the username to the server, which re-registers it. A save of a new username
     /// during the reload would then be undone, so `currentUsername` is read before the reload and
@@ -79,29 +120,55 @@ final class EmailChangeStore {
     func syncStoredEmailIfNeeded(
         userId: String,
         storedEmail: String,
+        confirmed: @MainActor (String) -> Void = { _ in },
         currentUsername: @MainActor () -> String?
     ) async -> String? {
         guard !isSending, let username = currentUsername(), !username.isEmpty else { return nil }
+        let key = SyncKey(generation: userGeneration, userId: userId, username: username)
+        guard syncing.insert(key).inserted else { return nil }
+        defer { syncing.remove(key) }
+        let requestsBefore = requestCount
         guard let authEmail = try? await changer.reloadedAuthEmail(forUserId: userId),
-              !authEmail.isEmpty,
-              authEmail.caseInsensitiveCompare(storedEmail) != .orderedSame
+              !authEmail.isEmpty, key.generation == userGeneration, currentUsername() == username
         else { return nil }
-        // The reload suspended: the user may have switched, edited or saved a new username meanwhile.
-        guard currentUsername() == username else { return nil }
 
+        let completesRequest = requestsBefore == requestCount
+            && (pendingEmail == nil || pendingEmail?.caseInsensitiveCompare(authEmail) == .orderedSame)
+        if completesRequest { pendingEmail = nil }
+        let isStored = authEmail.caseInsensitiveCompare(storedEmail) == .orderedSame
+        guard !isStored || registryRetryEmail(for: userId) != nil else {
+            // Another device saved the new email first.
+            if completesRequest { marker.finish(by: userId, changedTo: authEmail) }
+            return nil
+        }
+
+        confirmed(authEmail)
+        let retry = RegistryRetry(userId: userId, username: username, email: authEmail)
+        registryRetry = retry
         do {
             try await changer.writeStoredEmail(userId: userId, username: username, email: authEmail)
         } catch {
-            return nil
+            return key.generation == userGeneration ? authEmail : nil
         }
-        if let pendingEmail, pendingEmail.caseInsensitiveCompare(authEmail) == .orderedSame {
-            self.pendingEmail = nil
-        }
+        guard key.generation == userGeneration else { return nil }
+        if registryRetry == retry { registryRetry = nil }
+        // Not before the write: its token refresh can end the session, and the sign-in screen must explain that.
+        if completesRequest, requestsBefore == requestCount { marker.finish(by: userId, changedTo: authEmail) }
         return authEmail
+    }
+
+    func isChangeRequested(by userId: String) -> Bool {
+        registryRetryEmail(for: userId) != nil || marker.isRequested(by: userId)
+    }
+
+    func signedOutByHand() {
+        marker.forgetSession()
     }
 
     /// Clears the state when the signed-in user changes, so the next user sees no stale banner.
     func reset() {
+        userGeneration += 1
+        registryRetry = nil
         state = .idle
         pendingEmail = nil
     }

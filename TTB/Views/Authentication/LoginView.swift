@@ -27,6 +27,10 @@ struct LoginView: View {
               .padding(.top, 50)
 
             VStack(spacing: 20) {
+              if model.asksToSignInAfterEmailChange {
+                SignInAgainNotice()
+              }
+
               AuthGroupedFieldSection {
                 AuthLabeledFieldRow(
                   label: String(localized: "auth.field.account"),

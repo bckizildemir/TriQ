@@ -29,6 +29,23 @@ struct TestGate: Sendable {
     }
 }
 
+extension EmailChangeMarker {
+    static func isolated() -> EmailChangeMarker {
+        guard let defaults = UserDefaults(suiteName: UUID().uuidString) else {
+            preconditionFailure("No defaults for a new suite name")
+        }
+        return EmailChangeMarker(defaults: defaults)
+    }
+
+    /// A marker on a named suite, so a second one reads what the first one stored.
+    static func stored(in suiteName: String) -> EmailChangeMarker {
+        guard let defaults = UserDefaults(suiteName: suiteName) else {
+            preconditionFailure("No defaults for suite \(suiteName)")
+        }
+        return EmailChangeMarker(defaults: defaults)
+    }
+}
+
 /// A stand-in for the Firebase calls behind "change email".
 final class FakeProfileEmailChanger: ProfileEmailChanging, Sendable {
     struct Write: Equatable {
@@ -44,24 +61,35 @@ final class FakeProfileEmailChanger: ProfileEmailChanging, Sendable {
         var writeError: (any Error)?
         var sentTo: [String] = []
         var writeRecords: [Write] = []
+        var reloadCount = 0
     }
 
     private let state: Mutex<State>
+    private let signedInUserId: String
     private let reloadGate: TestGate?
     private let reauthenticateGate: TestGate?
+    private let sendGate: TestGate?
+    private let writeGate: TestGate?
 
     init(
         authEmail: String? = "old@example.com",
+        signedInUserId: String = "user-1",
         reloadGate: TestGate? = nil,
-        reauthenticateGate: TestGate? = nil
+        reauthenticateGate: TestGate? = nil,
+        sendGate: TestGate? = nil,
+        writeGate: TestGate? = nil
     ) {
         state = Mutex(State(authEmail: authEmail))
+        self.signedInUserId = signedInUserId
         self.reloadGate = reloadGate
         self.reauthenticateGate = reauthenticateGate
+        self.sendGate = sendGate
+        self.writeGate = writeGate
     }
 
     var sentTo: [String] { state.withLock { $0.sentTo } }
     var writeRecords: [Write] { state.withLock { $0.writeRecords } }
+    var reloadCount: Int { state.withLock { $0.reloadCount } }
     var writes: [String] { writeRecords.map(\.email) }
 
     func update(_ change: (inout State) -> Void) {
@@ -74,20 +102,24 @@ final class FakeProfileEmailChanger: ProfileEmailChanging, Sendable {
 
     func reloadedAuthEmail(forUserId userId: String) async throws -> String? {
         await reloadGate?.pass()
+        state.withLock { $0.reloadCount += 1 }
         return state.withLock { $0.authEmail }
     }
 
-    func reauthenticate(password: String) async throws {
+    func reauthenticate(password: String) async throws -> String {
         await reauthenticateGate?.pass()
         if let error = state.withLock({ $0.reauthenticateError }) { throw error }
+        return signedInUserId
     }
 
-    func sendVerification(beforeUpdatingEmail newEmail: String) async throws {
+    func sendVerification(beforeUpdatingEmail newEmail: String, forUserId userId: String) async throws {
+        await sendGate?.pass()
         if let error = state.withLock({ $0.sendError }) { throw error }
         state.withLock { $0.sentTo.append(newEmail) }
     }
 
     func writeStoredEmail(userId: String, username: String, email: String) async throws {
+        await writeGate?.pass()
         if let error = state.withLock({ $0.writeError }) { throw error }
         state.withLock { $0.writeRecords.append(Write(userId: userId, username: username, email: email)) }
     }

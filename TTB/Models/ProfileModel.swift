@@ -79,6 +79,7 @@ class ProfileModel: ObservableObject {
     documentReader: any ProfileDocumentReading = LiveProfileDocumentReader(),
     photoRemover: any ProfilePhotoRemoving = LiveProfilePhotoRemover(),
     emailChanger: any ProfileEmailChanging = LiveProfileEmailChanger(),
+    emailChangeMarker: EmailChangeMarker = .shared,
     usernameClaimer: any ProfileUsernameClaiming = LiveProfileUsernameClaimer(),
     editSaver: any ProfileEditSaving = LiveProfileEditSaver()
   ) {
@@ -88,7 +89,7 @@ class ProfileModel: ObservableObject {
     self.photoRemover = photoRemover
     self.usernameClaimer = usernameClaimer
     self.editSaver = editSaver
-    self.emailChange = EmailChangeStore(changer: emailChanger)
+    self.emailChange = EmailChangeStore(changer: emailChanger, marker: emailChangeMarker)
     if startsAuthListener {
       setupAuthListener()
     }
@@ -110,8 +111,10 @@ class ProfileModel: ObservableObject {
     userId: String = "ui-test-profile-user",
     profileImage: UIImage? = nil,
     profileImageURL: String? = nil,
+    documentReader: any ProfileDocumentReading = LiveProfileDocumentReader(),
     photoRemover: any ProfilePhotoRemoving = LiveProfilePhotoRemover(),
     emailChanger: any ProfileEmailChanging = LiveProfileEmailChanger(),
+    emailChangeMarker: EmailChangeMarker = .shared,
     usernameClaimer: any ProfileUsernameClaiming = LiveProfileUsernameClaimer(),
     editSaver: any ProfileEditSaving = LiveProfileEditSaver()
   ) {
@@ -119,8 +122,10 @@ class ProfileModel: ObservableObject {
       userId: userId,
       startsAuthListener: false,
       loadsRemoteData: false,
+      documentReader: documentReader,
       photoRemover: photoRemover,
       emailChanger: emailChanger,
+      emailChangeMarker: emailChangeMarker,
       usernameClaimer: usernameClaimer,
       editSaver: editSaver
     )
@@ -198,7 +203,7 @@ class ProfileModel: ObservableObject {
         hasLoadedProfile = true
         username = data["username"] as? String ?? ""
         loadedUsername = username
-        email = data["email"] as? String ?? ""
+        email = emailChange.registryRetryEmail(for: userId) ?? (data["email"] as? String ?? "")
         loadedEmail = email
         isAdmin = data["isAdmin"] as? Bool ?? false
 
@@ -225,18 +230,24 @@ class ProfileModel: ObservableObject {
 
   /// After the user opens the verification link, Auth has the new email but the profile and the
   /// username registry still hold the old one, so username sign-in would fail (#262). Write the Auth
-  /// email once it differs, then show it. A load for another user, or an email the screen changed
+  /// email once it differs; show Auth’s result even when the registry write must be retried. A load for another user, or an email the screen changed
   /// meanwhile, is left alone.
   ///
   /// The write re-sends the username, so it runs only while that username is still the saved one:
-  /// a save of a new name during the reload would otherwise be undone on the server.
-  func syncStoredEmail(forUserId loadedUserId: String) async {
+  /// a save of a new name during the reload would otherwise be undone on the server. `serverUsername` is sent
+  /// instead of the loaded name when the caller has read a newer one.
+  func syncStoredEmail(forUserId loadedUserId: String, serverUsername: String? = nil) async {
     let storedEmail = loadedEmail
+    let knownUsername = loadedUsername
     guard let syncedEmail = await emailChange.syncStoredEmailIfNeeded(
       userId: loadedUserId,
       storedEmail: storedEmail,
+      confirmed: { [self] confirmedEmail in
+        if email == storedEmail { email = confirmedEmail }
+      },
       currentUsername: { [self] in
-        usernameToSync(forUserId: loadedUserId, storedEmail: storedEmail)
+        guard let username = usernameToSync(forUserId: loadedUserId, storedEmail: storedEmail) else { return nil }
+        return username == knownUsername ? serverUsername ?? username : username
       }
     ) else { return }
     guard userId == loadedUserId, loadedEmail == storedEmail else { return }
@@ -244,6 +255,26 @@ class ProfileModel: ObservableObject {
     if email == storedEmail {
       email = syncedEmail
     }
+  }
+
+  /// The write re-sends the username. This model can be hours old when the app comes back, and the name can have
+  /// changed on another device, so the saved one is read from the server first. Without it nothing is written.
+  ///
+  /// The server's name goes into the write only. An open edit form still holds the loaded name, and a new one here
+  /// would turn its next save into a rename back.
+  func syncRequestedEmailChange() async {
+    let requesterId = userId
+    guard !isLoading, emailChange.isChangeRequested(by: requesterId) else { return }
+    let knownUsername = loadedUsername
+    guard let document = try? await documentReader.userDocumentFromServer(userId: requesterId),
+          let serverUsername = document["username"] as? String, !serverUsername.isEmpty,
+          userId == requesterId, !isSaving
+    else { return }
+    // A name saved here during the read is newer than what the read returned.
+    await syncStoredEmail(
+      forUserId: requesterId,
+      serverUsername: loadedUsername == knownUsername ? serverUsername : nil
+    )
   }
 
   /// The saved username to send with the email sync, or `nil` when the sync no longer applies: the
@@ -319,9 +350,10 @@ class ProfileModel: ObservableObject {
         loadedUsername = username
       }
       if loadedEmail == savedEmail {
-        email = data["email"] as? String ?? ""
+        email = emailChange.registryRetryEmail(for: userId) ?? (data["email"] as? String ?? "")
         loadedEmail = email
       }
+      await syncRequestedEmailChange()
     } catch {
       guard userId == refreshedUserId else { return }
       showStatisticsError(error)
@@ -542,6 +574,7 @@ class ProfileModel: ObservableObject {
 
     do {
       try Auth.auth().signOut()
+      emailChange.signedOutByHand()
     } catch {
       alertMessage = String(
         format: String(localized: "profile.error.signOut"),

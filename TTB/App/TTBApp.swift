@@ -34,6 +34,8 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         }
 
         FirebaseConfigurator.configureDefaultApp(allowsPlaceholder: false)
+        // Without it Firebase writes its mails in English (#309).
+        Auth.auth().languageCode = Bundle.main.preferredLocalizations.first
 
         logger.info("Firebase configured for project \(FirebaseApp.app()?.options.projectID ?? "N/A")")
         NotificationService.shared.configure(application: application)

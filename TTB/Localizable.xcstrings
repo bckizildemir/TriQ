@@ -7689,6 +7689,23 @@
         }
       }
     },
+    "auth.login.emailChangeNotice" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You were signed out. If you confirmed your new email, sign in with it or with your username."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oturumun kapandı. Yeni e-postanı onayladıysan onunla veya kullanıcı adınla giriş yap."
+          }
+        }
+      }
+    },
     "auth.login.guestContinue" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9629,13 +9646,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Check your inbox to confirm %@. Until then, your current email stays in use."
+            "value" : "Check your inbox to confirm %@. Until then, your current email stays in use. After that you sign in again."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ adresini onaylamak için gelen kutunu kontrol et. O zamana kadar şu anki e-postan geçerli kalır."
+            "value" : "%@ adresini onaylamak için gelen kutunu kontrol et. O zamana kadar şu anki e-postan geçerli kalır. Sonra yeniden giriş yaparsın."
           }
         }
       }
@@ -9646,13 +9663,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "We send a confirmation link to the new address. Your email changes after you open it. Until then, keep signing in with your current email or username."
+            "value" : "We send a confirmation link to the new address. Your email changes after you open it. Until then, keep signing in with your current email or username. After the change you sign in again with the new email or your username."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yeni adrese bir onay bağlantısı göndeririz. E-postan bağlantıyı açtıktan sonra değişir. O zamana kadar şu anki e-postanla veya kullanıcı adınla giriş yapmaya devam et."
+            "value" : "Yeni adrese bir onay bağlantısı göndeririz. E-postan bağlantıyı açtıktan sonra değişir. O zamana kadar şu anki e-postanla veya kullanıcı adınla giriş yapmaya devam et. Değişince yeni e-postanla veya kullanıcı adınla yeniden giriş yaparsın."
           }
         }
       }

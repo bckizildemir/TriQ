@@ -73,6 +73,7 @@ struct AuthModelDependencies {
     let usernameService: UsernameServiceProtocol
     let userDocumentManager: AuthUserDocumentManaging
     let accountDeletionService: AccountDeletionPerforming
+    let emailChangeMarker: EmailChangeMarker
 
     @MainActor
     static var live: AuthModelDependencies {
@@ -80,7 +81,8 @@ struct AuthModelDependencies {
             auth: LiveAuthModelAuthProvider(),
             usernameService: UsernameService(),
             userDocumentManager: LiveAuthUserDocumentManager(),
-            accountDeletionService: AccountDeletionService()
+            accountDeletionService: AccountDeletionService(),
+            emailChangeMarker: .shared
         )
     }
 }

@@ -12,6 +12,7 @@ class AuthModel: ObservableObject {
   }
 
   // MARK: - Properties
+  @Published private(set) var asksToSignInAfterEmailChange = false
   @Published var identifier = ""
   @Published var email = ""
   @Published var password = ""
@@ -19,6 +20,7 @@ class AuthModel: ObservableObject {
   @Published var username = ""
   @Published private(set) var isLoading = false
   @Published private(set) var isDeletingAccount = false
+  private var deletingAccountUserId: String?
   @Published var errorState = ErrorState()
   @Published private(set) var authState: AuthState = .checking
   /// The account whose guest upgrade has no username yet.
@@ -95,6 +97,7 @@ class AuthModel: ObservableObject {
 
   init(dependencies: AuthModelDependencies, registersAuthListener: Bool = true) {
     self.dependencies = dependencies
+    dependencies.emailChangeMarker.$explainsEndedSession.assign(to: &$asksToSignInAfterEmailChange)
     authState = registersAuthListener ? .checking : .signedOut
     logger.debug("AuthModel initialized")
     if registersAuthListener {
@@ -164,6 +167,7 @@ class AuthModel: ObservableObject {
     _ user: AuthModelUser,
     expectedGeneration: UInt? = nil
   ) async {
+    dependencies.emailChangeMarker.signedIn(as: user.uid)
     await dependencies.userDocumentManager.ensureExists(for: user)
     guard shouldCommitAuthenticatedUser(user, expectedGeneration: expectedGeneration) else {
       return
@@ -193,6 +197,10 @@ class AuthModel: ObservableObject {
   }
 
   private func handleSignedOutUser() {
+    if let deletingAccountUserId {
+      dependencies.emailChangeMarker.forgetSession(for: deletingAccountUserId)
+    }
+    dependencies.emailChangeMarker.sessionEnded()
     authState = .signedOut
     logger.info("User is signed out")
     UserDefaults.standard.removeObject(forKey: "authExpirationDate")
@@ -306,6 +314,7 @@ class AuthModel: ObservableObject {
   func signOut() async {
     do {
       try dependencies.auth.signOut()
+      dependencies.emailChangeMarker.forgetSession()
       showMainView = false
     } catch {
       showError(message: error.localizedDescription)
@@ -318,13 +327,19 @@ class AuthModel: ObservableObject {
 
     isDeletingAccount = true
     errorState.isShowing = false
+    let deletedUserId = dependencies.auth.currentUser?.uid
+    deletingAccountUserId = deletedUserId
 
     defer {
       isDeletingAccount = false
+      deletingAccountUserId = nil
     }
 
     do {
       try await dependencies.accountDeletionService.deleteCurrentAccount(password: password)
+      if let deletedUserId {
+        dependencies.emailChangeMarker.accountDeleted(deletedUserId)
+      }
       showMainView = false
       clearFields()
     } catch {
