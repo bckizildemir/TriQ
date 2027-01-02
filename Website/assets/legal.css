@@ -147,7 +147,7 @@ td {
   }
 }
 
-/* A value the owner still has to give. No page may go live while one is left. */
+/* A value the owner still has to give, or a promise no code keeps yet. No page may go live while one is left. */
 .todo {
   padding: 0 4px;
   border-radius: 4px;
