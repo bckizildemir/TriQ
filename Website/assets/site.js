@@ -203,7 +203,13 @@
 
   // Counts what the visitor does, so a scroll planned before their last move is dropped.
   let moves = 0;
-  ["wheel", "touchstart", "pointerdown", "keydown"].forEach((name) => addEventListener(name, () => { moves += 1; }, { capture: true, passive: true }));
+  // A double click or a second Enter on Save is the same wish, not a new move.
+  const repeatsSave = (event) => event.type !== "wheel"
+    && (event.type !== "keydown" || event.key === "Enter" || event.key === " ")
+    && Boolean(event.target.matches?.(".qc[data-saved]") || event.target.closest?.(".qc[data-saved] .save"));
+  ["wheel", "touchstart", "pointerdown", "keydown"].forEach((name) => addEventListener(name, (event) => {
+    if (!repeatsSave(event)) moves += 1;
+  }, { capture: true, passive: true }));
 
   // One calm scroll to a section. A newer scroll or any input from the visitor stops it.
   let scrollRun = 0;
@@ -276,7 +282,9 @@
 
   // With three fields and a disabled submit button a form does not submit on Enter by itself.
   stack.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter" || event.isComposing || !event.target.matches("input")) return;
+    if (event.key !== "Enter" || event.isComposing) return;
+    if (event.repeat) { event.preventDefault(); return; } // a held key does one thing
+    if (!event.target.matches("input")) return;
     event.preventDefault();
     event.target.form.requestSubmit();
   });
