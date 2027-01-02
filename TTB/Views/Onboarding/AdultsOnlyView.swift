@@ -14,7 +14,6 @@ struct AdultsOnlyView: View {
                 .accessibilityIdentifier("age-gate-support-link")
             }
         }
-        .accessibilityIdentifier("age-gate-adults-only")
     }
 }
 
