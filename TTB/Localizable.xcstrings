@@ -7247,13 +7247,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Share anonymous usage data so we can see what works and fix what doesn't. Nothing is sent unless you allow it."
+            "value" : "Share usage data so we can see what works and fix what doesn't. Usage data is sent only if you allow it."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Neyin işe yaradığını görüp neyi düzeltmemiz gerektiğini anlayabilmemiz için anonim kullanım verisi paylaş. Sen izin vermedikçe hiçbir şey gönderilmez."
+            "value" : "Neyin işe yaradığını görüp neyi düzeltmemiz gerektiğini anlayabilmemiz için kullanım verisi paylaş. Kullanım verisi yalnızca izin verirsen gönderilir."
           }
         }
       }
@@ -7332,13 +7332,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nothing you type is collected: no answers, list names, photos, name or email. The data is not linked to you."
+            "value" : "Nothing you type is collected: no answers, list names, photos, name or email. The data is sent with a random number for this device, not with your account."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yazdığın hiçbir şey toplanmaz: cevaplar, liste adları, fotoğraflar, ad veya e-posta yok. Veri seninle ilişkilendirilmez."
+            "value" : "Yazdığın hiçbir şey toplanmaz: cevaplar, liste adları, fotoğraflar, ad veya e-posta yok. Veri, hesabınla değil, bu cihaza verilen rastgele bir numarayla gider."
           }
         }
       }
@@ -7366,13 +7366,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Share anonymous usage data?"
+            "value" : "Share usage data?"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Anonim kullanım verisi paylaşılsın mı?"
+            "value" : "Kullanım verisi paylaşılsın mı?"
           }
         }
       }
@@ -9577,13 +9577,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Share anonymous usage data"
+            "value" : "Share usage data"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Anonim kullanım verisi paylaş"
+            "value" : "Kullanım verisi paylaş"
           }
         }
       }

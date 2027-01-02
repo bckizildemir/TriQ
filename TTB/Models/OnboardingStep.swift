@@ -5,7 +5,7 @@ enum OnboardingStep: Int, CaseIterable {
   case example
   case value
   case sharing
-  /// Asks once whether to share anonymous usage data. Not now takes back an earlier Allow.
+  /// Asks once whether to share usage data. Not now takes back an earlier Allow.
   case analytics
   case permissions
 

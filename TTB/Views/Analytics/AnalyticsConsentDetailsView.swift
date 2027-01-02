@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What anonymous analytics collects and what it never does, in plain words.
+/// What analytics collects and what it never does, in plain words.
 /// Shared by the onboarding step and the Home prompt so the two never disagree.
 struct AnalyticsConsentDetailsView: View {
   /// The Home prompt shows it under its buttons, except at the accessibility text sizes.
