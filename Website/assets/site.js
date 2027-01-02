@@ -182,27 +182,33 @@
     savedQuestions.add(Number(card.dataset.qi));
     syncCard(card);
     updateProgress();
+    const since = moves;
     if (savedQuestions.size < 3) {
       setTimeout(() => {
         if (card.dataset.p !== "0") return;
         advance(false);
         // On a short screen the next question can start above the window.
         const box = stack.getBoundingClientRect();
-        if (box.top < 0 && box.bottom > 0) calmScroll(stack);
+        if (box.top < 0 && box.bottom > 0) calmScroll(stack, since);
       }, 520); // a beat to see "Saved"
     } else {
       live.textContent = ["Üç kart da kaydedildi.", "All three cards saved."][lang()];
       openTimer = setTimeout(() => {
         const hadFocus = stack.contains(document.activeElement);
-        openRest();
+        openRest(since);
         if (hadFocus) $("#done-title").focus({ preventScroll: true });
       }, 700);
     }
   }
 
-  // One calm scroll to the next section. Any input from the visitor stops it.
+  // Counts what the visitor does, so a scroll planned before their last move is dropped.
+  let moves = 0;
+  ["wheel", "touchstart", "pointerdown", "keydown"].forEach((name) => addEventListener(name, () => { moves += 1; }, { capture: true, passive: true }));
+
+  // One calm scroll to a section. A newer scroll or any input from the visitor stops it.
   let scrollRun = 0;
-  function calmScroll(target) {
+  function calmScroll(target, since) {
+    if (moves !== since) return;
     if (reduceMotion.matches) {
       target.scrollIntoView({ block: "start" });
       return;
@@ -210,10 +216,8 @@
     const id = (scrollRun += 1);
     const from = scrollY;
     const startedAt = performance.now();
-    const stop = () => { scrollRun += 1; };
-    ["wheel", "touchstart", "keydown", "mousedown"].forEach((name) => addEventListener(name, stop, { once: true, passive: true }));
     const frame = (now) => {
-      if (id !== scrollRun) return;
+      if (id !== scrollRun || moves !== since) return;
       const k = Math.min((now - startedAt) / 1000, 1);
       const to = target.getBoundingClientRect().top + scrollY - 8;
       scrollTo({ top: from + (to - from) * (1 - (1 - k) ** 3), behavior: "instant" });
@@ -222,10 +226,10 @@
     requestAnimationFrame(frame);
   }
 
-  function openRest() {
+  function openRest(since) {
     after.classList.add("open");
     $("#skip").hidden = true;
-    setTimeout(() => calmScroll(after), 200);
+    setTimeout(() => calmScroll(after, since), 200);
   }
 
   [0, 1, 2].forEach((i) => stack.appendChild(makeCard(i, i)));
@@ -240,6 +244,7 @@
     const button = event.target.closest("button[type='button']");
     const card = button && frontCard(button);
     if (!card) return;
+    const hadFocus = button === document.activeElement;
     if (button.classList.contains("shuf")) {
       advance(true);
     } else if (button.closest(".chips")) {
@@ -252,6 +257,10 @@
       const pool = question.c[lang()].filter((_, i) => !isTaken(question, i, values));
       inputs(card).forEach((input) => { if (!input.value.trim()) input.value = pool.shift(); });
       syncCard(card);
+    }
+    // A suggestion button turns off once used; keep the focus on the card.
+    if (hadFocus && button.disabled) {
+      ($(".chips button:not(:disabled)", card) || $(".save:not(:disabled)", card) || card).focus({ preventScroll: true });
     }
   });
 
@@ -277,7 +286,8 @@
   // The button goes away, so the focus moves to what it opened.
   $("#skip").addEventListener("click", () => {
     clearTimeout(openTimer); // a third save may be about to scroll here as well
-    openRest();
+    moves += 1; // also when a screen reader presses it: drop the scroll a save has planned
+    openRest(moves);
     $("#done-title").focus({ preventScroll: true });
   });
 
