@@ -123,8 +123,8 @@ production token. Do not attempt to activate Firebase services as part of verifi
   it waits; SIGINT and SIGTERM stop that heartbeat and exit non-zero. A SIGKILL cannot be trapped:
   run `$V cleanup` afterwards.
 - `launch` waits up to 30 s until axe reads a labelled tree.
-- Ready means usable: `$V ui` lists the sign-in screen with `Button | Continue as Guest`. A fresh
-  device always starts there (no automatic guest sign-in). The Simulator window need not be open:
+- Ready means usable: `$V ui` lists the 18+ question (`age-gate-adult-button`). A fresh device always starts there; after
+  that answer comes the sign-in screen with `Button | Continue as Guest` (no automatic guest sign-in). The Simulator window need not be open:
   on 2026-10-15 axe read the full tree with no Simulator window.
 - Teardown is `$V cleanup` (see Cleanup).
 

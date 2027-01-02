@@ -96,10 +96,10 @@ struct TTBApp: App {
         } else if UITestLaunchOptions.isLoginHarnessEnabled {
             UITestLoginRootView()
         } else {
-            AppEnvironmentRootView()
+            AgeGatedRootView()
         }
         #else
-        AppEnvironmentRootView()
+        AgeGatedRootView()
         #endif
     }
 }
