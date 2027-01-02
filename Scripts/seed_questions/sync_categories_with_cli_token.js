@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Updates seeded question category fields in Firestore using Firebase CLI auth.
+ * Updates seeded question category fields in Firestore with the Google Cloud CLI sign-in.
  *
  * Usage:
  *   node sync_categories_with_cli_token.js --dry-run
@@ -10,10 +10,9 @@
 const fs = require('fs');
 const path = require('path');
 const https = require('https');
-const os = require('os');
+const { getAccessToken } = require('./cliAccessToken');
 
 const QUESTIONS_FILE = path.join(__dirname, 'questions.json');
-const FIREBASE_TOOLS_CONFIG = path.join(os.homedir(), '.config', 'configstore', 'firebase-tools.json');
 const PROJECT_ID = 'ttbp-9d652';
 const COLLECTION = 'questions';
 const BASE = 'firestore.googleapis.com';
@@ -39,44 +38,6 @@ function httpsRequest(options, body) {
     if (body) req.write(body);
     req.end();
   });
-}
-
-async function getAccessToken() {
-  if (!fs.existsSync(FIREBASE_TOOLS_CONFIG)) {
-    console.error('Firebase CLI config not found. Run: firebase login');
-    process.exit(1);
-  }
-
-  const config = JSON.parse(fs.readFileSync(FIREBASE_TOOLS_CONFIG, 'utf8'));
-  const refreshToken = config.tokens?.refresh_token;
-  if (!refreshToken) {
-    console.error('Firebase CLI refresh token not found. Run: firebase login');
-    process.exit(1);
-  }
-
-  const body = JSON.stringify({
-    grant_type: 'refresh_token',
-    refresh_token: refreshToken,
-    client_id: '563584335869-fgrhgmd47bqnekij5i8b5pr03ho849e6.apps.googleusercontent.com',
-    client_secret: 'j9iVZfS8kkCEFUPaAeJV0sAi',
-  });
-
-  const res = await httpsRequest(
-    {
-      hostname: 'oauth2.googleapis.com',
-      path: '/token',
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) },
-    },
-    body
-  );
-
-  if (res.status !== 200 || !res.body.access_token) {
-    console.error('Failed to refresh token:', JSON.stringify(res.body, null, 2));
-    process.exit(1);
-  }
-
-  return res.body.access_token;
 }
 
 function firestoreGet(token, resourcePath, query) {
@@ -140,14 +101,14 @@ function normalizeQuestion(question) {
 
 async function main() {
   console.log('');
-  console.log('TTB Category Sync (Firebase CLI Auth)');
+  console.log('TTB Category Sync (Google Cloud CLI sign-in)');
   if (isDryRun) console.log('--dry-run: no writes');
   console.log('');
 
   const questions = JSON.parse(fs.readFileSync(QUESTIONS_FILE, 'utf8')).map(normalizeQuestion);
   const nonDailyQuestions = questions.filter((question) => question.category !== 'Daily');
 
-  const token = await getAccessToken();
+  const token = getAccessToken();
   const docs = await listAllDocs(token);
 
   const docsByContentId = new Map();

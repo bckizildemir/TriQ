@@ -32,8 +32,8 @@ From the worktree that holds the change:
 Scripts/xcb.sh build -- -destination "id=<UDID>" -allowProvisioningUpdates
 ```
 
-- TriQ only: a fresh worktree needs `TTB/Secrets.xcconfig`; copy it from
-  `TTB/Secrets.xcconfig.template` first.
+- TriQ only: a fresh worktree needs the Firebase plists and `TTB/Secrets.xcconfig`; run
+  `Scripts/local-config.sh` first.
 - The script takes the machine-wide build lock and also builds for its simulator; give it a
   10-minute timeout or run it in the background.
 

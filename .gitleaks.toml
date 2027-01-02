@@ -1,0 +1,4 @@
+# First pass of Scripts/secret-scan.sh: the default gitleaks rules, which skip some files (for example lock files).
+# The second pass, .gitleaks-own.toml, skips nothing. Known old findings are fingerprints in .gitleaksignore.
+[extend]
+useDefault = true

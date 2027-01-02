@@ -66,6 +66,10 @@ TTB/Secrets.xcconfig
 Secrets.xcconfig
 **/Secrets.xcconfig
 
+# Firebase app configs: local only, Scripts/local-config.sh puts them in TTB/. The keyless examples stay.
+GoogleService-Info*.plist
+!Config/Firebase/*.example.plist
+
 # Firebase service account keys
 **/serviceAccountKey.json
 **/serviceAccountKey.*.json

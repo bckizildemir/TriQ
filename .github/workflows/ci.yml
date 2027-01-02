@@ -85,11 +85,15 @@ jobs:
               - 'Scripts/coverage-floor.txt'
               - '.firebaserc'
               - 'TTB.xcodeproj/project.pbxproj'
-              - 'Scripts/seed_questions/stagingGuard*.js'
-              - 'Scripts/seed_questions/reset_staging.js'
+              - 'Scripts/seed_questions/*.js'
               - 'Scripts/ci-test-report.sh'
               - 'Scripts/test_ci_test_report.sh'
               - 'Scripts/*firebase_environment*.py'
+              - 'Config/Firebase/**'
+              - '.gitignore'
+              - 'Scripts/local-config.sh'
+              - 'Scripts/check_release_config.sh'
+              - 'Scripts/test_local_config.sh'
               - '.claude/skills/verify-triq/**'
               - 'Scripts/test_verify_triq_*.py'
               # FeatureMapTests read functions/index.js and every path the maps name.
@@ -124,8 +128,9 @@ jobs:
         with:
           xcode-version: '26.6'
 
-      - name: Create Secrets.xcconfig from the template
-        run: cp TTB/Secrets.xcconfig.template TTB/Secrets.xcconfig
+      # Keyless examples: unit tests run on the placeholder staging project, so no GitHub secret is needed.
+      - name: Put the placeholder Firebase config and Secrets.xcconfig in place
+        run: Scripts/local-config.sh --placeholders
 
       - name: Cache Swift packages
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -199,6 +204,7 @@ jobs:
             -skipPackagePluginValidation \
             -skipMacroValidation \
             CODE_SIGNING_ALLOWED=NO \
+            TRIQ_ALLOW_PLACEHOLDER_FIREBASE=YES \
             > release.log 2>&1 || { grep -E 'error:' release.log | head -50; exit 1; }
           tail -n 3 release.log
 
@@ -253,6 +259,22 @@ jobs:
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
 
+  # No path filter: a key can land in any file. The pre-commit hook runs the same script.
+  secrets:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Scan the history
+        run: Scripts/secret-scan.sh
+
+      - name: Secret scan tests (a fake key must fail)
+        run: bash Scripts/test_secret_scan.sh
+
   # Code guardrails (lint, guard, formal). They run on Linux, so they cost nothing in a public repo and do not
   # wait for a macOS runner. Each one also runs when the changes job itself failed, so a broken filter cannot
   # turn a skipped job into a passing check.
@@ -287,11 +309,14 @@ jobs:
       - name: Coverage script tests
         run: bash Scripts/test_check_coverage.sh
 
-      - name: Staging reset guard tests
-        run: node --test Scripts/seed_questions/stagingGuard.test.js
+      - name: Seed script guard and token tests
+        run: node --test Scripts/seed_questions/stagingGuard.test.js Scripts/seed_questions/cliAccessToken.test.js
 
       - name: Firebase environment wiring fixtures
         run: python3 -I Scripts/test_firebase_environment.py
+
+      - name: Local config and Release config guard tests
+        run: bash Scripts/test_local_config.sh
 
       - name: Staging site build tests
         run: python3 -I Scripts/test_build_staging_site.py

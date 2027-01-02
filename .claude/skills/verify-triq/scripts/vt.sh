@@ -80,7 +80,7 @@ require_staging_checkout() {
   [[ -s "$REPO_ROOT/TTB/App/FirebaseEnvironment.swift" && \
      -s "$REPO_ROOT/TTB/GoogleService-Info-Staging.plist" ]] \
     && grep -Fq 'FirebaseConfigurator.configureDefaultApp(' "$REPO_ROOT/TTB/App/TTBApp.swift" \
-    || fail "this checkout lacks the TriQ staging bootstrap; no production fallback"
+    || fail "this checkout lacks the TriQ staging bootstrap or its staging plist (run Scripts/local-config.sh); no production fallback"
   [[ -s "$STAGING_REFERENCE" ]] \
     || fail "save the trusted staging Firebase config at $STAGING_REFERENCE first"
 }
@@ -268,7 +268,7 @@ cmd_build() {
   need_run
   require_staging_checkout
   [[ -f TTB/Secrets.xcconfig ]] \
-    || fail "no TTB/Secrets.xcconfig in this checkout: cp TTB/Secrets.xcconfig.template TTB/Secrets.xcconfig (never commit it)"
+    || fail "no TTB/Secrets.xcconfig in this checkout: run Scripts/local-config.sh"
   local name log out app
   name="$(state device_name)"
   out="$LOCK_DIR/build.out"

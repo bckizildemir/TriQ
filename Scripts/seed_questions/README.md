@@ -4,7 +4,7 @@ Seeds `questions.json` into Firestore `questions` collection.
 
 ## Files
 - `seed.js`: uses Firebase Admin SDK + a service account key (see the table below)
-- `seed_with_cli_token.js`: uses your local Firebase CLI login token
+- `seed_with_cli_token.js`: uses your Google Cloud CLI sign-in (`gcloud auth login`), like the other `*_with_cli_token.js` scripts
 - `sync_categories_with_cli_token.js`: updates existing seeded question category fields only
 - `sync_with_cli_token.js`: updates existing Firestore question docs in place by matching old seeded text to new seeded text
 - `backfill_release_announcement_state.js`: backfills legacy `isAnnounced` state for categories/questions and missing seeded-question `source`
@@ -43,16 +43,16 @@ node seed.js --clean
 ```
 Without `TRIQ_SERVICE_ACCOUNT_FILE` the script reads `serviceAccountKey.json`, the production key.
 
-## Option B: Seed with Firebase CLI Session (`seed_with_cli_token.js`)
+## Option B: Seed with the Google Cloud CLI sign-in (`seed_with_cli_token.js`)
 **Always writes to production.** Needs the owner's explicit yes.
 
 ```bash
-firebase login
+gcloud auth login
 cd Scripts/seed_questions
-node seed_with_cli_token.js
-node seed_with_cli_token.js --clean
-node seed_with_cli_token.js --dry-run
+node seed_with_cli_token.js --dry-run   # preview: run this first
+node seed_with_cli_token.js             # writes to production
 ```
+`--clean` deletes every production question first, and there is no preview of it (see the warning at the end).
 
 ## Option C: Sync Existing Questions In Place (`sync_with_cli_token.js`)
 **Always writes to production.** Needs the owner's explicit yes.
@@ -60,7 +60,7 @@ node seed_with_cli_token.js --dry-run
 Use this when prompt texts changed and you want to preserve existing question document IDs and any nested user answers.
 
 ```bash
-firebase login
+gcloud auth login
 cd Scripts/seed_questions
 node sync_with_cli_token.js --dry-run
 node sync_with_cli_token.js
@@ -72,7 +72,7 @@ node sync_with_cli_token.js
 Use this when `questions.json` category assignments changed and existing answers/stats must stay untouched.
 
 ```bash
-firebase login
+gcloud auth login
 cd Scripts/seed_questions
 node sync_categories_with_cli_token.js --dry-run
 node sync_categories_with_cli_token.js
@@ -88,7 +88,7 @@ Safe run checklist:
 3. Only run the write command after reviewing the planned counts.
 
 ```bash
-firebase login
+gcloud auth login
 cd Scripts/seed_questions
 node backfill_release_announcement_state.js --dry-run
 node backfill_release_announcement_state.js
