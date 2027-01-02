@@ -24,6 +24,9 @@ class AppDelegate: NSObject, UIApplicationDelegate {
             return true
         }
 
+        // Early, so a crash during the Firebase setup below is reported too.
+        CrashReporting.start()
+
         // Before every FirebaseConfigurator call below, including the harness one: Firebase reads the
         // App Check factory while it configures.
         AppCheckInstaller.install(AppCheckPolicy.provider(for: .current))

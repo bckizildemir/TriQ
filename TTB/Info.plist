@@ -21,6 +21,8 @@
 	<string>$(POSTHOG_API_KEY)</string>
 	<key>POSTHOG_HOST</key>
 	<string>$(POSTHOG_HOST)</string>
+	<key>SENTRY_DSN</key>
+	<string>$(SENTRY_DSN)</string>
 	<key>TRIQ_EXPECTED_STAGING_FIREBASE_APP_ID</key>
 	<string>$(TRIQ_EXPECTED_STAGING_FIREBASE_APP_ID)</string>
 	<key>TRIQ_EXPECTED_STAGING_FIREBASE_API_KEY</key>

@@ -133,27 +133,6 @@ struct AnalyticsTests {
         #expect(Array(harness.backend.calls.dropFirst(callsBefore)) == ["reset"])
     }
 
-    @Test func exceptionMessagesAreBlankedButTypeAndStackStay() {
-        let properties: [String: Any] = [
-            "$exception_level": "fatal",
-            "$exception_list": [
-                [
-                    "type": "NSInternalInconsistencyException",
-                    "value": "No document at users/abc123/answers/q1",
-                    "stacktrace": ["frames": [["function": "save"]]]
-                ] as [String: Any],
-                ["type": "Cause", "value": "users/abc123"] as [String: Any]
-            ]
-        ]
-        let redacted = AnalyticsExceptionRedaction.redactingMessages(in: properties)
-        let list = redacted["$exception_list"] as? [[String: Any]]
-        #expect(list?.count == 2)
-        #expect(list?.compactMap { $0["value"] as? String } == ["", ""])
-        #expect(list?.first?["type"] as? String == "NSInternalInconsistencyException")
-        #expect(list?.first?["stacktrace"] != nil)
-        #expect(redacted["$exception_level"] as? String == "fatal")
-    }
-
     @Test func missingOrInvalidKeyAndHostMakeAConfigurationNil() {
         #expect(AnalyticsConfiguration(info: nil) == nil)
         #expect(AnalyticsConfiguration(info: ["POSTHOG_API_KEY": "", "POSTHOG_HOST": ""]) == nil)

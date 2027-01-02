@@ -79,6 +79,8 @@ jobs:
               - 'Scripts/check_model_*.sh'
               - 'Scripts/check_coverage.sh'
               - 'Scripts/test_check_coverage.sh'
+              - 'Scripts/upload-sentry-dsyms.sh'
+              - 'Scripts/test_upload-sentry-dsyms.sh'
               - 'Scripts/evidence-gate.sh'
               - 'Scripts/test_evidence-gate.sh'
               - '.github/workflows/pr-evidence.yml'
@@ -286,6 +288,9 @@ jobs:
 
       - name: Coverage script tests
         run: bash Scripts/test_check_coverage.sh
+
+      - name: Sentry dSYM upload script tests
+        run: bash Scripts/test_upload-sentry-dsyms.sh
 
       - name: Staging reset guard tests
         run: node --test Scripts/seed_questions/stagingGuard.test.js

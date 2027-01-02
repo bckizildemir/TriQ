@@ -18,6 +18,7 @@
 		7B1E01133AF1000000AA1001 /* FirebaseMessaging in Frameworks */ = {isa = PBXBuildFile; productRef = 7B1E01123AF1000000AA1001 /* FirebaseMessaging */; };
 		7B4E04023AF4000000AA1001 /* FirebaseAppCheck in Frameworks */ = {isa = PBXBuildFile; productRef = 7B4E04013AF4000000AA1001 /* FirebaseAppCheck */; };
 		7C5A0A032F6A000000AA1001 /* PostHog in Frameworks */ = {isa = PBXBuildFile; productRef = 7C5A0A022F6A000000AA1001 /* PostHog */; };
+		5E17A0013AF6000000AA1001 /* Sentry in Frameworks */ = {isa = PBXBuildFile; productRef = 5E17A0023AF6000000AA1001 /* Sentry */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -91,6 +92,7 @@
 				7AD92F1E2F5B6D09006C9236 /* Nuke in Frameworks */,
 				7AD92F202F5B6D09006C9236 /* NukeExtensions in Frameworks */,
 				7C5A0A032F6A000000AA1001 /* PostHog in Frameworks */,
+				5E17A0013AF6000000AA1001 /* Sentry in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -149,6 +151,7 @@
 				7AE21EDE2D4CC07800E5B745 /* Sources */,
 				7AE21EDF2D4CC07800E5B745 /* Frameworks */,
 				7AE21EE02D4CC07800E5B745 /* Resources */,
+				5E17A0043AF6000000AA1001 /* Upload dSYMs to Sentry */,
 			);
 			buildRules = (
 			);
@@ -170,6 +173,7 @@
 				7AD92F1F2F5B6D09006C9236 /* NukeExtensions */,
 				7AD92F212F5B6D09006C9236 /* NukeUI */,
 				7C5A0A022F6A000000AA1001 /* PostHog */,
+				5E17A0023AF6000000AA1001 /* Sentry */,
 			);
 			productName = TTB;
 			productReference = 7AE21EE22D4CC07800E5B745 /* TTB.app */;
@@ -258,6 +262,7 @@
 				7AE21F012D4CF6D300E5B745 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
 				7AD92F1C2F5B6D09006C9236 /* XCRemoteSwiftPackageReference "Nuke" */,
 				7C5A0A012F6A000000AA1001 /* XCRemoteSwiftPackageReference "posthog-ios" */,
+				5E17A0033AF6000000AA1001 /* XCRemoteSwiftPackageReference "sentry-cocoa" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 7AE21EE32D4CC07800E5B745 /* Products */;
@@ -294,6 +299,29 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		5E17A0043AF6000000AA1001 /* Upload dSYMs to Sentry */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(DWARF_DSYM_FOLDER_PATH)/$(DWARF_DSYM_FILE_NAME)/Contents/Resources/DWARF/$(EXECUTABLE_NAME)",
+			);
+			name = "Upload dSYMs to Sentry";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 1;
+			shellPath = /bin/sh;
+			shellScript = "/bin/bash \"$SRCROOT/Scripts/upload-sentry-dsyms.sh\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		7AE21EDE2D4CC07800E5B745 /* Sources */ = {
@@ -510,6 +538,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 14;
 				DEVELOPMENT_ASSET_PATHS = "\"TTB/Preview Content\"";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				ENABLE_PREVIEWS = YES;
 				EXCLUDED_SOURCE_FILE_NAMES = "GoogleService-Info-Staging.plist";
 				GENERATE_INFOPLIST_FILE = YES;
@@ -679,6 +708,14 @@
 				minimumVersion = 4.2.9;
 			};
 		};
+		5E17A0033AF6000000AA1001 /* XCRemoteSwiftPackageReference "sentry-cocoa" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/getsentry/sentry-cocoa";
+			requirement = {
+				kind = exactVersion;
+				version = 9.38.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -736,6 +773,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 7C5A0A012F6A000000AA1001 /* XCRemoteSwiftPackageReference "posthog-ios" */;
 			productName = PostHog;
+		};
+		5E17A0023AF6000000AA1001 /* Sentry */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5E17A0033AF6000000AA1001 /* XCRemoteSwiftPackageReference "sentry-cocoa" */;
+			productName = Sentry;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

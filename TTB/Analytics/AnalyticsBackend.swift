@@ -25,15 +25,9 @@ struct PostHogBackend: AnalyticsBackend {
         config.captureAutocaptureElementText = false
         config.captureScreenViews = true
         config.captureApplicationLifecycleEvents = true
-        // Crash autocapture stays on, but the exception message is blanked in `beforeSend`: it can
-        // hold a Firestore path with the user id. The type and the stack are kept.
-        config.errorTrackingConfig.autoCapture = true
-        config.setBeforeSend { event in
-            if event.event == AnalyticsExceptionRedaction.exceptionEventName {
-                event.properties = AnalyticsExceptionRedaction.redactingMessages(in: event.properties)
-            }
-            return event
-        }
+        // Crashes belong to Sentry (`CrashReporting`). Two crash handlers in one process get in each
+        // other's way, so PostHog's stays off.
+        config.errorTrackingConfig.autoCapture = false
         // The app uses no feature flags and no surveys, so no request for them.
         config.preloadFeatureFlags = false
         config.sendFeatureFlagEvent = false
