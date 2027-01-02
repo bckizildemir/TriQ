@@ -4,14 +4,19 @@
   const articles = [...document.querySelectorAll("main > article")];
   const links = [...document.querySelectorAll(".languages a")];
 
+  const brand = document.querySelector(".brand");
+
+  // Returns the section the address points at, when it points inside one language.
   const show = () => {
-    const wanted = location.hash.slice(1);
+    const target = document.getElementById(location.hash.slice(1));
+    const wanted = target?.closest("main > article")?.id;
     const isTurkish = (navigator.language || "").toLowerCase().startsWith("tr");
     let stored = null;
     try { stored = localStorage.getItem("triq-lang"); } catch { /* no storage */ }
     const lang = [wanted, stored].find((id) => articles.some((article) => article.id === id)) || (isTurkish ? "tr" : "en");
 
     document.documentElement.lang = lang;
+    brand.href = `/?lang=${lang}`;
     for (const article of articles) {
       article.hidden = article.id !== lang;
       if (!article.hidden) document.title = article.dataset.title;
@@ -20,11 +25,19 @@
       if (link.hash.slice(1) === lang) link.setAttribute("aria-current", "true");
       else link.removeAttribute("aria-current");
     }
+    return target && !articles.includes(target) ? target : null;
   };
 
+  for (const link of links) {
+    link.addEventListener("click", () => {
+      try { localStorage.setItem("triq-lang", link.hash.slice(1)); } catch { /* no storage */ }
+    });
+  }
+
   addEventListener("hashchange", () => {
-    show();
-    scrollTo(0, 0);
+    const section = show();
+    if (section) section.scrollIntoView();
+    else scrollTo(0, 0);
   });
-  show();
+  show()?.scrollIntoView();
 })();

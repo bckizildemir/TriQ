@@ -96,5 +96,5 @@ button, a, input, label { -webkit-tap-highlight-color: transparent; touch-action
 .skip-link:focus { top: 12px; }
 
 /* Pages with both languages in the markup show one of them. The head script picks it. */
-html[data-lang="tr"] .bilingual [lang="en"],
-html[data-lang="en"] .bilingual [lang="tr"] { display: none; }
+html[data-lang="tr"] .bilingual span[lang="en"],
+html[data-lang="en"] .bilingual span[lang="tr"] { display: none; }

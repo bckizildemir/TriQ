@@ -16,6 +16,10 @@ body { overflow-x: clip; }
 
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
+/* Without the script: one line in English, and no buttons that do nothing. */
+.nojs { margin: 0 0 8px; color: var(--muted); font-size: .9375rem; text-align: center; }
+html:not(.js) .tiles { display: none; }
+
 /* header */
 .site-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 14px 0; }
 .header-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; }

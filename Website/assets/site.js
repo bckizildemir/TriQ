@@ -26,7 +26,7 @@
     },
     {
       q: ["Bu hafta seni gülümseten 3 şey nedir?", "What are 3 things that made you smile this week?"],
-      c: [["komik bir mesaj", "güneşli balkon", "taze ekmek", "güzel bir uyku", "kardeşimin araması", "yeni bir şarkı"], ["a funny text", "a sunny balcony", "fresh bread", "a good nap", "my sister's call", "a new song"]],
+      c: [["komik bir mesaj", "güneşli balkon", "taze ekmek", "güzel bir uyku", "kardeşimin araması", "yeni bir şarkı"], ["a funny text", "a sunny balcony", "fresh bread", "a good nap", "my sibling's call", "a new song"]],
     },
     {
       q: ["Bugünün 3 küçük başarısı nedir?", "What are 3 small wins from today?"],
@@ -38,7 +38,7 @@
     },
     {
       q: ["Gençliğine söyleyeceğin 3 şey nedir?", "What are 3 things you would tell your younger self?"],
-      c: [["kendine daha nazik ol", "daha erken başla", "büyükanneni ara", "geçer", "daha çok su iç", "mektuplarını sakla"], ["be kinder to yourself", "start sooner", "call your grandparents", "it passes", "drink more water", "keep your letters"]],
+      c: [["kendine daha nazik ol", "daha erken başla", "büyükanneni ara", "geçer", "daha çok su iç", "mektuplarını sakla"], ["be kinder to yourself", "start sooner", "call your grandma", "it passes", "drink more water", "keep your letters"]],
     },
   ];
   const PLACEHOLDERS = [["ilk cevabın…", "ikinci seçimin…", "son cevabın…"], ["your first answer…", "your second choice…", "your final answer…"]];
@@ -56,6 +56,13 @@
 
   const inputs = (card) => $$("input", card);
 
+  // Suggestion i counts as used when an answer says it, in either language.
+  const isTaken = (question, i, values) => question.c.some((list, l) => {
+    const locale = ["tr", "en"][l];
+    const wanted = list[i].toLocaleLowerCase(locale);
+    return values.some((value) => value.toLocaleLowerCase(locale) === wanted);
+  });
+
   function syncCard(card) {
     const values = inputs(card).map((input) => input.value.trim());
     const saved = card.dataset.saved === "1";
@@ -65,9 +72,8 @@
     const save = $(".save", card);
     save.disabled = filled < 3 || saved;
     save.innerHTML = saved ? both("Kaydedildi", "Saved") : both("Kaydet", "Save");
-    const used = values.map((value) => value.toLocaleLowerCase());
-    $$(".chips button", card).forEach((chip) => {
-      chip.disabled = saved || filled === 3 || used.includes(chip.textContent.toLocaleLowerCase());
+    $$(".chips button", card).forEach((chip, i) => {
+      chip.disabled = saved || filled === 3 || isTaken(QUESTIONS[card.dataset.qi], i, values);
     });
     $(".wand", card).disabled = saved || filled === 3;
   }
@@ -109,11 +115,11 @@
     return card;
   }
 
-  // A question that is on the stack or already saved is not offered again.
-  function freshQuestion() {
+  // Not the question that is leaving, one on the stack or one already saved.
+  function freshQuestion(leaving) {
     const onStack = $$(".qc:not(.gone)", stack).map((card) => Number(card.dataset.qi));
-    const used = new Set([...savedQuestions, ...onStack]);
-    const start = Math.max(0, ...onStack) + 1;
+    const used = new Set([leaving, ...savedQuestions, ...onStack]);
+    const start = Math.max(leaving, ...onStack) + 1;
     for (let k = 0; k < QUESTIONS.length; k += 1) {
       const i = (start + k) % QUESTIONS.length;
       if (!used.has(i)) return i;
@@ -145,7 +151,7 @@
     });
     if (swap) {
       const count = $$(".qc:not(.gone)", stack).length;
-      const card = makeCard(freshQuestion(), 3);
+      const card = makeCard(freshQuestion(Number(top.dataset.qi)), 3);
       stack.appendChild(card);
       void card.offsetWidth; // commit the hidden start state, then drift in at the back
       card.dataset.p = count;
@@ -165,7 +171,11 @@
     progress.innerHTML = both(`${n} / 3 kaydedildi`, `${n} / 3 saved`);
   }
 
+  let openTimer;
+
   function save(card) {
+    // The Save button turns off and the fields lock, so the focus waits on the card.
+    if (card.contains(document.activeElement)) card.focus({ preventScroll: true });
     card.dataset.saved = "1";
     card.classList.add("saved");
     inputs(card).forEach((input) => { input.readOnly = true; });
@@ -173,10 +183,20 @@
     syncCard(card);
     updateProgress();
     if (savedQuestions.size < 3) {
-      setTimeout(() => { if (card.dataset.p === "0") advance(false); }, 520); // a beat to see "Saved"
+      setTimeout(() => {
+        if (card.dataset.p !== "0") return;
+        advance(false);
+        // On a short screen the next question can start above the window.
+        const box = stack.getBoundingClientRect();
+        if (box.top < 0 && box.bottom > 0) calmScroll(stack);
+      }, 520); // a beat to see "Saved"
     } else {
       live.textContent = ["Üç kart da kaydedildi.", "All three cards saved."][lang()];
-      setTimeout(openRest, 700);
+      openTimer = setTimeout(() => {
+        const hadFocus = stack.contains(document.activeElement);
+        openRest();
+        if (hadFocus) $("#done-title").focus({ preventScroll: true });
+      }, 700);
     }
   }
 
@@ -227,8 +247,9 @@
       if (empty) empty.value = button.textContent;
       syncCard(card);
     } else if (button.classList.contains("wand")) {
-      const taken = new Set(inputs(card).map((input) => input.value));
-      const pool = QUESTIONS[card.dataset.qi].c[lang()].filter((text) => !taken.has(text));
+      const question = QUESTIONS[card.dataset.qi];
+      const values = inputs(card).map((input) => input.value.trim());
+      const pool = question.c[lang()].filter((_, i) => !isTaken(question, i, values));
       inputs(card).forEach((input) => { if (!input.value.trim()) input.value = pool.shift(); });
       syncCard(card);
     }
@@ -255,6 +276,7 @@
 
   // The button goes away, so the focus moves to what it opened.
   $("#skip").addEventListener("click", () => {
+    clearTimeout(openTimer); // a third save may be about to scroll here as well
     openRest();
     $("#done-title").focus({ preventScroll: true });
   });
